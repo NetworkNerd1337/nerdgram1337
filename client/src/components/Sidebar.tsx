@@ -129,8 +129,10 @@ type SidebarProps = {
   rackCounts?: ReadonlyMap<string, number>;
   /** IP and VLAN plans in the library, so Recent can draw their card preview. */
   ipPlans?: readonly { path: string; preview?: string }[];
+  sites?: readonly { path: string; preview?: string }[];
   /** Direct IP and VLAN plans in each folder. */
   ipPlanCounts?: ReadonlyMap<string, number>;
+  siteCounts?: ReadonlyMap<string, number>;
 };
 
 export function Sidebar({
@@ -170,7 +172,9 @@ export function Sidebar({
   rackElevations,
   rackCounts,
   ipPlans,
+  sites,
   ipPlanCounts,
+  siteCounts,
 }: SidebarProps) {
   const pathname = useLocation().pathname;
   // The dashboard passes its own count. Every other page with this sidebar loads it here.
@@ -184,6 +188,7 @@ export function Sidebar({
   const runbooksActive = pathname.startsWith("/tools/runbooks");
   const racksActive = pathname.startsWith("/tools/racks");
   const ipPlansActive = pathname.startsWith("/tools/ipplans");
+  const sitesActive = pathname.startsWith("/tools/sites");
   const settingsActive = pathname === "/settings";
   const templatesActive = pathname === "/templates";
   const referenceActive = pathname === "/reference";
@@ -209,8 +214,11 @@ export function Sidebar({
     for (const plan of ipPlans ?? []) {
       if (plan.preview) previews.set(plan.path, plan.preview);
     }
+    for (const site of sites ?? []) {
+      if (site.preview) previews.set(site.path, site.preview);
+    }
     return previews;
-  }, [cableMaps, circuitInventories, ipPlans, rackElevations, runbooks]);
+  }, [cableMaps, circuitInventories, ipPlans, sites, rackElevations, runbooks]);
   useEffect(() => {
     if (recentDialogOpen && recentWas.current > 0 && recent.length === 0) {
       setRecentDialogOpen(false);
@@ -309,6 +317,9 @@ export function Sidebar({
           <Link className={`nav-link${ipPlansActive ? " active" : ""}`} to="/tools/ipplans" title="IP and VLAN plan">
             <NavLabel icon="ipplans">IP and VLAN plan</NavLabel>
           </Link>
+          <Link className={`nav-link${sitesActive ? " active" : ""}`} to="/tools/sites" title="Site package">
+            <NavLabel icon="sites">Site package</NavLabel>
+          </Link>
           <Link className={`nav-link${configActive ? " active" : ""}`} to="/tools/config" title="Config explorer">
             <NavLabel icon="config">Config explorer</NavLabel>
           </Link>
@@ -348,6 +359,7 @@ export function Sidebar({
         runbookCounts={runbookCounts}
         rackCounts={rackCounts}
         ipPlanCounts={ipPlanCounts}
+        siteCounts={siteCounts}
         bookmarked={bookmarked}
       />
       <SyncPanel />

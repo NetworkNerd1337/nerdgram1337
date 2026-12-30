@@ -9,7 +9,8 @@ import {
   stepNumbers,
   type RunbookDocument,
 } from "../../../server/src/runbooks/model.ts";
-import { downloadRowsPdf, downloadText, type PdfRecordSection } from "../cable/download";
+import type { jsPDF as JsPdf } from "jspdf";
+import { downloadText, rowsPdf, type PdfRecordSection } from "../cable/download";
 import type { PrintSheetSection } from "../components/PrintSheet";
 
 function safeName(stem: string): string {
@@ -67,9 +68,12 @@ export function downloadRunbookMarkdown(doc: RunbookDocument, stem = doc.name): 
 
 /** The change record on the first pages, then the steps the grid shows, on landscape pages. */
 export async function downloadRunbookPdf(doc: RunbookDocument, stem = doc.name): Promise<void> {
-  await downloadRowsPdf(runbookPdfRows(doc), {
+  (await runbookPdf(doc)).save(runbookExportName(stem, "pdf"));
+}
+
+export function runbookPdf(doc: RunbookDocument): Promise<JsPdf> {
+  return rowsPdf(runbookPdfRows(doc), {
     title: runbookTitle(doc),
-    fileName: runbookExportName(stem, "pdf"),
     emptyText: "No steps yet.",
     record: runbookPdfRecord(doc),
     recordEmptyText: "No change record fields are filled in.",

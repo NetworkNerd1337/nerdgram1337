@@ -19,6 +19,7 @@ export const PAGE_DOCS = {
   circuits: "docs/features.md#circuit-inventories",
   runbooks: "docs/features.md#change-runbooks",
   racks: "docs/features.md#rack-elevations",
+  sites: "docs/features.md#site-packages",
   ipplans: "docs/features.md#ip-and-vlan-plans",
   topology: "docs/features.md#topology-view",
   reference: "docs/features.md#syntax-reference",

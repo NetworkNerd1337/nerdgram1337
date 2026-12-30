@@ -46,6 +46,15 @@ export default defineConfig({
       },
     },
   },
+  build: {
+    rolldownOptions: {
+      input: {
+        main: path.resolve(clientRoot, "index.html"),
+        // The server opens this page in its own browser to export a site package.
+        siteExport: path.resolve(clientRoot, "site-export.html"),
+      },
+    },
+  },
   define: {
     __NERDGRAM_MERMAID_VERSION__: JSON.stringify(bundledPackageVersion("mermaid")),
     __NERDGRAM_MARKMAP_VERSION__: JSON.stringify(bundledPackageVersion("@markmap/view")),

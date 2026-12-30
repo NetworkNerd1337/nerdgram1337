@@ -105,10 +105,15 @@ export type RowsPdfOptions = {
 };
 
 export async function downloadRowsPdf(rows: readonly (readonly string[])[], options: RowsPdfOptions): Promise<void> {
+  (await rowsPdf(rows, options)).save(options.fileName);
+}
+
+/** The PDF that downloadRowsPdf saves. */
+export async function rowsPdf(rows: readonly (readonly string[])[], options: Omit<RowsPdfOptions, "fileName">): Promise<JsPdf> {
   const { jsPDF } = await import("jspdf");
   const pdf = new jsPDF({ unit: "pt", format: "letter", orientation: "landscape" });
   paintRowsPdf(pdf, rows, options);
-  pdf.save(options.fileName);
+  return pdf;
 }
 
 /**
@@ -377,7 +382,20 @@ function safeName(name: string): string {
   return cleaned.slice(0, 80);
 }
 
+let onPaper = false;
+
+/** Draw with a white page and dark text, whatever theme is open. Every color below falls back to its light value. */
+export function withPaperColors(draw: () => string): string {
+  onPaper = true;
+  try {
+    return draw();
+  } finally {
+    onPaper = false;
+  }
+}
+
 function cssColor(name: string, fallback: string): string {
+  if (onPaper) return name === "--bg" ? "#ffffff" : fallback;
   if (typeof document === "undefined") return fallback;
   const raw = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
   if (!raw) return fallback;
@@ -629,8 +647,8 @@ export function rasterFileName(stem: string, kind: "png" | "png-transparent" | "
   return pages === 1 ? `${base}.${ext}` : `${base}-${index + 1}.${ext}`;
 }
 
-export function gridSvg(doc: CableMapDocument, options?: { background?: boolean }): string {
-  const columns = visibleColumns(doc);
+export function gridSvg(doc: CableMapDocument, options?: { background?: boolean; columns?: ReturnType<typeof visibleColumns> }): string {
+  const columns = options?.columns ?? visibleColumns(doc);
   const ink = cssColor("--ink", "#1c2420");
   const line = cssColor("--line", "#d5ddd7");
   const bg = cssColor("--bg-elevated", "#ffffff");

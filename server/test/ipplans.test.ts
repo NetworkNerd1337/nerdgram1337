@@ -590,6 +590,7 @@ describe("IP and VLAN plan files", () => {
       runbooks: 0,
       rackElevations: 0,
       ipPlans: 1,
+      sites: 0,
     });
   });
 

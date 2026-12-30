@@ -49,6 +49,7 @@ vi.mock("../src/api", async () => {
       listRunbooks: vi.fn(async () => ({ runbooks: [] })),
       listRackElevations: vi.fn(async () => ({ elevations: [] })),
       listIpPlans: async () => ({ plans: [] }),
+      listSites: async () => ({ sites: [] }),
       cableTemplates: vi.fn(async () => ({ templates: [] })),
       circuitTemplates: vi.fn(async () => ({ templates: [savedTemplate] })),
       runbookTemplates: vi.fn(async () => ({ templates: [] })),

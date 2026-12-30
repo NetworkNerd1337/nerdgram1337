@@ -27,6 +27,8 @@ import { parseRetagChanges, readIpPlanUsage, retagIpPlanDiagrams } from "../ippl
 import { parseDeviceRenames, readDeviceUsage, readPortUsage, renameDevices } from "../deviceUsageStore.js";
 import { parseLinkedIdChanges, readLinkedIdUsage, retagLinkedIdDiagrams } from "../linkedIdUsageStore.js";
 import { checkCableMapNeighbors } from "../cableMap/neighborCheckStore.js";
+import { exportSiteArchive } from "../sites/exportArchive.js";
+import { readSiteOverview } from "../sites/overview.js";
 import { checkConfigText, readIpPlanConfig, readNextFree } from "../ipplans/planTools.js";
 import { renderWithLabels, sourceWithBakedLabels } from "../diagramLabelSource.js";
 import { readImpact } from "../impactStore.js";
@@ -89,6 +91,13 @@ export function createLocalBackend(options: {
   limiter: ReturnType<typeof createRateLimiter>;
 }): McpBackend {
   const { tokenId, limiter } = options;
+
+  function takeRender(): void {
+    const decision = limiter.take(tokenId);
+    if (!decision.ok) {
+      throw httpFail(429, "Too many render requests.", "rate_limited", { retryAfterSec: decision.retryAfterSec });
+    }
+  }
 
   return {
     async list(folder, page) {
@@ -162,10 +171,7 @@ export function createLocalBackend(options: {
     },
     async render(input: RenderArgs) {
       oneOfPathOrSource(input, "render");
-      const decision = limiter.take(tokenId);
-      if (!decision.ok) {
-        throw httpFail(429, "Too many render requests.", "rate_limited", { retryAfterSec: decision.retryAfterSec });
-      }
+      takeRender();
       const raw = input.source ?? (await store.readFile(input.path || "")).content;
       const { rendered } = await renderWithLabels(raw, input);
       if (input.format === "svg") return { format: "svg", svg: rendered.body.toString("utf8") };
@@ -299,6 +305,14 @@ export function createLocalBackend(options: {
     },
     async documentTemplates(kind) {
       return { kind, templates: await toolDocuments.listToolTemplates(kind) };
+    },
+    site(filePath) {
+      return readSiteOverview(filePath);
+    },
+    async siteExport(input) {
+      takeRender();
+      const archive = await exportSiteArchive(input);
+      return { format: archive.format, bytes: archive.bytes, problems: archive.problems.length };
     },
     rackElevation(input) {
       return toolDocuments.rackElevationPicture(input.path, input);

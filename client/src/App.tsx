@@ -25,6 +25,7 @@ import { CircuitNewPage } from "./pages/CircuitNewPage";
 import { RunbookNewPage } from "./pages/RunbookNewPage";
 import { RackNewPage } from "./pages/RackNewPage";
 import { IpPlanNewPage } from "./pages/IpPlanNewPage";
+import { SiteNewPage } from "./pages/SiteNewPage";
 
 const TopologyPage = lazy(() => import("./pages/TopologyPage").then((mod) => ({ default: mod.TopologyPage })));
 const ConfigExplorerPage = lazy(() => import("./pages/ConfigExplorerPage").then((mod) => ({ default: mod.ConfigExplorerPage })));
@@ -33,6 +34,7 @@ const RunbookPage = lazy(() => import("./pages/RunbookPage").then((mod) => ({ de
 const RackElevationPage = lazy(() =>
   import("./pages/RackElevationPage").then((mod) => ({ default: mod.RackElevationPage })),
 );
+const SitePackagePage = lazy(() => import("./pages/SitePackagePage").then((mod) => ({ default: mod.SitePackagePage })));
 const IpPlanPage = lazy(() => import("./pages/IpPlanPage").then((mod) => ({ default: mod.IpPlanPage })));
 const CircuitInventoryPage = lazy(() =>
   import("./pages/CircuitInventoryPage").then((mod) => ({ default: mod.CircuitInventoryPage })),
@@ -135,6 +137,23 @@ export default function App() {
             element={
               <Suspense fallback={<p className="reference-hint">Loading Rack elevation…</p>}>
                 <RackElevationPage />
+              </Suspense>
+            }
+          />
+          <Route path="/tools/sites/new" element={<SiteNewPage />} />
+          <Route
+            path="/tools/sites"
+            element={
+              <Suspense fallback={<p className="reference-hint">Loading site packages…</p>}>
+                <SitePackagePage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/tools/sites/*"
+            element={
+              <Suspense fallback={<p className="reference-hint">Loading site packages…</p>}>
+                <SitePackagePage />
               </Suspense>
             }
           />

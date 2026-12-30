@@ -22,10 +22,11 @@ import {
 import { HOST_COLUMNS, PLAN_FIELD_SPECS, SUBNET_COLUMNS, VLAN_COLUMNS, type IpPlanDocument } from "./ipplans/model.js";
 import { portLabel } from "./racks/ports.js";
 import { DEVICE_COLUMNS, PDU_COLUMNS, PORT_COLUMNS, RACK_COLUMNS, SITE_FIELD_SPECS, type RackElevationDocument } from "./racks/model.js";
+import { SITE_DETAIL_SPECS, SITE_LINK_INFO, siteLinkKind, type SiteDocument } from "./sites/model.js";
 import { RECORD_FIELD_SPECS, STEP_COLUMNS, stepLabel, stepNumbers, type RunbookDocument } from "./runbooks/model.js";
 
 /** Document kinds, named as the API names them. */
-export const FIND_KINDS = ["diagram", "cablemap", "circuits", "runbook", "racks", "ipplan"] as const;
+export const FIND_KINDS = ["diagram", "cablemap", "circuits", "runbook", "racks", "ipplan", "site"] as const;
 export type FindKind = (typeof FIND_KINDS)[number];
 
 /** Longest query, in characters. */
@@ -304,6 +305,16 @@ function* ipPlanFields(doc: IpPlanDocument): Generator<Field> {
   for (const host of doc.hosts ?? []) yield* columnFields(`Host ${host.address.trim() || host.id}`, host, HOST_COLUMNS, { view: "hosts", row: host.id });
 }
 
+function* siteFields(doc: SiteDocument): Generator<Field> {
+  for (const spec of SITE_DETAIL_SPECS) {
+    yield { where: "Site details", field: spec.label, value: doc.fields[spec.id], target: { view: "details", field: spec.id } };
+  }
+  for (const link of doc.links) {
+    const kind = siteLinkKind(link.path);
+    yield { where: "Documents", field: kind ? SITE_LINK_INFO[kind].title : "", value: link.path, target: { row: link.path } };
+  }
+}
+
 function* diagramFields(source: string): Generator<Field> {
   const lines = source.split(/\r?\n/);
   for (let index = 0; index < lines.length; index += 1) {
@@ -320,7 +331,8 @@ export type FindSource =
   | { kind: "circuits"; path: string; name: string; document: CircuitInventoryDocument }
   | { kind: "runbook"; path: string; name: string; document: RunbookDocument }
   | { kind: "racks"; path: string; name: string; document: RackElevationDocument }
-  | { kind: "ipplan"; path: string; name: string; document: IpPlanDocument };
+  | { kind: "ipplan"; path: string; name: string; document: IpPlanDocument }
+  | { kind: "site"; path: string; name: string; document: SiteDocument };
 
 function fieldsOf(source: FindSource): Iterable<Field> {
   switch (source.kind) {
@@ -336,6 +348,8 @@ function fieldsOf(source: FindSource): Iterable<Field> {
       return rackFields(source.document);
     case "ipplan":
       return ipPlanFields(source.document);
+    case "site":
+      return siteFields(source.document);
   }
 }
 

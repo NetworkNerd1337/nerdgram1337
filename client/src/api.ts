@@ -11,6 +11,8 @@ import type { PortUsage } from "../../server/src/racks/portLinks.ts";
 import type { PlanForRack } from "../../server/src/ipplans/rackAddresses.ts";
 import type { IpPlanDocument } from "../../server/src/ipplans/model.ts";
 import type { IpPlanRetag, IpPlanUsage } from "../../server/src/ipplans/links.ts";
+import type { SiteDocument, SiteSummary, SiteUse } from "../../server/src/sites/model.ts";
+import type { SiteOverview } from "../../server/src/sites/page.ts";
 import type { DeviceRename, DeviceRenameResult, DeviceUsage } from "../../server/src/deviceUsage.ts";
 import type { LinkedIdKind, LinkedIdRetag, LinkedIdUsage } from "../../server/src/linkedIdUsage.ts";
 import type { BookmarkState } from "./lib/bookmarks";
@@ -66,6 +68,9 @@ export type RunbookTemplateRecord = {
   summary: string[];
   document: unknown;
 };
+
+/** A site package on the library list. */
+export type SiteListItem = SiteSummary;
 
 /** A change runbook on the library list. */
 export type RunbookListItem = {
@@ -310,6 +315,14 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
     throw new ApiError(res.status, data);
   }
   return data as T;
+}
+
+/** A saved file as bytes, or null when nothing is there. */
+async function requestBytes(url: string, signal?: AbortSignal): Promise<{ bytes: Uint8Array<ArrayBuffer>; mtimeMs: number } | null> {
+  const res = await fetch(url, { signal, cache: "no-store" });
+  if (res.status === 404) return null;
+  if (!res.ok) throw new ApiError(res.status, (await res.json().catch(() => ({}))) as Record<string, unknown>);
+  return { bytes: new Uint8Array(await res.arrayBuffer()), mtimeMs: Number(res.headers.get("X-Saved-At")) || Date.now() };
 }
 
 export const api = {
@@ -1415,6 +1428,36 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ path, changes }),
     }),
+  listSites: () => request<{ sites: SiteListItem[] }>("/api/sites"),
+  readSite: (path: string) => request<{ path: string; hash: string; document: SiteDocument }>(`/api/sites/file?path=${encodeURIComponent(path)}`),
+  writeSite: (
+    path: string,
+    document: SiteDocument,
+    options: { expectedHash?: string; force?: boolean; lockToken?: string | null; keepalive?: boolean } = {},
+  ) =>
+    request<{ path: string; hash: string; mtimeMs: number }>("/api/sites/file", {
+      method: "PUT",
+      keepalive: options.keepalive,
+      body: JSON.stringify({
+        path,
+        document,
+        expectedHash: options.expectedHash,
+        force: options.force,
+        lockToken: options.lockToken ?? undefined,
+      }),
+    }),
+  /** The site page for the document in the editor, saved or not. */
+  siteOverview: (path: string, document: SiteDocument, signal?: AbortSignal) =>
+    request<SiteOverview>("/api/sites/overview", { method: "POST", signal, body: JSON.stringify({ path, document }) }),
+  /** The site packages that link a document. */
+  siteUses: (path: string) => request<{ sites: SiteUse[] }>(`/api/sites/uses?path=${encodeURIComponent(path)}`),
+  /** Add documents to a saved site package. */
+  addToSite: (path: string, documents: string[]) =>
+    request<{ path: string; added: string[]; already: string[] }>("/api/sites/add", { method: "POST", body: JSON.stringify({ path, documents }) }),
+  readSiteOriginal: (path: string, signal?: AbortSignal) => requestBytes(`/api/sites/original?path=${encodeURIComponent(path)}`, signal),
+  siteDataFiles: (path: string, signal?: AbortSignal) => request<{ files: string[] }>(`/api/sites/data-files?path=${encodeURIComponent(path)}`, { signal }),
+  readSiteDataFile: (diagram: string, path: string, signal?: AbortSignal) =>
+    requestBytes(`/api/sites/data-file?diagram=${encodeURIComponent(diagram)}&path=${encodeURIComponent(path)}`, signal),
   /** Diagrams that link a cable map or circuit inventory, and the elements that carry its IDs. */
   linkedIdUsage: (kind: LinkedIdKind, path: string) =>
     request<LinkedIdUsage>(`/api/${kind === "cable" ? "cablemaps" : "circuits"}/usage?path=${encodeURIComponent(path)}`),

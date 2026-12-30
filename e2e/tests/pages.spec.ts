@@ -17,6 +17,7 @@ const PAGES: [string, string | RegExp][] = [
   ["/tools/runbooks", "Change runbook"],
   ["/tools/racks", "Rack elevation"],
   ["/tools/ipplans", "IP and VLAN plan"],
+  ["/tools/sites", "Site package"],
   ["/tools/config", "Config explorer"],
 ];
 
@@ -41,7 +42,7 @@ test("P2 every page fits a phone without sideways scrolling", async ({ page }) =
 test("P3 the sidebar opens each tool", async ({ page }) => {
   await page.goto("/");
   const tools = page.getByRole("region", { name: "Tools" });
-  for (const name of ["Cable map", "Circuit inventory", "Change runbook", "Rack elevation", "IP and VLAN plan", "Config explorer", "Impact view", "Diagram health", "Who's editing"]) {
+  for (const name of ["Cable map", "Circuit inventory", "Change runbook", "Rack elevation", "IP and VLAN plan", "Site package", "Config explorer", "Impact view", "Diagram health", "Who's editing"]) {
     await tools.getByRole("link", { name: new RegExp(`^${name}`) }).click();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(new RegExp(`^${name}`));
   }

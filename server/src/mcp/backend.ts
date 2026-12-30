@@ -1,4 +1,5 @@
 import type { RenderFormat } from "../renderDiagram.js";
+import type { ArchiveFormat } from "../sites/archive.js";
 import type { ToolKind } from "../toolKinds.js";
 
 export type GenerateArgs = {
@@ -43,6 +44,8 @@ export type DocumentImportArgs = { path: string; text: string; name?: string; fo
 
 export type RackElevationArgs = { path: string; face?: string; row?: string; rack?: string; background?: string };
 
+export type SiteExportArgs = { path: string; format: ArchiveFormat; originals: boolean; data: boolean };
+
 export type RenderPayload = { format: "svg"; svg: string } | { format: "png"; png: Buffer };
 
 /**
@@ -74,7 +77,7 @@ export type McpBackend = {
   replaceApply(input: unknown): Promise<unknown>;
   baseline(input: { path: string; name?: string; note?: string; id?: string }): Promise<unknown>;
   diagramPaths(): Promise<string[]>;
-  /** Tool documents: cable maps, circuit inventories, change runbooks, rack elevations, and IP and VLAN plans. The kind comes from the path extension. */
+  /** Tool documents: cable maps, circuit inventories, change runbooks, rack elevations, IP and VLAN plans, and site packages. The kind comes from the path extension. */
   documents(input: DocumentListArgs): Promise<unknown>;
   documentGet(path: string): Promise<unknown>;
   documentCreate(input: DocumentCreateArgs): Promise<unknown>;
@@ -84,6 +87,9 @@ export type McpBackend = {
   documentCsv(path: string): Promise<{ path: string; csv: string }>;
   documentImport(input: DocumentImportArgs): Promise<unknown>;
   documentTemplates(kind: ToolKind): Promise<unknown>;
+  /** The site page of a site package. */
+  site(path: string): Promise<unknown>;
+  siteExport(input: SiteExportArgs): Promise<{ format: ArchiveFormat; bytes: Buffer; problems: number }>;
   rackElevation(input: RackElevationArgs): Promise<string>;
   cableTrace(input: { path: string; cable: string; strand?: number }): Promise<unknown>;
   ipPlanUsage(path: string): Promise<unknown>;

@@ -82,6 +82,12 @@ export function useUndoToasts({
         },
         writeIpPlan: (path, document, options) =>
           api.writeIpPlan(path, { ...document } as Parameters<typeof api.writeIpPlan>[1], options),
+        readSite: async (path) => {
+          const file = await api.readSite(path);
+          return { hash: file.hash, document: file.document };
+        },
+        writeSite: (path, document, options) =>
+          api.writeSite(path, { ...document } as Parameters<typeof api.writeSite>[1], options),
       });
       // runUndo works from the last step to the first.
       [...steps].reverse().forEach((step, index) => {

@@ -5,12 +5,15 @@ export function SelectionBar({
   selected,
   onMove,
   onTag,
+  onAddToSite,
   onTrash,
   onClear,
 }: {
   selected: readonly SelectableItem[];
   onMove: () => void;
   onTag: () => void;
+  /** Left out when nothing selected can go in a site package. */
+  onAddToSite?: () => void;
   onTrash: () => void;
   onClear: () => void;
 }) {
@@ -34,6 +37,11 @@ export function SelectionBar({
         <button type="button" className="btn btn-ghost" onClick={onTag}>
           Tag
         </button>
+        {onAddToSite ? (
+          <button type="button" className="btn btn-ghost" onClick={onAddToSite}>
+            Add to site package
+          </button>
+        ) : null}
         <button type="button" className="btn btn-danger" onClick={onTrash}>
           Move to trash
         </button>

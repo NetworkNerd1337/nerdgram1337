@@ -57,6 +57,7 @@ export function LibraryActionsHost({ children }: { children: ReactNode }) {
       },
       duplicate: (path) => void latest.current.duplicate(path),
       trash: (path) => void latest.current.trash(path),
+      addToSite: (paths) => latest.current.addToSite(paths),
       offerUndo,
     }),
     [navigate, notify, offerUndo],

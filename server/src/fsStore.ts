@@ -5,6 +5,7 @@ import { isCircuitInventoryPath } from "./circuits/model.js";
 import { isRunbookPath } from "./runbooks/model.js";
 import { isRacksPath } from "./racks/model.js";
 import { isIpPlanPath } from "./ipplans/model.js";
+import { isSitePath } from "./sites/model.js";
 import { withLinkedDocumentRewrites } from "./linkedDocuments.js";
 import { assertDataWritable, noteTreeSkip, skippedStatCode } from "./dataHealth.js";
 import { invalidateDiagramLint } from "./diagramLintCache.js";
@@ -96,8 +97,14 @@ function isDiagramFile(name: string): boolean {
   return name.toLowerCase().endsWith(DIAGRAM_EXT);
 }
 
-/** Null when a file rename or copy keeps a legal extension. Diagrams stay .mmd. Cable maps stay .cablemap.json. Circuit inventories stay .circuits.json. Change runbooks stay .runbook.json. Rack elevations stay .racks.json. IP and VLAN plans stay .ipplan.json. */
+/** Null when a file rename or copy keeps a legal extension. Diagrams stay .mmd. Cable maps stay .cablemap.json. Circuit inventories stay .circuits.json. Change runbooks stay .runbook.json. Rack elevations stay .racks.json. IP and VLAN plans stay .ipplan.json. Site packages stay .site.json. */
 export function libraryFileExtensionError(fromPath: string, toPath: string): string | null {
+  if (isSitePath(fromPath)) {
+    if (!isSitePath(toPath)) return "Site packages use the .site.json extension.";
+    const base = toPath.split("/").pop() ?? "";
+    if (/\.mmd\.site\.json$/i.test(base)) return "Site packages are not .mmd files.";
+    return null;
+  }
   if (isIpPlanPath(fromPath)) {
     if (!isIpPlanPath(toPath)) return "IP and VLAN plans use the .ipplan.json extension.";
     const base = toPath.split("/").pop() ?? "";
@@ -630,13 +637,17 @@ export async function renameItem(
   // Runbooks with a step that targets a renamed document share it as well.
   const runbookTargets = await import("./runbooks/targetLinks.js");
   const runbookRewrites = await runbookTargets.runbookTargetRewrites(fromRel, toRel, fromStat.isDirectory());
-  if (rewrites.length + planRewrites.length + mapRewrites.length + runbookRewrites.length > 0 && !options.updateLinks) {
+  // So do site packages that link it.
+  const siteLinks = await import("./sites/links.js");
+  const siteRewrites = await siteLinks.siteLinkRewrites(fromRel, toRel, fromStat.isDirectory());
+  if (rewrites.length + planRewrites.length + mapRewrites.length + runbookRewrites.length + siteRewrites.length > 0 && !options.updateLinks) {
     throw httpFail(409, "Other diagrams link here. Confirm to update those links.", "links", {
       files: [
         ...rewrites.map((item) => item.path),
         ...planRewrites.map((item) => item.path),
         ...mapRewrites.map((item) => item.path),
         ...runbookRewrites.map((item) => item.path),
+        ...siteRewrites.map((item) => item.path),
       ],
     });
   }
@@ -681,6 +692,16 @@ export async function renameItem(
     }
     liveRunbookRewrites.push(rewrite);
   }
+  const liveSiteRewrites = [];
+  for (const rewrite of siteRewrites) {
+    const inside =
+      rewrite.path === fromRel || (fromStat.isDirectory() && rewrite.path.startsWith(`${fromRel}/`));
+    if (!inside && (await isPathLocked(rewrite.path, false))) {
+      skippedLocked.push(rewrite.path);
+      continue;
+    }
+    liveSiteRewrites.push(rewrite);
+  }
 
   const holder =
     options.lockToken || options.sessionId
@@ -719,6 +740,7 @@ export async function renameItem(
   updated.push(...(await rackLinks.applyPlanRackRewrites(livePlanRewrites)));
   updated.push(...(await cableRackLinks.applyCableMapRackRewrites(liveMapRewrites)));
   updated.push(...(await runbookTargets.applyRunbookTargetRewrites(liveRunbookRewrites)));
+  updated.push(...(await siteLinks.applySiteLinkRewrites(liveSiteRewrites)));
   return { path: toRel, updated, skippedLocked, dataFiles: companions.dataFiles };
 }
 
@@ -837,9 +859,9 @@ export async function duplicateItem(
     }
   }
 
-  // A cable map, a circuit inventory, a change runbook, a rack elevation, or an IP and VLAN plan is its own document: copy the bytes, with no companion data.
+  // A cable map, a circuit inventory, a change runbook, a rack elevation, an IP and VLAN plan, or a site package is its own document: copy the bytes, with no companion data.
   const ownDocument =
-    isCableMapPath(fromRel) || isCircuitInventoryPath(fromRel) || isRunbookPath(fromRel) || isRacksPath(fromRel) || isIpPlanPath(fromRel);
+    isCableMapPath(fromRel) || isCircuitInventoryPath(fromRel) || isRunbookPath(fromRel) || isRacksPath(fromRel) || isIpPlanPath(fromRel) || isSitePath(fromRel);
   if (!stat.isFile() || (!isDiagramFile(fromRel) && !ownDocument)) {
     throw httpFail(400, "Only .mmd diagram files are supported", "invalid");
   }
@@ -969,12 +991,17 @@ export async function deleteItem(relativePath: string, options: DeleteOptions = 
   const sources = await readDiagramSources();
   if (!options.confirmLinks) {
     const inbound = inboundLinkFiles(indexDiagramLinks(sources), rel, stat.isDirectory());
-    if (inbound.length > 0) {
+    const sites = await (await import("./sites/links.js")).sitesLinking(rel, stat.isDirectory());
+    if (inbound.length + sites.length > 0) {
       throw httpFail(
         409,
-        "Other diagrams link here. They will show a broken link after this is moved to the trash.",
+        inbound.length === 0
+          ? "Site packages use this. They will show it as missing after it is moved to the trash."
+          : sites.length === 0
+            ? "Other diagrams link here. They will show a broken link after this is moved to the trash."
+            : "Other diagrams and site packages link here. They will show a broken link after this is moved to the trash.",
         "linked",
-        { files: inbound },
+        { files: [...inbound, ...sites.map((site) => site.path)] },
       );
     }
   }

@@ -10,6 +10,7 @@ import { isRunbookFile, runbookRenameMessage, runbookRenameTarget } from "./runb
 import { downloadCableShareHtml } from "./shareCable";
 import { downloadCircuitShareHtml } from "./shareCircuits";
 import { downloadShareHtml } from "./shareDiagram";
+import { isSiteFile, siteRenameMessage, siteRenameTarget } from "./siteLibrary";
 
 type FileKind = {
   matches: (path: string) => boolean;
@@ -27,6 +28,7 @@ const KINDS: readonly FileKind[] = [
   { matches: isRunbookFile, noun: "change runbook", renameMessage: runbookRenameMessage, renameTarget: runbookRenameTarget, share: (path) => downloadRunbookShareHtml(path) },
   { matches: isRacksFile, noun: "rack elevation", renameMessage: racksRenameMessage, renameTarget: racksRenameTarget, share: (path) => downloadRacksShareHtml(path) },
   { matches: isIpPlanFile, noun: "IP and VLAN plan", renameMessage: ipPlanRenameMessage, renameTarget: ipPlanRenameTarget, share: (path) => downloadIpPlanShareHtml(path) },
+  { matches: isSiteFile, noun: "site package", renameMessage: siteRenameMessage, renameTarget: siteRenameTarget, share: async (path) => (await import("../sites/shareSite")).downloadSiteShareHtml(path) },
 ];
 
 const DIAGRAM: FileKind = {

@@ -228,6 +228,9 @@ function mapDeviceRefs(source: FindSource, next: (ref: DeviceRef) => string | nu
       });
       return changed ? { ...source, document: followDevicePorts(source.document, { ...source.document, devices }) } : source;
     }
+    case "site":
+      // A package links documents. It names no devices.
+      return source;
   }
 }
 

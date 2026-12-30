@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { api } from "../api";
+import { api, type SiteListItem } from "../api";
 import { bookmarkPaths, EMPTY_BOOKMARKS, normalizeBookmarks, type BookmarkState } from "../lib/bookmarks";
 import { onLibraryChange } from "../lib/libraryChange";
 import type { TreeNode } from "../types";
@@ -72,6 +72,8 @@ export type IpPlanIndex = {
   tags?: string[];
 };
 
+export type SiteIndex = SiteListItem;
+
 export function useWorkspace() {
   const [tree, setTree] = useState<TreeNode[]>([]);
   const [cableMaps, setCableMaps] = useState<CableMapIndex[]>([]);
@@ -79,6 +81,7 @@ export function useWorkspace() {
   const [runbooks, setRunbooks] = useState<RunbookIndex[]>([]);
   const [rackElevations, setRackElevations] = useState<RacksIndex[]>([]);
   const [ipPlans, setIpPlans] = useState<IpPlanIndex[]>([]);
+  const [sites, setSites] = useState<SiteIndex[]>([]);
   const [bookmarks, setBookmarks] = useState<BookmarkState>(EMPTY_BOOKMARKS);
   const [revision, setRevision] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -100,7 +103,10 @@ export function useWorkspace() {
     const ipPlansPromise = api.listIpPlans
       ? api.listIpPlans().catch(() => ({ plans: [] as IpPlanIndex[] }))
       : Promise.resolve({ plans: [] as IpPlanIndex[] });
-    const [treeRes, bookRes, mapsRes, circuitsRes, runbooksRes, racksRes, ipPlansRes] = await Promise.all([
+    const sitesPromise = api.listSites
+      ? api.listSites().catch(() => ({ sites: [] as SiteIndex[] }))
+      : Promise.resolve({ sites: [] as SiteIndex[] });
+    const [treeRes, bookRes, mapsRes, circuitsRes, runbooksRes, racksRes, ipPlansRes, sitesRes] = await Promise.all([
       api.tree(),
       api.bookmarks(),
       mapsPromise,
@@ -108,6 +114,7 @@ export function useWorkspace() {
       runbooksPromise,
       racksPromise,
       ipPlansPromise,
+      sitesPromise,
     ]);
     setTree(treeRes.tree);
     setCableMaps(mapsRes.maps);
@@ -115,6 +122,7 @@ export function useWorkspace() {
     setRunbooks(runbooksRes.runbooks);
     setRackElevations(racksRes.elevations);
     setIpPlans(ipPlansRes.plans);
+    setSites(sitesRes.sites);
     setBookmarks(normalizeBookmarks(bookRes));
     setRevision((value) => value + 1);
   }, []);
@@ -177,6 +185,7 @@ export function useWorkspace() {
     runbooks,
     rackElevations,
     ipPlans,
+    sites,
     bookmarks,
     favorites: bookmarkPaths(bookmarks),
     revision,

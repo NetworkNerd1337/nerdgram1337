@@ -6,6 +6,7 @@ import { isCircuitInventoryPath, libraryEditHref } from "../lib/circuitPaths";
 import { isRunbookPath } from "../lib/runbookPaths";
 import { isRacksPath } from "../lib/rackPaths";
 import { isIpPlanPath } from "../lib/ipPlanPaths";
+import { isSitePath } from "../lib/sitePaths";
 import { displayName } from "../lib/paths";
 import { formatDateTime } from "../lib/formatTime";
 import type { RecentEntry } from "../lib/recent";
@@ -64,6 +65,8 @@ const RACKS_PREVIEW =
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 40"><text x="12" y="24" fill="currentColor">Rack elevation</text></svg>';
 const IPPLAN_PREVIEW =
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 40"><text x="12" y="24" fill="currentColor">IP and VLAN plan</text></svg>';
+const SITE_PREVIEW =
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 40"><text x="12" y="24" fill="currentColor">Site package</text></svg>';
 
 type ThumbMeta = { mtimeMs: number; cacheKey: string | null };
 
@@ -174,11 +177,12 @@ export function RecentDialog({ recent, cablePreviews, bookmarked, onClear, onRem
               const isRunbook = isRunbookPath(item.path);
               const isRacks = isRacksPath(item.path);
               const isIpPlan = isIpPlanPath(item.path);
-              // Circuit inventories, change runbooks, rack elevations, and IP plans draw their own preview, the same way a cable map does.
-              const isCable = isCableMapPath(item.path) || isCircuits || isRunbook || isRacks || isIpPlan;
+              const isSite = isSitePath(item.path);
+              // Circuit inventories, change runbooks, rack elevations, IP plans, and site packages draw their own preview, the same way a cable map does.
+              const isCable = isCableMapPath(item.path) || isCircuits || isRunbook || isRacks || isIpPlan || isSite;
               const meta = thumbs.get(item.path);
               const cablePreview = isCable
-                ? cablePreviews?.get(item.path) || (isIpPlan ? IPPLAN_PREVIEW : isRacks ? RACKS_PREVIEW : isRunbook ? RUNBOOK_PREVIEW : isCircuits ? CIRCUIT_PREVIEW : CABLE_MAP_PREVIEW)
+                ? cablePreviews?.get(item.path) || (isSite ? SITE_PREVIEW : isIpPlan ? IPPLAN_PREVIEW : isRacks ? RACKS_PREVIEW : isRunbook ? RUNBOOK_PREVIEW : isCircuits ? CIRCUIT_PREVIEW : CABLE_MAP_PREVIEW)
                 : "";
               const removeItem = () => {
                 const staying = filtered.length > 1;

@@ -1,4 +1,5 @@
 import { RunbookTargetUses } from "./RunbookTargetUses";
+import { SiteUses } from "./SiteUses";
 import { Link } from "react-router-dom";
 import type { LinkedIdKind, LinkedIdUsage } from "../../../server/src/linkedIdUsage.ts";
 import { LINKED_ID_WORDS } from "../lib/linkedIdChanges";
@@ -31,6 +32,7 @@ export function LinkedIdWhereUsed({
   saved = true,
   onRefresh,
   circuits = [],
+  path,
 }: {
   kind: LinkedIdKind;
   usage: LinkedIdUsage | null;
@@ -41,6 +43,8 @@ export function LinkedIdWhereUsed({
   onRefresh: () => void;
   /** For a circuit inventory: its circuits, for each circuit's ends in the physical path. */
   circuits?: readonly Circuit[];
+  /** The document's library path. Blank when it has no file yet. */
+  path: string;
 }) {
   const words = LINKED_ID_WORDS[kind];
   const entries = usage ? Object.entries(usage.ids) : [];
@@ -166,6 +170,7 @@ export function LinkedIdWhereUsed({
         <CircuitPhysicalPath runs={usage.runs ?? []} strands={usage.strands ?? []} circuits={circuits} />
       ) : null}
       {saved && usage ? <RunbookTargetUses runbooks={usage.runbooks} /> : null}
+      {saved && usage ? <SiteUses path={path} usage={usage} /> : null}
     </section>
   );
 }

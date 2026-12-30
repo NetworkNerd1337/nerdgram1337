@@ -19,7 +19,7 @@
 
 import type { PaletteValueHit } from "./valueFindMatches";
 
-export type CommandRoute = "dashboard" | "editor" | "cable" | "circuits" | "runbooks" | "racks" | "ipplans" | "new" | "reference" | "other";
+export type CommandRoute = "dashboard" | "editor" | "cable" | "circuits" | "runbooks" | "racks" | "ipplans" | "sites" | "new" | "reference" | "other";
 
 export type WorkspaceItem = {
   path: string;

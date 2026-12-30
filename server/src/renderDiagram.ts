@@ -126,7 +126,8 @@ async function launchBrowser(): Promise<Browser> {
   }
 }
 
-async function browser(): Promise<Browser> {
+/** The shared headless browser, started on first use. */
+export async function browser(): Promise<Browser> {
   if (!browserPromise) {
     browserPromise = launchBrowser().catch((err) => {
       browserPromise = null;

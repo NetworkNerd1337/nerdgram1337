@@ -8,6 +8,7 @@ import {
   nextAvailablePath,
 } from "../lib/organize";
 import { dataMoveSentence } from "../lib/dataFiles";
+import { updateLinksText } from "../lib/linkPrompts";
 import { basename, displayName } from "../lib/paths";
 import type { TreeNode } from "../types";
 import { AffectedLinksDialog } from "./AffectedLinksDialog";
@@ -138,8 +139,7 @@ export function MoveDialog({
   if (linkFiles) {
     return (
       <AffectedLinksDialog
-        title="Update diagram links?"
-        intro="These diagrams in this library have click links that point here. Moving updates those links. A diagram that is open in an editor is left unchanged and named afterward."
+        {...updateLinksText(linkFiles, "Moving")}
         files={linkFiles}
         confirmLabel="Move and update links"
         busy={busy}

@@ -51,6 +51,7 @@ function openFileNoun(relativePath: string): string {
   if (lower.endsWith(".runbook.json")) return "change runbook";
   if (lower.endsWith(".racks.json")) return "rack elevation";
   if (lower.endsWith(".ipplan.json")) return "IP and VLAN plan";
+  if (lower.endsWith(".site.json")) return "site package";
   return "diagram";
 }
 
@@ -187,7 +188,7 @@ function sameInstance(record: LockRecord, identity: InstanceIdentity): boolean {
 
 function diagramLabel(relativePath: string): string {
   const base = relativePath.split("/").pop() || relativePath;
-  return base.replace(/\.cablemap\.json$/i, "").replace(/\.circuits\.json$/i, "").replace(/\.runbook\.json$/i, "").replace(/\.racks\.json$/i, "").replace(/\.ipplan\.json$/i, "").replace(/\.mmd$/i, "") || base;
+  return base.replace(/\.cablemap\.json$/i, "").replace(/\.circuits\.json$/i, "").replace(/\.runbook\.json$/i, "").replace(/\.racks\.json$/i, "").replace(/\.ipplan\.json$/i, "").replace(/\.site\.json$/i, "").replace(/\.mmd$/i, "") || base;
 }
 
 export function lockedMessage(record: LockRecord, identity: InstanceIdentity): string {
@@ -680,7 +681,8 @@ export async function listEditing(): Promise<EditorPresence[]> {
           lock.path.toLowerCase().endsWith(".circuits.json") ||
           lock.path.toLowerCase().endsWith(".runbook.json") ||
           lock.path.toLowerCase().endsWith(".racks.json") ||
-          lock.path.toLowerCase().endsWith(".ipplan.json")),
+          lock.path.toLowerCase().endsWith(".ipplan.json") ||
+          lock.path.toLowerCase().endsWith(".site.json")),
     )
     .map((lock) => ({
       path: lock.path,

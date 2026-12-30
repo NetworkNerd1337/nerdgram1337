@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { RunbookTargetUses } from "../components/RunbookTargetUses";
+import { SiteUses } from "../components/SiteUses";
 import { Link } from "react-router-dom";
 import { api } from "../api";
 import { cableMapEditHref } from "../lib/cablePaths";
@@ -169,6 +170,7 @@ export function RackCableWhereUsed({
         </>
       ) : null}
       {path && use ? <RunbookTargetUses runbooks={use.runbooks} /> : null}
+      {path ? <SiteUses path={path} usage={use} /> : null}
     </section>
   );
 }

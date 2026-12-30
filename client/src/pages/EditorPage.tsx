@@ -161,6 +161,7 @@ import { editorExitHref, folderHref } from "../lib/editorBreadcrumb";
 import { labExportNotice } from "../lib/exportNotice";
 import { pageTitle } from "../lib/pageTitle";
 import { displayName, joinPath, parentPath } from "../lib/paths";
+import { skippedLinksSentence, updateLinksText } from "../lib/linkPrompts";
 import type { RunbookNewState } from "./RunbookNewPage";
 import { RUNBOOK_NEW_HREF } from "../lib/runbookPaths";
 import type { RunbookDocument } from "../../../server/src/runbooks/model.ts";
@@ -2405,8 +2406,7 @@ export function EditorPage() {
       ) : null}
       {linkUpdate ? (
         <AffectedLinksDialog
-          title="Update diagram links?"
-          intro="These diagrams in this library have click links that point here. Renaming updates those links. A diagram that is open in an editor is left unchanged and named afterward."
+          {...updateLinksText(linkUpdate.files, "Renaming")}
           files={linkUpdate.files}
           confirmLabel="Rename and update links"
           onClose={() => setLinkUpdate(null)}
@@ -2421,10 +2421,8 @@ export function EditorPage() {
               handoffStoredLock(pending.from, result.path, token, sessionId);
               const store = localStorage;
               writeRecent(store, rewriteRecent(readRecent(store), pending.from, result.path, false));
-              const skipped = result.skippedLocked?.length
-                ? ` Left links unchanged in ${result.skippedLocked.join(", ")} because that diagram is open in an editor.`
-                : "";
-              if (skipped) setLinkMessage({ path: result.path, text: skipped.trim() });
+              const skipped = skippedLinksSentence(result.skippedLocked);
+              if (skipped) setLinkMessage({ path: result.path, text: skipped });
               navigate(`/edit/${result.path}`, { replace: true });
             })().catch((err: unknown) => {
               setLoadError(err instanceof Error ? err.message : "Could not rename the file");

@@ -45,6 +45,7 @@ import {
 import { useCommandHost } from "../components/commandPaletteContext";
 import { usePageTitle } from "../hooks/usePageTitle";
 import { pageTitle, presentTitle } from "../lib/pageTitle";
+import { withLinkUpdate } from "../lib/linkPrompts";
 import { registerCommands } from "../lib/commands";
 import { displayName, parentPath } from "../lib/paths";
 import { startPresentation } from "../lib/presentationFullscreen";
@@ -721,7 +722,8 @@ export function CircuitEditor({
       await flushRef.current();
       const token = lockTokenRef.current;
       const sessionId = editorSessionId();
-      const result = await api.rename(path, to, false, { lockToken: token, sessionId });
+      const result = await withLinkUpdate("Renaming", (updateLinks) => api.rename(path, to, updateLinks, { lockToken: token, sessionId }));
+      if (!result) return;
       handoffStoredLock(path, result.path, token, sessionId);
       writeRecent(localStorage, rewriteRecent(readRecent(localStorage), path, result.path, false));
       setError("");
@@ -1041,6 +1043,7 @@ export function CircuitEditor({
               loading={linkedUse.loading}
               error={linkedUse.error}
               saved={Boolean(path)}
+              path={path}
               onRefresh={() => refreshUsage()}
               circuits={doc?.circuits ?? []}
             />

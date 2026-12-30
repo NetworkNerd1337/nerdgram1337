@@ -3,6 +3,7 @@ import type { CableMapDocument } from "../../../server/src/cableMap/model.ts";
 import type { CircuitInventoryDocument } from "../../../server/src/circuits/model.ts";
 import type { IpPlanDocument } from "../../../server/src/ipplans/model.ts";
 import type { RackElevationDocument } from "../../../server/src/racks/model.ts";
+import type { SiteDocument } from "../../../server/src/sites/model.ts";
 import type { RunbookDocument } from "../../../server/src/runbooks/model.ts";
 import { api } from "../api";
 import { CablePresent } from "../cable/CablePresent";
@@ -23,13 +24,15 @@ import type { ToolPresentKind } from "../lib/toolPresent";
 import { DEFAULT_ELEVATION_VIEW } from "../racks/download";
 import { RackPresent } from "../racks/RackPresent";
 import { RunbookPresent } from "../runbooks/RunbookPresent";
+import { SitePresent } from "../sites/SitePresent";
 
 type ToolDocument =
   | { kind: "cable"; doc: CableMapDocument }
   | { kind: "circuits"; doc: CircuitInventoryDocument }
   | { kind: "runbook"; doc: RunbookDocument }
   | { kind: "racks"; doc: RackElevationDocument }
-  | { kind: "ipplan"; doc: IpPlanDocument };
+  | { kind: "ipplan"; doc: IpPlanDocument }
+  | { kind: "site"; doc: SiteDocument };
 
 /** Read a tool document through its existing read route. Nothing is locked or written. */
 async function loadToolDocument(kind: ToolPresentKind, path: string): Promise<ToolDocument> {
@@ -44,12 +47,14 @@ async function loadToolDocument(kind: ToolPresentKind, path: string): Promise<To
       return { kind, doc: (await api.readRackElevation(path)).document };
     case "ipplan":
       return { kind, doc: (await api.readIpPlan(path)).document };
+    case "site":
+      return { kind, doc: (await api.readSite(path)).document };
   }
 }
 
 /**
- * Read-only Present for a cable map, circuit inventory, change runbook, rack elevation, or
- * IP and VLAN plan at `/present/<path>`, as diagrams have. The container mounts on the click
+ * Read-only Present for a cable map, circuit inventory, change runbook, rack elevation,
+ * IP and VLAN plan, or site package at `/present/<path>`, as diagrams have. The container mounts on the click
  * that opened it, so the browser can enter full screen, and stays the full screen element
  * when the document arrives. Exit, Esc, or leaving full screen calls `onExit`.
  */
@@ -159,6 +164,8 @@ export function ToolPresentView({ kind, path, onExit }: { kind: ToolPresentKind;
         <RackPresent hosted doc={current.doc} title={title} view={DEFAULT_ELEVATION_VIEW} onExit={finish} />
       ) : current?.kind === "ipplan" ? (
         <IpPlanPresent hosted doc={current.doc} title={title} overviewMode={readOverviewMode()} onExit={finish} />
+      ) : current?.kind === "site" ? (
+        <SitePresent hosted doc={current.doc} path={path} title={title} onExit={finish} />
       ) : (
         <div className="cable-present presentation" role="dialog" aria-label="Presentation">
           <div className="tool-present-status">

@@ -91,6 +91,14 @@ const builtin: PaletteCommand[] = [
     run: (ctx) => ctx.navigate("/tools/ipplans"),
   },
   {
+    id: "nav.sitePackages",
+    title: "Site packages",
+    section: "Go",
+    keywords: ["site", "sites", "package", "as-built", "handover", "zip", "tar", "export", "tools"],
+    order: 32.95,
+    run: (ctx) => ctx.navigate("/tools/sites"),
+  },
+  {
     id: "nav.configExplorer",
     title: "Config explorer",
     section: "Go",

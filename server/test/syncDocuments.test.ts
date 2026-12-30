@@ -13,6 +13,8 @@ import { emptyRackElevation } from "../src/racks/model.js";
 import { writeRackElevation } from "../src/racks/store.js";
 import { emptyRunbook } from "../src/runbooks/model.js";
 import { writeRunbook } from "../src/runbooks/store.js";
+import { emptySite } from "../src/sites/model.js";
+import { writeSite } from "../src/sites/store.js";
 import { main } from "../src/cli.js";
 import { TOOL_KIND_INFO, type ToolKind } from "../src/toolKinds.js";
 import { previewPair, resetSyncForTests, setDocuments } from "../src/sync/engine.js";
@@ -79,7 +81,7 @@ describe("GitHub sync tool documents", () => {
   const paths = () => request(app).get("/api/sync/status").set("Host", HOST).then((res) => res.body.conflicts.map((item: { path: string }) => item.path));
 
   /** A saved document of each kind, made by the app itself, so its bytes are what the editor writes. */
-  const KINDS: Record<ToolKind, string> = { cablemaps: "Hall", circuits: "WAN", runbooks: "Change", racks: "Room", ipplans: "Plan" };
+  const KINDS: Record<ToolKind, string> = { cablemaps: "Hall", circuits: "WAN", runbooks: "Change", racks: "Room", ipplans: "Plan", sites: "Campus" };
   const file = (kind: ToolKind) => `Site/${KINDS[kind]}${TOOL_KIND_INFO[kind].ext}`;
   const text: Partial<Record<ToolKind, string>> = {};
   async function makeAll(): Promise<void> {
@@ -89,6 +91,7 @@ describe("GitHub sync tool documents", () => {
       runbooks: (at, name) => writeRunbook(at, emptyRunbook(name)),
       racks: (at, name) => writeRackElevation(at, emptyRackElevation(name)),
       ipplans: (at, name) => writeIpPlan(at, emptyIpPlan(name)),
+      sites: (at, name) => writeSite(at, emptySite(name)),
     };
     for (const kind of Object.keys(KINDS) as ToolKind[]) {
       await make[kind](file(kind), KINDS[kind]);
@@ -132,7 +135,7 @@ describe("GitHub sync tool documents", () => {
     await write(file("racks"), renamed("racks", "Local"));
     await write("A.mmd", mmd("two"));
     const now = await post("/api/sync/now");
-    expect([now.body.documents, now.body.documentsLeftOut, now.body.pending]).toEqual([null, 5, false]);
+    expect([now.body.documents, now.body.documentsLeftOut, now.body.pending]).toEqual([null, 6, false]);
     expect(await blobAt(remote.bare, "A.mmd")).toBe(mmd("two"));
     // Copies already on GitHub are neither changed nor deleted.
     for (const kind of kinds) expect(await blobAt(remote.bare, file(kind))).toBe(text[kind]);
@@ -180,7 +183,7 @@ describe("GitHub sync tool documents", () => {
     await connect();
     await commitManyOnRemote(remote.url, Object.fromEntries(kinds.map((kind) => [file(kind), null])));
     const pulled = await post("/api/sync/pull");
-    expect(pulled.body.conflicts).toHaveLength(5);
+    expect(pulled.body.conflicts).toHaveLength(6);
     expect(new Set(pulled.body.conflicts.map((item: { reason: string }) => item.reason))).toEqual(new Set(["documents_missing"]));
     for (const kind of kinds) expect(await local(file(kind))).toBe(text[kind]);
     await post("/api/sync/resolve", { choices: kinds.map((kind) => ({ path: file(kind), choice: "local" })) });
@@ -235,7 +238,7 @@ describe("GitHub sync tool documents", () => {
     };
     try {
       expect(await run("status")).toBe(0);
-      expect(out).toContain("5 tool documents are not copied");
+      expect(out).toContain("6 tool documents are not copied");
       expect(await run("documents", "on")).toBe(0);
       expect(out).toContain("Copies: diagrams and tool documents");
       expect(await blobAt(remote.bare, file("racks"))).toBe(text.racks);

@@ -15,6 +15,7 @@ import { blankRow, emptyRackElevation, normalizeRackElevation, type RackDevice }
 import { blankStep, emptyRunbook, normalizeRunbook } from "../src/runbooks/model.js";
 import { TOOL_KINDS } from "../src/toolKinds.js";
 import { checkToolDocument, listToolTemplates, toolTemplateDocument } from "../src/toolDocuments.js";
+import { emptySite, normalizeSite } from "../src/sites/model.js";
 import { makeTempDataDir } from "./helpers.js";
 
 function map(labels: string[], circuit = ""): CableMapDocument {
@@ -76,12 +77,13 @@ describe("Diagram health for tool documents", () => {
     await save("Change.runbook.json", runbook);
     await save("Room.racks.json", rackWith([{ serial: "SN-1" }, { serial: "sn-1" }]));
     await save("Plan.ipplan.json", { ...emptyIpPlan("Plan"), rackElevations: ["Gone.racks.json"] });
+    await save("Campus.site.json", { ...emptySite("Campus"), links: [{ path: "Gone.mmd" }] });
   }
 
   it("checks every kind, and says where each finding is", async () => {
     await saveOneOfEach();
     const pass = await lintDocuments();
-    expect(pass.checked).toBe(5);
+    expect(pass.checked).toBe(6);
     expect(new Set(pass.items.map((item) => item.kind))).toEqual(new Set(TOOL_KINDS));
     const byPath = Object.fromEntries(pass.items.map((item) => [item.path, item.diagnostics]));
     expect(byPath["Site/Cables.cablemap.json"]).toEqual([
@@ -97,6 +99,8 @@ describe("Diagram health for tool documents", () => {
     expect(byPath["Plan.ipplan.json"]).toEqual([
       { severity: "warning", message: "Linked rack elevation Gone.racks.json could not be read.", where: "Plan", target: { view: "plan" } },
     ]);
+    expect(byPath["Campus.site.json"]).toHaveLength(1);
+    expect(byPath["Campus.site.json"]?.[0]).toMatchObject({ severity: "warning", message: expect.stringContaining("Gone") });
   });
 
   it("agrees with the check for one document", async () => {
@@ -119,8 +123,8 @@ describe("Diagram health for tool documents", () => {
       ["Broken.cablemap.json", "That cable map file is not valid JSON."],
       ["Other.racks.json", expect.stringContaining("rack elevation")],
     ]);
-    expect(pass.checked).toBe(7);
-    expect(pass.items).toHaveLength(7);
+    expect(pass.checked).toBe(8);
+    expect(pass.items).toHaveLength(8);
     // The dashboard card shows when the damaged file changed, not 1970.
     const { body } = await request(createApp()).get("/api/cablemaps");
     expect(body.maps.find((item: { path: string }) => item.path === "Broken.cablemap.json").mtimeMs).toBeGreaterThan(0);
@@ -128,7 +132,7 @@ describe("Diagram health for tool documents", () => {
 
   it("does not read an unchanged library again, and rechecks what a change affects", async () => {
     await saveOneOfEach();
-    expect((await lintDocuments()).relinted).toBe(5);
+    expect((await lintDocuments()).relinted).toBe(6);
     expect((await lintDocuments()).relinted).toBe(0);
     // A runbook is checked by itself.
     await save("Change.runbook.json", emptyRunbook("Change, edited"));
@@ -138,7 +142,7 @@ describe("Diagram health for tool documents", () => {
     expect((await lintDocuments()).items.some((item) => item.path === "Plan.ipplan.json")).toBe(false);
     await fs.rm(path.join(dir, "Room.racks.json"));
     const pass = await lintDocuments();
-    expect(pass.checked).toBe(5);
+    expect(pass.checked).toBe(6);
     expect(pass.items.some((item) => item.path === "Room.racks.json")).toBe(false);
   });
 
@@ -149,6 +153,7 @@ describe("Diagram health for tool documents", () => {
       ["A.runbook.json", emptyRunbook("A"), normalizeRunbook],
       ["A.racks.json", rackWith([{ serial: "1" }, { serial: "1" }]), normalizeRackElevation],
       ["A.ipplan.json", { ...emptyIpPlan("A"), rackElevations: ["Gone.racks.json"] }, normalizeIpPlan],
+      ["A.site.json", { ...emptySite("A"), links: [{ path: "Gone.mmd" }] }, normalizeSite],
     ] as const;
     for (const [name, document, normalize] of documents) {
       const muted = withWarningsMuted(document as { warningsMuted?: true }, true);
@@ -171,10 +176,10 @@ describe("Diagram health for tool documents", () => {
     const app = createApp();
     expect((await request(app).get("/api/diagram-lint/summary")).body.documents).toBeNull();
     const pass = (await request(app).get("/api/diagram-lint")).body;
-    expect(pass.documents.items).toHaveLength(5);
+    expect(pass.documents.items).toHaveLength(6);
     expect(pass.diagrams).toEqual(expect.any(Array));
     await save("Broken.circuits.json", "{");
-    expect((await request(app).get("/api/diagram-lint/summary")).body.documents).toMatchObject({ checked: 6, errors: 1, warnings: 5, unreadable: 0, muted: 0 });
+    expect((await request(app).get("/api/diagram-lint/summary")).body.documents).toMatchObject({ checked: 7, errors: 1, warnings: 6, unreadable: 0, muted: 0 });
   });
 
   it("covers documents in the API and the CLI", async () => {
@@ -183,7 +188,7 @@ describe("Diagram health for tool documents", () => {
     const { body: token } = await request(app).post("/api/tokens").set({ "Content-Type": "application/json" }).send({ name: "t", scope: "read" });
     const auth = { Authorization: `Bearer ${token.token}` };
     const all = await request(app).get("/api/v1/lint").set(auth);
-    expect(all.body.documents.items).toHaveLength(5);
+    expect(all.body.documents.items).toHaveLength(6);
     const one = await request(app).get("/api/v1/lint").query({ path: "Room.racks.json" }).set(auth);
     expect(one.body).toMatchObject({ path: "Room.racks.json", kind: "racks", muted: false, diagnostics: [{ where: "Devices" }] });
     expect((await request(app).get("/api/v1/lint").query({ path: "Nope.racks.json" }).set(auth)).status).toBe(404);

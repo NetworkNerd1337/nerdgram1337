@@ -14,6 +14,7 @@ import { isCircuitInventoryPath } from "./circuits/model.js";
 import { isRunbookPath } from "./runbooks/model.js";
 import { isRacksPath } from "./racks/model.js";
 import { isIpPlanPath } from "./ipplans/model.js";
+import { isSitePath } from "./sites/model.js";
 import {
   assertSafeId,
   atomicWriteJson,
@@ -65,7 +66,7 @@ function manifestFile(id: string): string {
 }
 
 /** A library file that is its own document, not a diagram. */
-export type LibraryDocumentKind = "cablemap" | "circuits" | "runbook" | "racks" | "ipplan";
+export type LibraryDocumentKind = "cablemap" | "circuits" | "runbook" | "racks" | "ipplan" | "site";
 
 /** The document kind a trashed file had, from its manifest or its original name. Null for a diagram. */
 function documentKind(manifest: { kind?: LibraryDocumentKind; originalPath: string }): LibraryDocumentKind | null {
@@ -74,7 +75,8 @@ function documentKind(manifest: { kind?: LibraryDocumentKind; originalPath: stri
     manifest.kind === "circuits" ||
     manifest.kind === "runbook" ||
     manifest.kind === "racks" ||
-    manifest.kind === "ipplan"
+    manifest.kind === "ipplan" ||
+    manifest.kind === "site"
   ) {
     return manifest.kind;
   }
@@ -82,6 +84,7 @@ function documentKind(manifest: { kind?: LibraryDocumentKind; originalPath: stri
   if (isRunbookPath(manifest.originalPath)) return "runbook";
   if (isRacksPath(manifest.originalPath)) return "racks";
   if (isIpPlanPath(manifest.originalPath)) return "ipplan";
+  if (isSitePath(manifest.originalPath)) return "site";
   if (isCableMapPath(manifest.originalPath)) return "cablemap";
   return null;
 }
@@ -93,6 +96,7 @@ function payloadFile(id: string, type: "file" | "folder", kind: LibraryDocumentK
   if (kind === "runbook") return path.join(itemDir(id), "payload.runbook.json");
   if (kind === "racks") return path.join(itemDir(id), "payload.racks.json");
   if (kind === "ipplan") return path.join(itemDir(id), "payload.ipplan.json");
+  if (kind === "site") return path.join(itemDir(id), "payload.site.json");
   return path.join(itemDir(id), "payload.mmd");
 }
 
@@ -192,7 +196,8 @@ function isLibraryFile(name: string): boolean {
     lower.endsWith(".circuits.json") ||
     lower.endsWith(".runbook.json") ||
     lower.endsWith(".racks.json") ||
-    lower.endsWith(".ipplan.json")
+    lower.endsWith(".ipplan.json") ||
+    lower.endsWith(".site.json")
   );
 }
 
@@ -307,6 +312,8 @@ export async function moveToTrash(
           ? "racks"
           : isIpPlanPath(normalized)
           ? "ipplan"
+          : isSitePath(normalized)
+          ? "site"
           : isCableMapPath(normalized)
             ? "cablemap"
             : null;
@@ -400,6 +407,9 @@ export async function restoreTrashItem(
   }
   if (kind === "ipplan" && !isIpPlanPath(destination)) {
     throw httpFail(400, "IP and VLAN plans use the .ipplan.json extension.", "invalid");
+  }
+  if (kind === "site" && !isSitePath(destination)) {
+    throw httpFail(400, "Site packages use the .site.json extension.", "invalid");
   }
   if (manifest.type === "file" && !kind && !destination.toLowerCase().endsWith(".mmd")) {
     throw httpFail(400, "Diagram files must use .mmd extension", "invalid");

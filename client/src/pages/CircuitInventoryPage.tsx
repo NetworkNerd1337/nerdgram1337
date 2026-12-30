@@ -21,7 +21,9 @@ import { NO_RUNBOOKS } from "../lib/runbookPaths";
 import { racksCountsByFolder } from "../lib/rackLibrary";
 import { NO_RACKS } from "../lib/rackPaths";
 import { ipPlanCountsByFolder } from "../lib/ipPlanLibrary";
+import { siteCountsByFolder } from "../lib/siteLibrary";
 import { NO_IPPLANS } from "../lib/ipPlanPaths";
+import { NO_SITES } from "../lib/sitePaths";
 import { circuitCountsByFolder } from "../lib/circuitLibrary";
 import { CIRCUITS_HOME, NO_CIRCUIT_INVENTORIES } from "../lib/circuitPaths";
 import { NO_CABLE_MAPS } from "../lib/cablePaths";
@@ -72,7 +74,7 @@ export function CircuitInventoryPage() {
     tree,
     cableMaps: loadedMaps,
     circuitInventories: loadedInventories,
-    runbooks: loadedRunbooks, rackElevations: loadedRacks, ipPlans: loadedIpPlans,
+    runbooks: loadedRunbooks, rackElevations: loadedRacks, ipPlans: loadedIpPlans, sites: loadedSites,
     bookmarks,
     favorites,
     saveBookmarks,
@@ -86,6 +88,7 @@ export function CircuitInventoryPage() {
   const runbooks = loadedRunbooks ?? NO_RUNBOOKS;
   const rackElevations = loadedRacks ?? NO_RACKS;
   const ipPlans = loadedIpPlans ?? NO_IPPLANS;
+  const sites = loadedSites ?? NO_SITES;
   const { attentionCount, health } = useDiagramLintSummary(revision);
   const [query, setQuery] = useState("");
   const [folderDrag, setFolderDrag] = useState<CableFolderDrag | null>(null);
@@ -103,6 +106,7 @@ export function CircuitInventoryPage() {
     for (const runbook of runbooks) paths.add(runbook.path);
     for (const elevation of rackElevations) paths.add(elevation.path);
     for (const plan of ipPlans) paths.add(plan.path);
+    for (const site of sites) paths.add(site.path);
     return paths;
   }, [cableMaps, diagrams, inventories, runbooks]);
 
@@ -111,6 +115,7 @@ export function CircuitInventoryPage() {
   const runbookCounts = useMemo(() => runbookCountsByFolder(runbooks), [runbooks]);
   const rackCounts = useMemo(() => racksCountsByFolder(rackElevations), [rackElevations]);
   const ipPlanCounts = useMemo(() => ipPlanCountsByFolder(ipPlans), [ipPlans]);
+  const siteCounts = useMemo(() => siteCountsByFolder(sites), [sites]);
   const recent = useMemo(() => {
     if (recentCleared) return [];
     const stored = readRecent(localStorage);
@@ -124,8 +129,9 @@ export function CircuitInventoryPage() {
       new Set(runbooks.map((runbook) => runbook.path)),
       new Set(rackElevations.map((elevation) => elevation.path)),
       new Set(ipPlans.map((plan) => plan.path)),
+      new Set(sites.map((site) => site.path)),
     );
-  }, [cableMaps, diagrams, inventories, ipPlans, rackElevations, runbooks, loading, recentCleared, recentRevision]);
+  }, [cableMaps, diagrams, inventories, ipPlans, sites, rackElevations, runbooks, loading, recentCleared, recentRevision]);
 
   useEffect(() => {
     if (loading || recentCleared) return;
@@ -285,7 +291,9 @@ export function CircuitInventoryPage() {
           runbookCounts={runbookCounts}
           rackCounts={rackCounts}
           ipPlans={ipPlans}
+          sites={sites}
           ipPlanCounts={ipPlanCounts}
+          siteCounts={siteCounts}
           dropHighlight={folderDrag?.dropHighlight ?? null}
           onFolderDragOver={folderDrag?.onFolderDragOver}
           onFolderDragLeave={folderDrag?.onFolderDragLeave}

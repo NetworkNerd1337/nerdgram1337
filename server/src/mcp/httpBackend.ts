@@ -22,7 +22,7 @@ export function createHttpBackend(options: { base: string; token: string }): Mcp
   const base = trimTrailingSlashes(options.base);
   const token = options.token;
 
-  async function call(method: string, apiPath: string, body?: unknown): Promise<{ json: unknown; bytes: Buffer; contentType: string }> {
+  async function call(method: string, apiPath: string, body?: unknown): Promise<{ json: unknown; bytes: Buffer; contentType: string; headers: Headers }> {
     if (!apiPath.startsWith("/api/v1")) {
       throw httpFail(500, "The MCP proxy only calls /api/v1.", "invalid");
     }
@@ -61,7 +61,7 @@ export function createHttpBackend(options: { base: string; token: string }): Mcp
       }
       throw httpFail(response.status, message, code, details);
     }
-    return { json, bytes, contentType };
+    return { json, bytes, contentType, headers: response.headers };
   }
 
   function flag(value: boolean | undefined): string | undefined {
@@ -294,6 +294,17 @@ export function createHttpBackend(options: { base: string; token: string }): Mcp
     async documentTemplates(kind) {
       const result = await call("GET", `/api/v1/${kind}/templates`);
       return result.json;
+    },
+    async site(filePath) {
+      toolSegment(filePath, "sites");
+      const result = await call("GET", `/api/v1/sites/overview?path=${encodeURIComponent(filePath)}`);
+      return result.json;
+    },
+    async siteExport(input) {
+      toolSegment(input.path, "sites");
+      const query = new URLSearchParams({ path: input.path, format: input.format, originals: input.originals ? "1" : "0", data: input.data ? "1" : "0" });
+      const result = await call("GET", `/api/v1/sites/export?${query.toString()}`);
+      return { format: input.format, bytes: result.bytes, problems: Number(result.headers.get("x-nerdgram-problems")) || 0 };
     },
     async rackElevation(input) {
       toolSegment(input.path, "racks");

@@ -1,6 +1,6 @@
 /**
  * One table for the library's tool documents: cable maps, circuit inventories,
- * change runbooks, rack elevations, and IP and VLAN plans. `/api/v1` and both
+ * change runbooks, rack elevations, IP and VLAN plans, and site packages. `/api/v1` and both
  * MCP backends read and write them through the same stores the editors use, so
  * locks, write conflicts, size limits, and the IP plan overlap rule still apply.
  */
@@ -44,6 +44,9 @@ import { listUserIpPlanTemplates, readUserIpPlanTemplate } from "./ipplans/userT
 import { approveOverlaps, validateIpPlan } from "./ipplans/grid.js";
 import { rackHostContext, type HostCheckContext } from "./ipplans/hosts.js";
 import { rackPlanAddressWarnings, rackPlanVlanWarnings } from "./ipplans/rackAddresses.js";
+import { emptySite, siteCsvRows } from "./sites/model.js";
+import { siteWarnings } from "./sites/overview.js";
+import { listSites, readSite, writeSite } from "./sites/store.js";
 import type { CircuitInventoryDocument } from "./circuits/model.js";
 import { circuitEndWarnings } from "./circuits/ends.js";
 import { documentLibrary, type DocumentLibrary } from "./documentLibrary.js";
@@ -205,6 +208,25 @@ const KINDS: Record<ToolKind, Kind> = {
     builtinTemplate: ipPlanTemplateById,
     savedTemplates: listUserIpPlanTemplates,
     savedTemplate: readUserIpPlanTemplate,
+  },
+  // A package is a list of references, so there is nothing to start one from and no table to import.
+  sites: {
+    kind: "sites",
+    ...TOOL_KIND_INFO.sites,
+    list: listSites,
+    read: readSite,
+    write: writeSite,
+    warnings: (document) => siteWarnings(document),
+    csvRows: (document) => siteCsvRows(document),
+    importText: () => {
+      throw httpFail(400, "A site package cannot be made from a table.", "invalid");
+    },
+    builtinTemplates: [],
+    builtinTemplate: () => null,
+    savedTemplates: async () => [],
+    savedTemplate: async (id) => {
+      throw httpFail(404, `No site package template has the id ${id}.`, "not_found");
+    },
   },
 };
 
@@ -394,6 +416,10 @@ export async function createToolDocument(input: CreateToolInput, kind?: ToolKind
   if (input.document != null && input.template != null) throw httpFail(400, "Send document or template, not both.", "invalid");
   if (input.name != null && typeof input.name !== "string") throw httpFail(400, "name must be a string", "invalid");
   let document = input.document;
+  if (document == null && input.template == null && target.kind === "sites") {
+    // A package can start empty and have its documents added later.
+    document = emptySite((input.name as string | undefined)?.trim() || stemOf(target.path, target.kind));
+  }
   if (document == null) {
     if (input.template == null) throw httpFail(400, "document or template is required", "invalid");
     document = await toolTemplateDocument(target.kind, input.template);

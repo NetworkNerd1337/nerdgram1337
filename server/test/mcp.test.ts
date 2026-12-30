@@ -1,3 +1,4 @@
+import { emptySite } from "../src/sites/model.js";
 import { spawn } from "node:child_process";
 import fs from "node:fs/promises";
 import http from "node:http";
@@ -629,6 +630,12 @@ describe("MCP server", () => {
       await call("nerdgram_inspect", { path: "Sites/Tagged.mmd", ref: "A>B" });
       await call("nerdgram_unlink_document", { path: "Sites/Tagged.mmd", document: "Sites/Campus.cablemap.json" });
       expect(await fs.readFile(path.join(dir, "Sites", "Tagged.mmd"), "utf8")).toContain("%% nerdgram:tag A>B cable:C-2");
+      await call("nerdgram_document_create", { path: "Sites/Campus.site.json", document: { ...emptySite("Campus"), links: [{ path: "Sites/Tagged.mmd" }] } });
+      const site = JSON.parse(textOf(await call("nerdgram_site", { path: "Sites/Campus.site.json" }))) as { items: { path: string; status: string }[] };
+      expect(site.items).toEqual([expect.objectContaining({ path: "Sites/Tagged.mmd", status: "ok" })]);
+      const archive = JSON.parse(textOf(await call("nerdgram_site_export", { path: "Sites/Campus.site.json", format: "tar.gz" }))) as { path: string; bytes: number };
+      expect((await fs.stat(archive.path)).size).toBe(archive.bytes);
+      await fs.rm(archive.path);
       expect([...called].sort()).toEqual([...READ_TOOL_NAMES, ...WRITE_TOOL_NAMES].sort());
       expect(await fs.readFile(path.join(dir, "Sites", "Campus.mmd"), "utf8")).toBe(next);
       expect(await fs.readFile(path.join(dir, "Sites", "Campus.mmd"), "utf8")).not.toContain(rationale);

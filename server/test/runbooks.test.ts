@@ -537,6 +537,7 @@ describe("change runbook files", () => {
       runbooks: 1,
       rackElevations: 0,
       ipPlans: 0,
+      sites: 0,
     });
   });
 });

@@ -33,6 +33,7 @@ import { isCircuitInventoryPath, libraryEditHref } from "../lib/circuitPaths";
 import { isRunbookPath } from "../lib/runbookPaths";
 import { isRacksPath } from "../lib/rackPaths";
 import { isIpPlanPath } from "../lib/ipPlanPaths";
+import { isSitePath } from "../lib/sitePaths";
 import { ITEM_DRAG_TYPE, readDragItem } from "../lib/drag";
 import { displayName } from "../lib/paths";
 
@@ -592,13 +593,23 @@ function ItemMark({
   runbook = false,
   racks = false,
   ipplan = false,
+  site = false,
 }: {
   cable: boolean;
   circuits?: boolean;
   runbook?: boolean;
   racks?: boolean;
   ipplan?: boolean;
+  site?: boolean;
 }) {
+  if (site) {
+    return (
+      <svg className="bookmark-kind is-item" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+        <path d="M8 14S3.4 9.8 3.4 6.5a4.6 4.6 0 0 1 9.2 0C12.6 9.8 8 14 8 14z" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" />
+        <circle cx="8" cy="6.5" r="1.5" fill="none" stroke="currentColor" strokeWidth="1.4" />
+      </svg>
+    );
+  }
   if (ipplan) {
     return (
       <svg className="bookmark-kind is-item" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
@@ -703,13 +714,13 @@ function BookmarkRow({
       {insert ? <span className="bookmark-insert" aria-hidden="true" /> : null}
       {missing ? (
         <span className="sidebar-row-label is-missing" title={`${tip} (missing)`}>
-          {dialog ? <ItemMark cable={isCableMapPath(path)} circuits={isCircuitInventoryPath(path)} runbook={isRunbookPath(path)} racks={isRacksPath(path)} ipplan={isIpPlanPath(path)} /> : null}
+          {dialog ? <ItemMark cable={isCableMapPath(path)} circuits={isCircuitInventoryPath(path)} runbook={isRunbookPath(path)} racks={isRacksPath(path)} ipplan={isIpPlanPath(path)} site={isSitePath(path)} /> : null}
           {name}
           <span className="sidebar-missing"> Missing</span>
         </span>
       ) : (
         <Link className="sidebar-row-label" to={libraryEditHref(path)} title={tip}>
-          {dialog ? <ItemMark cable={isCableMapPath(path)} circuits={isCircuitInventoryPath(path)} runbook={isRunbookPath(path)} racks={isRacksPath(path)} ipplan={isIpPlanPath(path)} /> : null}
+          {dialog ? <ItemMark cable={isCableMapPath(path)} circuits={isCircuitInventoryPath(path)} runbook={isRunbookPath(path)} racks={isRacksPath(path)} ipplan={isIpPlanPath(path)} site={isSitePath(path)} /> : null}
           {name}
         </Link>
       )}

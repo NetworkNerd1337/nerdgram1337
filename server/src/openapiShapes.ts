@@ -172,7 +172,7 @@ export const RESPONSE_SCHEMAS: Record<string, Record<string, unknown>> = {
         items: {
           type: "object",
           properties: {
-            kind: { type: "string", enum: ["diagram", "cablemap", "circuits", "runbook", "racks", "ipplan"] },
+            kind: { type: "string", enum: ["diagram", "cablemap", "circuits", "runbook", "racks", "ipplan", "site"] },
             path: { type: "string" },
             name: { type: "string" },
             more: { type: "integer" },
@@ -688,6 +688,24 @@ export const REQUEST_EXAMPLES: Record<string, Record<string, { summary: string; 
   },
   createFolder: {
     folder: { summary: "Create a folder", value: { path: "Sites" } },
+  },
+  createSite: {
+    site: {
+      summary: "Link documents to a new site package",
+      value: {
+        path: "Sites/Dallas.site.json",
+        document: {
+          kind: "nerdgram.site",
+          version: 1,
+          name: "Dallas",
+          fields: { siteName: "Dallas data center", siteCode: "DAL1" },
+          links: [
+            { path: "Sites/Campus.mmd" },
+            { path: "Sites/Carriers.circuits.json", rows: { match: ["Dallas", "DAL1"], add: [], omit: [], vlans: [] } },
+          ],
+        },
+      },
+    },
   },
   checkCableMapNeighbors: {
     cdp: {

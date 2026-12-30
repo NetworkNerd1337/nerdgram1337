@@ -68,7 +68,7 @@ export function rewriteRecent(entries: readonly RecentEntry[], from: string, to:
   return unique.slice(0, RECENT_LIMIT);
 }
 
-/** Drop diagrams, cable maps, circuit inventories, change runbooks, rack elevations, and IP and VLAN plans that are gone or in the trash. */
+/** Drop diagrams, cable maps, circuit inventories, change runbooks, rack elevations, IP and VLAN plans, and site packages that are gone or in the trash. */
 export function pruneRecent(
   entries: readonly RecentEntry[],
   existing: ReadonlySet<string>,
@@ -77,6 +77,7 @@ export function pruneRecent(
   runbooks?: ReadonlySet<string>,
   rackElevations?: ReadonlySet<string>,
   ipPlans?: ReadonlySet<string>,
+  sites?: ReadonlySet<string>,
 ): RecentEntry[] {
   return entries
     .filter((item) => {
@@ -85,6 +86,7 @@ export function pruneRecent(
       if (item.path.toLowerCase().endsWith(".runbook.json")) return (runbooks ?? existing).has(item.path);
       if (item.path.toLowerCase().endsWith(".racks.json")) return (rackElevations ?? existing).has(item.path);
       if (item.path.toLowerCase().endsWith(".ipplan.json")) return (ipPlans ?? existing).has(item.path);
+      if (item.path.toLowerCase().endsWith(".site.json")) return (sites ?? existing).has(item.path);
       return existing.has(item.path);
     })
     .slice(0, RECENT_LIMIT);

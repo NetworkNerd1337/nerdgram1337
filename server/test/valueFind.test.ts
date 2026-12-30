@@ -199,7 +199,7 @@ describe("findValue", () => {
 
 describe("parseFindKinds", () => {
   it("reads a comma list and refuses an unknown kind", () => {
-    expect(parseFindKinds(undefined)).toHaveLength(6);
+    expect(parseFindKinds(undefined)).toHaveLength(7);
     expect(parseFindKinds("cablemap, ipplan")).toEqual(["cablemap", "ipplan"]);
     expect(parseFindKinds("cablemap,spreadsheets")).toBeNull();
   });

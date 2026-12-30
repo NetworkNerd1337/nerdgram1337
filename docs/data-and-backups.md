@@ -43,7 +43,7 @@ A cloud-synced folder is fine for backups, because each backup is one finished f
 
 | Included | Left out |
 | --- | --- |
-| Diagrams, cable maps, circuit inventories, change runbooks, rack elevations, IP and VLAN plans, and data files | Sign-in and automation tokens |
+| Diagrams, cable maps, circuit inventories, change runbooks, rack elevations, IP and VLAN plans, site packages, and data files | Sign-in and automation tokens |
 | Your templates | Git sync settings and its mirror |
 | History and Trash | Host, the HTTPS certificate and key, trusted servers, and instance settings, which belong to one install |
 | Bookmarks, style presets, and other library settings | Locks, thumbnails, and the search index, which NerdGram makes again |

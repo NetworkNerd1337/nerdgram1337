@@ -77,6 +77,7 @@ describe("sidebar syntax reference", () => {
       "Change runbook",
       "Rack elevation",
       "IP and VLAN plan",
+      "Site package",
       "Config explorer",
       "Impact view",
       "Diagram health",
@@ -195,7 +196,7 @@ describe("sidebar syntax reference", () => {
     expect(block("tools").classList.contains("is-icons")).toBe(true);
     expect(block("workspace").classList.contains("is-icons")).toBe(false);
     expect(names()).toEqual(before);
-    expect(before).toHaveLength(9);
+    expect(before).toHaveLength(10);
     expect(before.every(([text, title]) => text === title)).toBe(true);
     act(() => root?.unmount());
     show();

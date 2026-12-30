@@ -22,6 +22,13 @@ The dashboard lists folders and diagrams in a tree, with search and grid or list
 - [Config explorer](#config-explorer)
   - [Check against an IP plan](#check-against-an-ip-plan)
   - [Masking rules](#masking-rules)
+- [Site packages](#site-packages)
+  - [Site package screen](#site-package-screen)
+  - [Build a site package](#build-a-site-package)
+  - [Whole documents and one site's rows](#whole-documents-and-one-sites-rows)
+  - [Site page](#site-page)
+  - [Rename or delete a linked document](#rename-or-delete-a-linked-document)
+  - [Export a site package](#export-a-site-package)
 - [Topology view](#topology-view)
   - [When it opens](#when-it-opens)
   - [How it looks](#how-it-looks)
@@ -215,7 +222,7 @@ Each of those sections pages on its own, in **Grid** and in **List**. The size s
 
 The tools use the same pager, with the same **Per page** choices, buttons, and status line:
 
-- **Start screens.** Each tag section on the cable map, circuit inventory, change runbook, rack elevation, and IP and VLAN plan start screens pages on its own. It starts at 20 per page, the same as the dashboard. One size is kept for all the sections of a tool. A new search, **Names only**, or tag filter returns each section to the first page.
+- **Start screens.** Each tag section on the cable map, circuit inventory, change runbook, rack elevation, IP and VLAN plan, and site package start screens pages on its own. It starts at 20 per page, the same as the dashboard. One size is kept for all the sections of a tool. A new search, **Names only**, or tag filter returns each section to the first page.
 - **Tables.** The cable schedule, the circuit grid, the runbook steps, the rack **Racks**, **Devices**, and **Power** tables, the IP plan **Subnets** and **VLANs** tables, **Fiber strands**, and **Splices** page their rows. A table starts at 50 rows per page, and a table that fits on one page shows no pager. This browser keeps the size for each kind of table. Group headings stay above their rows on every page. A new filter, grouping, table, fiber cable, or splice point returns to the first page.
 - **Rows on another page.** **Add row**, **Duplicate**, **Move up**, **Move down**, and **Add splice** open the page that holds the row. Arrow keys move onto the next or previous page. A warning or prefix link in an IP plan opens the page with that row and focuses it.
 - **What a page does not limit.** Paste, **Fill down**, **Copy**, bulk edit, select every strand or splice, exports, and the warnings below a table still cover every row the filter keeps, not only the page on screen. Splices are numbered across pages, so the first splice on page 2 at 50 per page is splice 51.
@@ -695,7 +702,7 @@ The timer waits while the browser tab is hidden, and refreshes once when the tab
 The sidebar navigation is, from top to bottom:
 
 1. **Workspace:** Dashboard, Recent, Bookmarks, Template gallery
-2. **Tools:** Cable map, Circuit inventory, Change runbook, Rack elevation, IP and VLAN plan, Config explorer, Impact view, Diagram health, Who's editing
+2. **Tools:** Cable map, Circuit inventory, Change runbook, Rack elevation, IP and VLAN plan, Site package, Config explorer, Impact view, Diagram health, Who's editing
 3. The folder tree, under a divider
 4. **Syntax**, which opens the Syntax reference, **Settings**, and **Trash**, in a bar that stays at the bottom while the rest scrolls
 
@@ -808,11 +815,11 @@ Right-click any file or folder in the library, anywhere it is listed, and you ge
 
 | Where | What the menu offers |
 | --- | --- |
-| A file on the dashboard, in search results, on a tool's start screen, or in the sidebar tree, Recent, Bookmarks, Diagram health, or Who's editing | Open, Open in new tab, Present, Bookmark, Share, Rename, Move to folder, Duplicate, Delete |
+| A file on the dashboard, in search results, on a tool's start screen, or in the sidebar tree, Recent, Bookmarks, Diagram health, or Who's editing | Open, Open in new tab, Present, Bookmark, Share, Add to site package, Rename, Move to folder, Duplicate, Delete |
 | A folder on the dashboard or in the sidebar tree | Open, Open in new tab, New diagram here, Rename, Move to folder, Duplicate, Delete |
 | **Root** in the sidebar tree | Open, Open in new tab, New diagram here |
 | An item in Trash, by right-click. Its row already has both buttons, so it has no ⋮. | Restore, Delete permanently |
-| One of several selected items on the dashboard | Move to folder, Tag, Move to trash, and Clear selection, for the whole selection |
+| One of several selected items on the dashboard | Move to folder, Tag, Add to site package, Move to trash, and Clear selection, for the whole selection |
 
 - **Bookmark** and **Present** also stay on the cards and rows. Tags stay where they were.
 - In Recent, **Remove from Recent** takes the entry off the list and leaves the file alone. In Bookmarks, **Actions** still arranges the bookmark. A missing file has no ⋮ menu.
@@ -871,7 +878,7 @@ A toast appears at the bottom of the window after a trash (including a drag onto
 
 **Move to folder** is in the [menu](#file-and-folder-menu) of every diagram and folder, next to Rename and Delete. It opens the folder chooser. You can also drag the item onto a folder in the dashboard or the sidebar tree. The Dashboard item at the top of the sidebar, and Root in the folder tree, are both the workspace root.
 
-Drag a diagram, a folder, or a tool document onto **Trash** at the bottom of the sidebar to delete it. This works on the dashboard and on the start screens for cable maps, circuit inventories, change runbooks, rack elevations, and IP and VLAN plans. Trash is outlined while the item is over it. The drop asks the same question as **Delete**, and **Undo** or Trash puts the item back. On the dashboard, dragging one selected item offers to trash the whole selection. Files from your computer cannot be dropped on Trash.
+Drag a diagram, a folder, or a tool document onto **Trash** at the bottom of the sidebar to delete it. This works on the dashboard and on the start screens for cable maps, circuit inventories, change runbooks, rack elevations, IP and VLAN plans, and site packages. Trash is outlined while the item is over it. The drop asks the same question as **Delete**, and **Undo** or Trash puts the item back. On the dashboard, dragging one selected item offers to trash the whole selection. Files from your computer cannot be dropped on Trash.
 
 While that drag is in progress, holding the pointer near the top or bottom of the window scrolls the page. The closer the pointer is to the edge, the faster it scrolls. The top edge sits below the sticky bar, using the same offset as a page change. The sidebar folder tree scrolls the same way when that list is taller than its box, so a folder that is out of view can still be a drop target. Letting go, pressing Escape, or moving the pointer away from the edge stops the scroll. A browser that asks for less motion scrolls more slowly, at one speed. The Bookmarks pop-up keeps its own edge scroll.
 
@@ -879,7 +886,7 @@ A move that would land in the item's current folder, or put a folder inside itse
 
 ### Folder chooser
 
-Every place that asks for a folder uses the same chooser: **Move to folder**, moving several selected items, **Import diagrams**, **Use template**, the new diagram page, **Generate from data**, the new pages for cable maps, circuit inventories, change runbooks, rack elevations, and IP and VLAN plans, and **Export as Mermaid** in a cable map. It is a collapsible tree, the same as in [Link to diagram](#link-to-diagram).
+Every place that asks for a folder uses the same chooser: **Move to folder**, moving several selected items, **Import diagrams**, **Use template**, the new diagram page, **Generate from data**, the new pages for cable maps, circuit inventories, change runbooks, rack elevations, IP and VLAN plans, and site packages, and **Export as Mermaid** in a cable map. It is a collapsible tree, the same as in [Link to diagram](#link-to-diagram).
 
 - **Workspace root** is the first row and can always be chosen.
 - It opens with the top-level folders showing, and with the path down to the chosen folder already open. A chooser that starts in a nested folder, such as the current folder in **Move to folder**, shows that folder without opening anything.
@@ -899,7 +906,7 @@ Every place that asks for a folder uses the same chooser: **Move to folder**, mo
 
 ### Rename, move, and data files
 
-Renaming or moving a diagram asks first when other diagrams link to it, then updates those `click` targets and lists the files it changed. A relative link inside a diagram that moved is updated too, so it still points at the same file.
+Renaming or moving a diagram asks first when other diagrams link to it, then updates those `click` targets and lists the files it changed. A tool document asks the same way when a diagram, another document, or a [site package](#site-packages) links it, also from its own editor and start screen. A relative link inside a diagram that moved is updated too, so it still points at the same file.
 
 A data file that sits in the same folder moves with the diagram, and `nerdgram.source` is updated so **Refresh from data** still finds it. Renaming `Campus.mmd` to `Core.mmd` also renames `Campus.csv` to `Core.csv` and `Campus.lldp` to `Core.lldp`.
 
@@ -942,7 +949,7 @@ If a name is already in that folder, choose **Skip**, **Rename** (`Name 2.mmd`, 
 
 Delete moves a diagram or a folder into the trash. It does not erase the files. On a shared library, everyone sees that trash and can restore it. See [Team use](team-use.md#what-the-team-shares).
 
-- If other diagrams link to it, the app lists those files and asks you to confirm before the move. The links become broken-link warnings; they are not deleted for you.
+- If other diagrams or [site packages](#site-packages) link to it, the app lists those files and asks you to confirm before the move. The links become broken-link warnings; they are not deleted for you.
 - If a data file sits next to the diagram, delete asks whether to move that file to the trash too or leave it in the workspace. Trash takes the data file with the diagram, and restore puts it back beside the diagram. Keep leaves the file where it is.
 - **Trash** in the sidebar restores an item or deletes it permanently. The row shows the absolute time, using [Date and time format](#date-and-time-format), and a relative age such as **deleted 3 days ago**.
 - The list uses the same pager as History and Recent. It starts at 5 per page, with **5**, **10**, **20**, and **All**. **First**, **Previous**, **Next**, and **Last** appear when the list is longer than the page. The status line reads **Showing 1–5 of 12. Page 1 of 3**. Leaving Trash and opening it again starts at 5 per page on the first page. Changing the page scrolls the window so the top of the list is visible, and does not reload the browser page.
@@ -1003,7 +1010,7 @@ The compare window stays within the screen, about 90% of the window height, incl
 
 ### Escalate to change runbook
 
-A comparison can become a [change runbook](#change-runbooks). **Escalate to change runbook** is in the compare footer of Version history for diagrams, cable maps, circuit inventories, rack elevations, and IP and VLAN plans, only when the two versions differ. Change runbook history does not have it. For a tool document, a change in formatting alone does not count: the button shows when a row or a document field changed.
+A comparison can become a [change runbook](#change-runbooks). **Escalate to change runbook** is in the compare footer of Version history for diagrams, cable maps, circuit inventories, rack elevations, and IP and VLAN plans, only when the two versions differ. Change runbook and site package history do not have it. For a tool document, a change in formatting alone does not count: the button shows when a row or a document field changed.
 
 It opens the **New change runbook** dialog, the same one **Start a change runbook** uses. The file name starts as `<document name> change`, or the next free name in that folder, and the folder starts as the document's folder. Choose any folder there. **Cancel** returns to the document and writes nothing. **Create** writes the `.runbook.json` file and opens it in the runbook editor. If a diagram has unsaved edits, the editor asks before it leaves. A tool editor saves its open edits first, the same way it does before any other page opens. If they cannot be saved, for example while the editor shows a conflict, it stays open and says to save or undo them first.
 
@@ -1236,7 +1243,7 @@ Fraunces, IBM Plex Sans, and IBM Plex Mono are bundled as local font files. A pa
 
 A diagram's theme, look, and layout stay in the file. Diagram **Present** uses that diagram theme on its own light control bar, the same as before.
 
-**Present** for a cable map, circuit inventory, change runbook, rack elevation, or IP and VLAN plan follows Appearance. In dark, the page, the tables, the pictures, and the control bar are dark. In light, they use a softer palette than the editor, made for projectors and large screens: a sage-gray page, off-white tables, cards, and panels in place of pure white, and slightly softer text and lines. Body text keeps at least 7:1 contrast and secondary text at least 4.5:1. The editors and diagram Present keep their usual colors. Changing Appearance while Present is open, or the computer switching under Match system, updates it without leaving Present. **Print** still prints black on white.
+**Present** for a cable map, circuit inventory, change runbook, rack elevation, IP and VLAN plan, or site package follows Appearance. In dark, the page, the tables, the pictures, and the control bar are dark. In light, they use a softer palette than the editor, made for projectors and large screens: a sage-gray page, off-white tables, cards, and panels in place of pure white, and slightly softer text and lines. Body text keeps at least 7:1 contrast and secondary text at least 4.5:1. The editors and diagram Present keep their usual colors. Changing Appearance while Present is open, or the computer switching under Match system, updates it without leaving Present. **Print** still prints black on white.
 
 ## Add a shortcut
 
@@ -1276,7 +1283,7 @@ History, Compare, trash, Diagram health's last checked line, Git sync's last syn
 
 ### Diagram health page
 
-**Diagram health** (`/health`) is the library-wide check. It covers every document type: diagrams, cable maps, circuit inventories, change runbooks, rack elevations, and IP and VLAN plans. Its link is under **Tools** in the sidebar, after Config explorer.
+**Diagram health** (`/health`) is the library-wide check. It covers every document type: diagrams, cable maps, circuit inventories, change runbooks, rack elevations, IP and VLAN plans, and site packages. Its link is under **Tools** in the sidebar, after Config explorer.
 
 The page header is **About**, **Docs**, **Commands**, **Back to dashboard**, and **Rule settings**. The page uses the same sidebar width and divider as the dashboard, so the findings use the rest of the window.
 
@@ -1307,6 +1314,7 @@ Diagram health runs the same checks on a tool document that its editor shows und
 | Change runbook | A blank change number, a missing backout plan, justification, Rollback step, or Validation step, a step with no task, times and durations that cannot be read, a planned end before its start, and steps that take longer than the planned window |
 | Rack elevation | Devices that overlap or do not fit, space, weight, power, and port problems, a serial number, asset tag, or management address on more than one device, a management address that is not valid, and ports and addresses that disagree with linked cable maps and IP plans |
 | IP and VLAN plan | Overlapping or invalid subnets, gateways, DHCP ranges, VLANs, and host addresses, and a linked rack elevation that is missing or disagrees with the plan |
+| Site package | A linked document that is missing or cannot be read, a document with no included rows, and a picked row that is gone |
 
 A document file that is not valid JSON, or is not the kind its name says, is an **error**. Its dashboard card gets the same red count and border as a diagram with an error.
 
@@ -1332,7 +1340,7 @@ The code pane still checks the diagram you are editing. That check is not the li
 
 A muted diagram that gains a parse error still shows that error, and it still appears in Diagram health for the error. The open checks panel and Diagram health can say how many files have muted warnings and name them. They do not repeat the warning text.
 
-Cable maps, circuit inventories, change runbooks, rack elevations, and IP and VLAN plans have the same switch, on the warnings under the table. It covers every check in that document. It is saved in the document as `"warningsMuted": true`, so it travels with the file. **Undo** takes it back. A read-only document and Present do not show the button.
+Cable maps, circuit inventories, change runbooks, rack elevations, IP and VLAN plans, and site packages have the same switch, on the warnings of the document. It covers every check in that document. It is saved in the document as `"warningsMuted": true`, so it travels with the file. **Undo** takes it back. A read-only document and Present do not show the button.
 
 In a diagram the mute is a Mermaid comment, so the rendered picture does not change:
 
@@ -2155,6 +2163,111 @@ The open plan uses the same full-bleed editor as the other tools: the folder bre
 
 The Template gallery has an **IP and VLAN plans** section after **Rack elevations**. It ships four starters: Small office, Branch office, Campus building, and Data center pod. Every address in them is from a private or documentation range. **Use template**, **Create as template**, and the **User created** cards work the same way as [circuit templates](#circuit-templates). Saved plan templates are `<data>/.templates/ipplans/<id>.json`, served by `/api/ipplans-templates`. They are browser routes. `GET /api/v1/ipplans/templates` lists the built-in and saved templates, and `POST /api/v1/ipplans` with a `template` id creates a file from one. See [Tool documents](api.md#tool-documents).
 
+## Site packages
+
+**Site package** is under **Tools**, after **IP and VLAN plan**, and in the command palette. A site package puts everything about one site on one page: its diagrams, cable maps, racks, circuits, subnets, and upcoming changes. You build it from documents that are already in the library, and you can export it as one archive that opens without NerdGram.
+
+A package is a `.site.json` file in the library, next to diagrams and the other tools. It holds links and a few site details, never copies. A linked document stays where it is, is edited in its own editor, and can be in several packages. Make one package per site, for as many sites as you document. Nothing a package does changes or deletes a document it links. [Git sync](github-sync.md#tool-documents) copies `.site.json` files when you include tool documents.
+
+### Site package screen
+
+The screen works the same way as the other tool start screens. It offers **Start a site package** and the packages already in the library, with search, **Names only**, **Grid** and **List**, **Auto-refresh**, tags, and drag and drop. Search matches the file name, the path, tags, the site name, code, address, and contacts, and the names of the linked documents. Each card has **Bookmark**, **Present**, **Share**, **Rename**, **Move to folder**, **Duplicate**, and **Delete**. **Duplicate** copies the package and its links, not the linked documents.
+
+On the dashboard, packages have their own collapsible **Site packages** section after **IP and VLAN plans**. Dashboard search, **Select**, tags, trash, **Undo**, folder counts, Recent, Bookmarks, and Who's editing include them. Site packages are not in the Template gallery, because a package is a set of links and there is nothing useful to start from.
+
+### Build a site package
+
+- **Site details** are optional: site name, site code, address, contact, contact phone or email, and notes. When a linked rack elevation has some of them on its **Site** tab, **Fill in the empty details** copies them.
+- **Add documents** lists every diagram, cable map, rack elevation, circuit inventory, IP and VLAN plan, and change runbook in the library, with search, **Folder**, and **Type**. Tick as many as you like. Those already in the package are marked.
+- **Add to site package** is also in the ⋮ menu of every diagram and tool document, and in the bar at the bottom of the dashboard when items are selected. Choose a saved package, or **New site package**. A package that is open in an editor is refused by name. Add the documents there instead.
+- **Suggested documents** lists documents that are connected to the package and not in it, each with the reason, such as **linked from Core network**. Nothing is added until you choose **Add**.
+- The ⋮ menu of a linked document has **Move up** and **Move down**, which order it among documents of its type, **Choose another document**, and **Remove from site package**, which removes the link only.
+
+### Whole documents and one site's rows
+
+Some people keep one circuit inventory or IP plan per site. Others keep one for the whole company. Both work. **Change**, beside **Included** on a linked circuit inventory or IP and VLAN plan, offers two choices:
+
+| Choice | What is included |
+| --- | --- |
+| **Whole document** | Everything. The default, for a document that covers only this site |
+| **Only this site's rows** | The rows that match a site name, plus the rows you tick, without the rows you clear |
+
+- Circuits match on **A site** or **Z site**, and subnets on **Location**. Type one name on each line. Case and outer spaces are ignored. The first name is the package's site name.
+- A row added to the shared document later is included when it matches.
+- The dialog shows a live count, such as **12 of 340 circuits**, and why each row is in.
+- When only some rows of a linked document match the site name, the page says so and offers **Only this site's rows**.
+- When nothing matches, nothing is included. It never falls back to the whole document.
+
+For a plan, the VLANs that the included subnets use come along, and you can tick others. A host comes along when the smallest subnet that holds its address is included. These parts of a shared plan can describe other sites, so they are left out:
+
+- The plan's site, location, notes, and its DNS, NTP, and DHCP servers
+- Address blocks that hold no included subnet
+- Overlap approvals, unless both subnets are included
+- Linked rack elevations that are not in the package
+
+The choice is saved in the package and never changes the shared document. The site page, **Present**, **Share**, and the export all follow it.
+
+A row that you ticked is remembered by its ID and its circuit ID, prefix, or VLAN. If the row is gone after a new import, the page says so and does not include another row in its place.
+
+### Site page
+
+The open package is the site page. It reads the saved version of each linked document, and checks for newer ones when you come back to the window and about every 20 seconds.
+
+- **Upcoming changes** lists change runbooks with no outcome that are in the package, or that have a step targeting a document in it, by planned start. A change whose window has passed stays listed and is marked. One found only through its steps says so and has **Add**. A runbook that targets a document included in part can be about another site, so it is under **Suggested documents** instead.
+- **Diagrams** and **Cable maps** are cards with pictures. **Rack elevations**, **Circuit inventories**, **IP and VLAN plans**, and **Change runbooks** are lists, with tables of the circuits, subnets, and VLANs. A type with nothing linked is not shown.
+- Every name opens its document, and a circuit, subnet, or VLAN opens on its own row. Back returns to the site page.
+- Problems that [Diagram health](#document-checks) found in a linked document are counted beside it.
+- A linked document that is not in the library is marked **Missing**, with **Choose another** and **Remove**.
+
+Each table lists up to 500 rows. The export has all of them.
+
+Saving, the lock, **Take over**, the conflict dialog, **History**, and **Compare** work as in the other tools. **Present** (F5) shows the page without the building controls. **Share (HTML)** is one offline HTML file of the page, without the linked documents. Up to 500 documents can be linked.
+
+### Rename or delete a linked document
+
+- Renaming or moving a linked document, or a folder that holds one, asks first and then updates the packages that link it. A package that someone is editing is skipped and named.
+- Moving a linked document to the trash lists the packages that link it and asks first. The package then shows it as missing. Restoring it at the same place repairs the link.
+- **Where used** in a cable map, circuit inventory, rack elevation, and IP and VLAN plan lists the site packages that link it.
+
+### Export a site package
+
+**Export**, then **.zip or .tar.gz**, lists what the archive will hold before anything is made. It names each document that is missing, cannot be read, or cannot be drawn, each document that is open in an editor, and each link that leads outside the package. You can cancel, or export without them.
+
+```text
+Dallas DC/
+  index.html                 the site page, with links to everything below
+  documents/                 the linked documents, in their library folders
+    Dallas/
+      Core network.mmd       the original
+      Core network.pdf       the same diagram, for anyone
+      Core network.png
+      Core network.html
+  manifest.json              what is included, with library paths and the export time
+```
+
+Nobody needs NerdGram or a Mermaid viewer to use it. Each document has copies in common formats beside the original:
+
+| Document | Copies |
+| --- | --- |
+| Diagram | PDF, PNG, and HTML with pan and zoom |
+| Cable map | PDF, PNG, and CSV |
+| Rack elevation | PDF, PNG, and CSV |
+| Circuit inventory | PDF and CSV |
+| IP and VLAN plan | PDF and CSV |
+| Change runbook | PDF and CSV |
+
+- The copies come from the same saved version as the original beside them, on white, whatever theme you use.
+- The PDF font covers Latin characters only. A document with others also gets an HTML copy.
+- `index.html` and every copy open with no internet connection.
+- **Original NerdGram files** can be turned off. The copies stay. **Data files of generated diagrams** are off by default, because they can hold rows about other sites.
+- The original of a document included in part holds only the chosen rows. It is a valid document of its type, and `manifest.json` marks it `partial`.
+- A diagram, cable map, rack elevation, or change runbook is always whole. Check for other sites' names in those before you send the archive.
+- Exporting changes nothing in the library. The archive is a download. It is not added to the library or sent by Git sync.
+
+Documents can hold costs, account numbers, serial numbers, and addresses. The archive is not encrypted, so check who will receive it.
+
+Scripts can make the same archive with [`nerdgram site export`](cli.md#use), `GET /api/v1/sites/export`, or the `nerdgram_site_export` MCP tool. See [Site packages](api.md#site-packages) in the API.
+
 ## Topology view
 
 ### When it opens
@@ -2354,7 +2467,7 @@ Dashboard search pages **Diagrams** and **Cable maps** separately, with the same
 
 ### Find a value
 
-Engineers often start from a value, not a document. With **Names only** off, dashboard search also looks inside every cable map, circuit inventory, change runbook, rack elevation, and IP and VLAN plan, and lists each one whose fields hold the value, in its own section. The card says where the value is and in which field, such as **Cable C-12 · Circuit CKT-1001** or **Device core-sw1 · Serial SN-0001**, and counts any other matches in that document. A match on the file name, path, name, or a tag keeps its own label. Search understands a few kinds of value:
+Engineers often start from a value, not a document. With **Names only** off, dashboard search also looks inside every cable map, circuit inventory, change runbook, rack elevation, IP and VLAN plan, and site package, and lists each one whose fields hold the value, in its own section. The card says where the value is and in which field, such as **Cable C-12 · Circuit CKT-1001** or **Device core-sw1 · Serial SN-0001**, and counts any other matches in that document. A match on the file name, path, name, or a tag keeps its own label. Search understands a few kinds of value:
 
 - An IPv4 or IPv6 address, such as `10.20.30.7`, matches a subnet that holds it and a host with that address.
 - A prefix, such as `10.20.0.0/16`, matches that subnet, the subnets and hosts inside it, and a larger block that holds it.
@@ -2403,7 +2516,7 @@ A linked node drills into that diagram without leaving full screen. **Back**, **
 
 On the dashboard, **Present** on a card or a list row opens that diagram without the editor. The address looks like `/present/Welcome.mmd`. Presentation does not save the file and does not take the editor lock. A template opens at `/templates/present/<id>` and is not copied.
 
-**Present** on a cable map, circuit inventory, change runbook, rack elevation, or IP and VLAN plan card works the same way. That covers the dashboard, each tool's start screen, and list rows. It opens `/present/<path>`, such as `/present/Changes/Core swap.runbook.json`, in full screen. It is read-only, does not save the file, and does not take the edit lock, so a teammate who opens the document can still edit it. While the document loads, the screen says **Opening** and the file name. A file that cannot be read says **Could not open** and the reason. **Exit**, **Esc**, or leaving the browser's full screen returns to the view you left, such as the same dashboard folder or start screen. A direct link returns to the dashboard. **Present** inside a tool's editor still opens there, and **Exit** returns to that editor.
+**Present** on a cable map, circuit inventory, change runbook, rack elevation, IP and VLAN plan, or site package card works the same way. That covers the dashboard, each tool's start screen, and list rows. It opens `/present/<path>`, such as `/present/Changes/Core swap.runbook.json`, in full screen. It is read-only, does not save the file, and does not take the edit lock, so a teammate who opens the document can still edit it. While the document loads, the screen says **Opening** and the file name. A file that cannot be read says **Could not open** and the reason. **Exit**, **Esc**, or leaving the browser's full screen returns to the view you left, such as the same dashboard folder or start screen. A direct link returns to the dashboard. **Present** inside a tool's editor still opens there, and **Exit** returns to that editor.
 
 ### Control bar
 

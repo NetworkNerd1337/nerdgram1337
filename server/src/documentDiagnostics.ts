@@ -11,6 +11,7 @@ import { normalizeCircuitInventory } from "./circuits/model.js";
 import { documentWarningsMuted } from "./documentMute.js";
 import { validateIpPlan } from "./ipplans/grid.js";
 import { normalizeIpPlan } from "./ipplans/model.js";
+import { normalizeSite } from "./sites/model.js";
 import type { UnreadableDiagram } from "./readError.js";
 import { validateRackElevation } from "./racks/grid.js";
 import { normalizeRackElevation } from "./racks/model.js";
@@ -50,12 +51,13 @@ export type DocumentHealthSummary = {
   items: { path: string; errors: number; warnings: number; muted: boolean }[];
 };
 
-/** The fields the checks put on a warning, across the five kinds. */
+/** The fields the checks put on a warning, across the kinds. */
 export type RawWarning = {
   message: string;
   runId?: string;
   fiberId?: string;
   circuitId?: string;
+  linkPath?: string;
   stepId?: string | null;
   field?: string;
   table?: string | null;
@@ -93,6 +95,8 @@ function place(kind: ToolKind, document: unknown, raw: RawWarning): Pick<Documen
     case "runbooks":
       if (raw.stepId) return { where: "Steps", target: { view: "steps", row: raw.stepId } };
       return raw.field ? { where: "Change record", target: { view: "record", field: raw.field } } : { where: "Steps", target: { view: "steps" } };
+    case "sites":
+      return { where: "Documents", ...(raw.linkPath ? { target: { row: raw.linkPath } } : {}) };
     default: {
       const form = kind === "racks" ? { name: "Site", view: "site" } : { name: "Plan", view: "plan" };
       const target: FindTarget = { view: raw.table ?? form.view };
@@ -135,6 +139,10 @@ function ownChecks(kind: ToolKind, value: unknown): { document: { warningsMuted?
     case "ipplans": {
       const document = normalizeIpPlan(value);
       return document && { document, warnings: validateIpPlan(document) };
+    }
+    case "sites": {
+      const document = normalizeSite(value);
+      return document && { document, warnings: [] };
     }
   }
 }

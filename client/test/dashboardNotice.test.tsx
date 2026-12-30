@@ -46,6 +46,7 @@ vi.mock("../src/api", async () => {
       listRunbooks: async () => ({ runbooks: [] }),
       listRackElevations: async () => ({ elevations: [] }),
       listIpPlans: async () => ({ plans: [] }),
+      listSites: async () => ({ sites: [] }),
     },
   };
 });

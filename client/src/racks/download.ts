@@ -22,6 +22,7 @@ import {
 } from "../cable/download";
 import { sanitizeSvg } from "../cable/sanitizeSvg";
 import { svgWithPixelSize } from "../cable/svgSize";
+import type { jsPDF as JsPdf } from "jspdf";
 import type { PrintSheetSection } from "../components/PrintSheet";
 
 /** What the Elevation tab shows: the face, and an optional row or rack. Exports draw the same picture. */
@@ -142,6 +143,10 @@ const TABLE_EMPTY: Record<RackTable, string> = {
 
 /** The PDF: an elevation page per row, the site record, then the Racks, Devices, Ports, and Power tables. */
 export async function downloadRacksPdf(doc: RackElevationDocument, view: ElevationView, stem = doc.name): Promise<void> {
+  (await racksPdf(doc, view)).save(racksExportName(stem, "pdf"));
+}
+
+export async function racksPdf(doc: RackElevationDocument, view: ElevationView): Promise<JsPdf> {
   const [{ jsPDF }, { svg2pdf }] = await Promise.all([import("jspdf"), import("svg2pdf.js")]);
   const pdf = new jsPDF({ unit: "pt", format: "letter", orientation: "landscape", compress: true });
   const pageWidth = pdf.internal.pageSize.getWidth();
@@ -184,7 +189,7 @@ export async function downloadRacksPdf(doc: RackElevationDocument, view: Elevati
       ...(index === 0 ? { record, recordEmptyText: "No site fields are filled in." } : {}),
     });
   });
-  pdf.save(racksExportName(stem, "pdf"));
+  return pdf;
 }
 
 /**

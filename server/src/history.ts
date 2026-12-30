@@ -5,6 +5,7 @@ import { isCircuitInventoryPath } from "./circuits/model.js";
 import { isRunbookPath } from "./runbooks/model.js";
 import { isRacksPath } from "./racks/model.js";
 import { isIpPlanPath } from "./ipplans/model.js";
+import { isSitePath } from "./sites/model.js";
 import { safeReadState } from "./dataHealth.js";
 import { getInstanceIdentity } from "./instanceConfig.js";
 import {
@@ -121,6 +122,7 @@ export function revisionFileName(id: string, relativePath: string): string {
   if (isRunbookPath(relativePath)) return `${id}.runbook.json`;
   if (isRacksPath(relativePath)) return `${id}.racks.json`;
   if (isIpPlanPath(relativePath)) return `${id}.ipplan.json`;
+  if (isSitePath(relativePath)) return `${id}.site.json`;
   return isCableMapPath(relativePath) ? `${id}.cablemap.json` : `${id}.mmd`;
 }
 
@@ -465,11 +467,12 @@ function namedCount(index: RevisionIndex): number {
 
 function historyKind(
   index: RevisionIndex,
-): "diagram" | "cable map" | "circuit inventory" | "change runbook" | "rack elevation" | "IP and VLAN plan" {
+): "diagram" | "cable map" | "circuit inventory" | "change runbook" | "rack elevation" | "IP and VLAN plan" | "site package" {
   if (isCircuitInventoryPath(index.path)) return "circuit inventory";
   if (isRunbookPath(index.path)) return "change runbook";
   if (isRacksPath(index.path)) return "rack elevation";
   if (isIpPlanPath(index.path)) return "IP and VLAN plan";
+  if (isSitePath(index.path)) return "site package";
   return isCableMapPath(index.path) ? "cable map" : "diagram";
 }
 
