@@ -300,6 +300,11 @@ export function createHttpBackend(options: { base: string; token: string }): Mcp
       const result = await call("GET", `/api/v1/sites/overview?path=${encodeURIComponent(filePath)}`);
       return result.json;
     },
+    async siteLink(input) {
+      toolSegment(input.path, "sites");
+      const result = await call("POST", "/api/v1/sites/link", input);
+      return result.json;
+    },
     async siteExport(input) {
       toolSegment(input.path, "sites");
       const query = new URLSearchParams({ path: input.path, format: input.format, originals: input.originals ? "1" : "0", data: input.data ? "1" : "0" });

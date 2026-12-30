@@ -14,6 +14,7 @@ import type { RackElevationDocument } from "../racks/model.js";
 import { isoMinutes } from "../runbooks/grid.js";
 import { stepLabel, stepNumbers, type RunbookDocument } from "../runbooks/model.js";
 import { stepTargetPath } from "../runbooks/targets.js";
+import type { SiteCrossLink } from "./crossLinks.js";
 import { detailsFromRack, linkName, SITE_LINK_INFO, type SiteDetails, type SiteDocument, type SiteLink, type SiteLinkKind } from "./model.js";
 import { circuitsForSite, countMatches, planForSite, planRows, selectCircuits } from "./rows.js";
 
@@ -438,4 +439,9 @@ export function linksOutside(entries: readonly LoadedLink[]): { from: string; na
 }
 
 /** The site page with the documents it suggests, as the server sends it. */
-export type SiteOverview = SitePage & { path: string; suggestions: SiteSuggestion[] };
+export type SiteOverview = SitePage & {
+  path: string;
+  suggestions: SiteSuggestion[];
+  /** Documents in the package that could link each other and do not. */
+  unlinked: SiteCrossLink[];
+};

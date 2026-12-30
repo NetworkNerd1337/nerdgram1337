@@ -131,6 +131,7 @@ Take what the test looks for from the page, by its name or label, as a person wo
 | T7 | A site package is built from the library, and shows a linked document's latest version. | |
 | T8 | An exported site package opens without NerdGram, and holds only the site's rows. | |
 | T9 | A changed circuit ID or VLAN reaches the cable maps and racks that use it. | |
+| T10 | A site package links its own documents, and their checks then run. | |
 
 ## Pages and settings
 

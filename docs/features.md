@@ -2191,7 +2191,7 @@ The Template gallery has an **IP and VLAN plans** section after **Rack elevation
 
 **Site package** is under **Tools**, after **IP and VLAN plan**, and in the command palette. A site package puts everything about one site on one page: its diagrams, cable maps, racks, circuits, subnets, and upcoming changes. You build it from documents that are already in the library, and you can export it as one archive that opens without NerdGram.
 
-A package is a `.site.json` file in the library, next to diagrams and the other tools. It holds links and a few site details, never copies. A linked document stays where it is, is edited in its own editor, and can be in several packages. Make one package per site, for as many sites as you document. Nothing a package does changes or deletes a document it links. [Git sync](github-sync.md#tool-documents) copies `.site.json` files when you include tool documents.
+A package is a `.site.json` file in the library, next to diagrams and the other tools. It holds links and a few site details, never copies. A linked document stays where it is, is edited in its own editor, and can be in several packages. Make one package per site, for as many sites as you document. A package never deletes a document it links, and changes one only when you choose [**Link documents**](#link-the-documents-to-each-other). [Git sync](github-sync.md#tool-documents) copies `.site.json` files when you include tool documents.
 
 ### Site package screen
 
@@ -2206,6 +2206,25 @@ On the dashboard, packages have their own collapsible **Site packages** section 
 - **Add to site package** is also in the ⋮ menu of every diagram and tool document, and in the bar at the bottom of the dashboard when items are selected. Choose a saved package, or **New site package**. A package that is open in an editor is refused by name. Add the documents there instead.
 - **Suggested documents** lists documents that are connected to the package and not in it, each with the reason, such as **linked from Core network**. Nothing is added until you choose **Add**.
 - The ⋮ menu of a linked document has **Move up** and **Move down**, which order it among documents of its type, **Choose another document**, and **Remove from site package**, which removes the link only.
+
+### Link the documents to each other
+
+Being in the same package does not make two documents check each other. An IP and VLAN plan is checked against a rack elevation only when the plan links it, and the same is true for a cable map, and for the tags in a diagram. When documents in a package could check each other and are not linked, the site page says how many. **Review links** lists each missing link, grouped by the document it is saved in:
+
+| Link | What it checks |
+| --- | --- |
+| IP and VLAN plan to rack elevation | Management addresses, port VLANs, and host devices |
+| Cable map to rack elevation | Rack names and rack units on cable ends |
+| Diagram to IP and VLAN plan, cable map, circuit inventory, or rack elevation | The VLAN, subnet, cable, circuit, and device tags in the diagram |
+
+- Each link says what the two documents have in common, such as **18 of 20 management addresses in the plan**. A diagram is listed only for a document it already matches, because a link to any other would check nothing.
+- Some links start unchecked, with the reason. A plan included for only this site's rows is shared, so its racks at other sites would warn. A cable map that also names racks no elevation in the package has would warn about each. Linking a diagram adds `%% nerdgram` lines to it and turns its layers on.
+- Nothing is written until you choose **Link documents**. Each changed document keeps a revision in [History](#trash-and-history). A document that someone is editing, that changed meanwhile, or that cannot be saved is skipped and named. The package file is not changed.
+- Afterward the dialog lists the links it made and the problems the checks find now, each with a link to the document.
+
+Close the notice with **×** and it stays closed in that browser until another link is missing. **Review links** stays in the toolbar while any link is missing. To remove a link, open the document that holds it and use its own list of linked documents.
+
+`nerdgram site link`, `POST /api/v1/sites/link`, and the MCP tool `nerdgram_site_link` do the same.
 
 ### Whole documents and one site's rows
 

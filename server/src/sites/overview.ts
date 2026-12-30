@@ -13,6 +13,7 @@ import { ensureDataRoot, resolveSafePath, toRelativePath } from "../paths.js";
 import { warnUnreadable, type UnreadableDiagram } from "../readError.js";
 import { hashContent, httpFail } from "../storage.js";
 import { parseSiteContent } from "./content.js";
+import { siteCrossLinks } from "./crossLinks.js";
 import { isSitePath, linkName, normalizeSite, SITE_LINK_INFO, siteLinkKind, siteLinkPath, type SiteDocument, type SiteLink } from "./model.js";
 import { contentReferences, isUpcoming, siteItemWarnings, sitePage, siteSuggestions, type LibraryDocument, type LibraryRunbook, type LoadedLink, type SiteOverview } from "./page.js";
 import { readSite } from "./store.js";
@@ -105,7 +106,7 @@ export async function siteOverview(sitePath: string, document: SiteDocument, now
   const page = sitePage(document, entries, { runbooks: library.runbooks, cap: SITE_PAGE_ROWS, now });
   // A runbook already listed under Upcoming changes has its own Add there.
   const shown = new Set(page.changes.map((change) => change.path.toLowerCase()));
-  return { path: sitePath, ...page, suggestions: siteSuggestions(entries, library.documents, shown) };
+  return { path: sitePath, ...page, suggestions: siteSuggestions(entries, library.documents, shown), unlinked: siteCrossLinks(entries).slice(0, SITE_PAGE_ROWS) };
 }
 
 /** The site page for a saved package. */

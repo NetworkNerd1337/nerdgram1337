@@ -12,6 +12,7 @@ import type { PlanForRack } from "../../server/src/ipplans/rackAddresses.ts";
 import type { IpPlanDocument } from "../../server/src/ipplans/model.ts";
 import type { IpPlanRetag, IpPlanUsage } from "../../server/src/ipplans/links.ts";
 import type { SiteDocument, SiteSummary, SiteUse } from "../../server/src/sites/model.ts";
+import type { SiteLinkResult } from "../../server/src/sites/crossLinks.ts";
 import type { SiteOverview } from "../../server/src/sites/page.ts";
 import type { DeviceRename, DeviceRenameResult, DeviceUsage } from "../../server/src/deviceUsage.ts";
 import type { LinkedIdKind, LinkedIdRetag, LinkedIdUsage, RetagResult } from "../../server/src/linkedIdUsage.ts";
@@ -1449,6 +1450,9 @@ export const api = {
   /** The site page for the document in the editor, saved or not. */
   siteOverview: (path: string, document: SiteDocument, signal?: AbortSignal) =>
     request<SiteOverview>("/api/sites/overview", { method: "POST", signal, body: JSON.stringify({ path, document }) }),
+  /** Link documents of a site package to each other. Only the pairs in `links` are changed. */
+  linkSiteDocuments: (document: SiteDocument, links: { from: string; to: string }[]) =>
+    request<SiteLinkResult>("/api/sites/link", { method: "POST", body: JSON.stringify({ document, links }) }),
   /** The site packages that link a document. */
   siteUses: (path: string) => request<{ sites: SiteUse[] }>(`/api/sites/uses?path=${encodeURIComponent(path)}`),
   /** Add documents to a saved site package. */

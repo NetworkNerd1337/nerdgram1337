@@ -80,6 +80,8 @@ nerdgram trace Sites/Campus.cablemap.json Backbone-A --strand 7
 nerdgram next-free Sites/Campus.ipplan.json 10.20.0.0/16 24 --count 3
 nerdgram check-config Sites/Campus.ipplan.json core-sw1.cfg
 nerdgram site show Sites/Campus.site.json
+nerdgram site link Sites/Campus.site.json
+nerdgram site link Sites/Campus.site.json --suggested
 nerdgram site export Sites/Campus.site.json -o Campus.zip
 nerdgram check-neighbors Sites/Campus.cablemap.json core-sw1-cdp.txt
 nerdgram get Welcome.mmd -o Welcome.mmd
@@ -191,11 +193,13 @@ Without a sibling data file, `nerdgram duplicate <path>` and `nerdgram delete <p
 
 `nerdgram check-neighbors <cable map> [output file] [--local-device name]` compares CDP or LLDP neighbor detail with a cable map, the same as [Check a cable map against CDP or LLDP output](features.md#check-a-cable-map-against-cdp-or-lldp-output). Without a file, or with `-`, it reads standard input. `--local-device` names the device when the output has no prompt. It exits 1 when there is a difference. A recorded cable that is only not seen prints as `not seen:` and does not change the exit status, because its port may be down. The text goes to your NerdGram server, which does not save or log it. The limit is 5 MB.
 
-`nerdgram site show <site package>` prints the [site page](features.md#site-page): the linked documents, circuits, subnets, VLANs, upcoming changes, and suggested documents.
+`nerdgram site show <site package>` prints the [site page](features.md#site-page): the linked documents, circuits, subnets, VLANs, upcoming changes, suggested documents, and documents that are not linked to each other.
+
+`nerdgram site link <site package> [<document> <document>] [--suggested]` [links the documents to each other](features.md#link-the-documents-to-each-other), so that they check each other. With only the package it lists the missing links and changes nothing. With two documents it links the first to the second. `--suggested` makes every suggested link. It prints each link made, each document skipped with the reason, and the problems the checks find now. It exits 1 when a document was skipped. Making links needs a read-write token.
 
 `nerdgram site export <site package> -o <file>` writes the [archive](features.md#export-a-site-package) that **Export** makes in the app, as `.zip`, `.tar.gz`, or `.tgz` by the file name. `--no-originals` leaves out the NerdGram files, and `--with-data` adds the data files of generated diagrams. It exits 1 when a document has no copy or was left out, so a script notices. The archive is still written, and its `manifest.json` names each one.
 
-These eight need a running server and a read token. `--json` prints the API body.
+These nine need a running server and a read token, except where a read-write token is named. `--json` prints the API body.
 
 `nerdgram replace <find> <replace> [--folder path] [--regex] [--whole-word] [--match-case] [--front-matter] [--no-recursive] [--dry-run] [--yes]` previews a replace across diagrams. The default prints the preview and writes nothing. `--dry-run` is that default. `--yes` applies the preview, skipping a diagram that would not parse, a diagram open in an editor, and a file that changed after the preview. Each saved diagram gets a revision first. `--folder` limits the scope. `--no-recursive` does not enter subfolders. The body is searched unless `--front-matter` is set. Hidden files, `.meta`, trash, and templates are not changed.
 
@@ -398,6 +402,7 @@ Every `nerdgram` command is listed with the `/api/v1` route it calls. `none` mea
 | `nerdgram check` | `GET /api/v1/sites/check` |
 | none | `GET /api/v1/sites/csv` |
 | `nerdgram site show` | `GET /api/v1/sites/overview` |
+| `nerdgram site link` | `POST /api/v1/sites/link` |
 | `nerdgram site export` | `GET /api/v1/sites/export` |
 | `nerdgram template` | local `<data>/.templates` |
 | `nerdgram token` | loopback `GET` and `POST /api/tokens`, `DELETE /api/tokens/<id>` |

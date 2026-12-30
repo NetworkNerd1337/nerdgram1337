@@ -214,3 +214,44 @@ test("T9 a changed circuit ID or VLAN reaches the cable maps and racks that use 
   answer();
   await expect(dialog(page, "CKT-2002 is used in 1 document")).toBeVisible();
 });
+
+test("T10 a site package links its own documents, and their checks then run", async ({ page, app }) => {
+  const racks = {
+    kind: "nerdgram.racks",
+    version: 1,
+    name: "Lab racks",
+    racks: [{ id: "r1", name: "R01" }],
+    devices: [{ id: "d1", name: "lab-sw-1", rack: "R01", position: "10", mgmtAddress: "192.0.2.10" }],
+  };
+  await app.api("PUT", "/api/racks/file", { path: "Lab racks.racks.json", document: racks });
+  await app.api("PUT", "/api/ipplans/file", { path: "Lab plan.ipplan.json", document: { kind: "nerdgram.ipplan", version: 1, name: "Lab plan", subnets: [{ id: "s1", prefix: "198.51.100.0/24" }] } });
+  await app.api("PUT", "/api/cablemaps/file", {
+    path: "Lab cables.cablemap.json",
+    document: { kind: "nerdgram.cablemap", version: 1, name: "Lab cables", runs: [{ id: "c1", label: "LAB-001", source: { rack: "R01" }, destination: {} }] },
+  });
+  const links = ["Lab racks.racks.json", "Lab plan.ipplan.json", "Lab cables.cablemap.json"].map((item) => ({ path: item }));
+  await app.api("PUT", "/api/sites/file", { path: "Lab.site.json", document: { kind: "nerdgram.site", version: 1, name: "Lab", links } });
+  const plan = await app.read("Lab plan.ipplan.json");
+
+  await page.goto("/tools/sites/edit/Lab.site.json");
+  const notice = page.getByRole("status").filter({ hasText: "3 documents here are not linked" });
+  await notice.getByRole("button", { name: "Review links" }).click();
+  const review = dialog(page, "Review links");
+  await expect(review).toContainText("1 of 1 rack matches");
+  await review.getByRole("checkbox", { name: /^Link to Lab racks Rack elevation · 1 of 1/ }).uncheck();
+  expect(await app.read("Lab plan.ipplan.json")).toBe(plan);
+  await review.getByRole("button", { name: "Link documents" }).click();
+  const done = dialog(page, "Made 1 link");
+  await expect(done).toContainText("Lab plan to Lab racks");
+  await expect(done).toContainText("Lab racks: 1 problem");
+  expect(await app.read("Lab plan.ipplan.json")).toContain("Lab racks.racks.json");
+  expect(await app.read("Lab cables.cablemap.json")).not.toContain("Lab racks.racks.json");
+  await done.locator(".btn", { hasText: "Close" }).click();
+
+  // The link left unchecked does not ask again, and stays within reach.
+  await expect(notice).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Review links" })).toBeVisible();
+  await page.goto("/tools/racks/edit/Lab%20racks.racks.json");
+  await page.getByRole("tab", { name: "Devices" }).click();
+  await expect(page.getByText("is in no subnet of IP plan Lab plan").first()).toBeVisible();
+});

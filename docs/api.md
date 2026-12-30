@@ -205,7 +205,8 @@ A workspace name cannot be only spaces, and it cannot include a drive letter or 
 | DELETE | `/api/v1/sites` | `read-write` | Moves a site package to the trash. **200** with `path`, `trashed`, and `trashId`. | query or body `path` |
 | GET | `/api/v1/sites/check` | `read` | Returns the warnings the editor shows, in `warnings`. An empty list means nothing to fix. | query `path` (required) |
 | GET | `/api/v1/sites/csv` | `read` | Returns the editor's CSV export as `text/csv`. It lists the linked documents by type, name, path, and what is included. | query `path` (required) |
-| GET | `/api/v1/sites/overview` | `read` | The [site page](features.md#site-page), read from the saved documents now: `items` (each linked document with `status`, `detail`, and `rows` when it is included in part), `circuits`, `subnets`, and `vlans` (each with up to 500 `rows` and a `total`), `changes`, and `suggestions` with `reasons`. A document included in part gives only its rows of the site. | query `path` (required) |
+| GET | `/api/v1/sites/overview` | `read` | The [site page](features.md#site-page), read from the saved documents now: `items` (each linked document with `status`, `detail`, and `rows` when it is included in part), `circuits`, `subnets`, and `vlans` (each with up to 500 `rows` and a `total`), `changes`, `suggestions` with `reasons`, and `unlinked`, the [missing links](features.md#link-the-documents-to-each-other) between its documents, each with `from`, `to`, `checks`, `match`, `suggested`, and an optional `reason`. A document included in part gives only its rows of the site. | query `path` (required) |
+| POST | `/api/v1/sites/link` | `read-write` | Links documents of a site package to each other. Each link is saved in its `from` document, which keeps a revision. The package is not changed. Returns `linked`, `skipped` with a `reason` for each document that was locked, changed meanwhile, missing, or could not be saved, and `problems`, the count of what the checks find now for each linked document. **400** when a document is not in the package, or the pair is not one that can be linked. | body `path`, and `links` (up to 500 pairs of `from` and `to`) or `suggested` (`true` makes every missing link that `unlinked` suggests) |
 | GET | `/api/v1/sites/export` | `read` | The [exported archive](features.md#export-a-site-package), as `application/zip` or `application/gzip`. The header `X-NerdGram-Problems` is how many documents have no copy or were left out, and `manifest.json` in the archive names them. Exports run one at a time, and closing the connection cancels yours. **503** `renderer` when the server's browser or built client is not there. The library is not changed. | query `path` (required), `format` (`zip`, the default, or `tar.gz`), `originals` (`1`, the default, or `0`), `data` (`0`, the default, or `1` for the data files of generated diagrams) |
 <!-- /v1-route-table -->
 
@@ -392,6 +393,14 @@ curl -s -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/
 ```bash
 curl -s -H "Authorization: Bearer $TOKEN" -o "Dallas DC.zip" \
   "http://127.0.0.1:8787/api/v1/sites/export?path=Dallas/Dallas%20DC.site.json"
+```
+
+To make the documents check each other, read `unlinked` from the overview, then link the pairs you want:
+
+```bash
+curl -s -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"path":"Dallas/Dallas DC.site.json","links":[{"from":"Dallas/Plan.ipplan.json","to":"Dallas/Hall A.racks.json"}]}' \
+  http://127.0.0.1:8787/api/v1/sites/link
 ```
 
 The export has the same files as **Export** in the app, because the server runs the same code in the browser it uses for PNG renders. Export routes answer to a `read` token, and an archive can hold costs, account numbers, serial numbers, and addresses.

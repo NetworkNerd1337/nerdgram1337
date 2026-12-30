@@ -4,6 +4,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type { RenderFormat } from "./renderDiagram.js";
+import type { SiteLinkResult } from "./sites/crossLinks.js";
 import type { SiteOverview } from "./sites/page.js";
 import { dataHealthReport, describeInstanceConflict, ensureDataPrepared, recordDataIssue } from "./dataHealth.js";
 import { localFetch } from "./https/localFetch.js";
@@ -52,6 +53,7 @@ const BOOL_FLAGS = new Set([
   "no-update-links",
   "dry-run",
   "yes",
+  "suggested",
   "replace",
   "match-case",
   "whole-word",
@@ -117,7 +119,7 @@ const COMMAND_FLAGS: Record<string, readonly string[]> = {
   sync: ["client-id", "name", "public", "confirm-non-empty", "diagrams-only", "keep", "username", "branch", "sign-in", "allow-http", "commit-name", "commit-email"],
   backup: ["folder", "every", "keep", "in-place", "yes"],
   trust: ["yes"],
-  site: ["output", "no-originals", "with-data"],
+  site: ["output", "no-originals", "with-data", "suggested"],
   doctor: ["repair", "restore", "url"],
   mcp: [],
 };
@@ -155,7 +157,7 @@ const MAX_POSITIONALS: Record<string, number> = {
   sync: 2,
   backup: 2,
   trust: 2,
-  site: 2,
+  site: 4,
   doctor: 0,
   mcp: 0,
 };
@@ -179,6 +181,7 @@ Usage
   nerdgram export <target> <diagram|network.json> [-o file]
   nerdgram export <folder> -o dir/
   nerdgram site show <site package>
+  nerdgram site link <site package> [<document> <document>] [--suggested]
   nerdgram site export <site package> -o out.zip|out.tar.gz [--no-originals] [--with-data]
   nerdgram lint [path|file] [--strict]
   nerdgram rename <from> <to>
@@ -241,7 +244,9 @@ device configuration, from a file or stdin, with an IP and VLAN plan.
 check-neighbors compares CDP or LLDP detail with a cable map. The server does
 not save or log either one, and nothing connects to a device.
 site show lists what a site package holds: its documents, circuits, subnets,
-and upcoming changes. site export writes one archive with a copy of every
+and upcoming changes. site link lists the documents in it that could check each
+other and are not linked. With two of them, it links the first to the second, and
+with --suggested it makes every suggested link. site export writes one archive with a copy of every
 document that opens without NerdGram, such as PDF, PNG, and CSV. The file name
 sets the format. The NerdGram files go beside the copies unless --no-originals
 is set. --with-data adds the data files of generated diagrams.
@@ -261,6 +266,7 @@ Exit status
      check-neighbors is 1 when the output differs from the cable map.
      site export is 1 when a document has no copy or was left out. The archive
      is still written, and its manifest.json names each one.
+     site link is 1 when a document was skipped.
   2  A usage error, or doctor is degraded. Unknown flags and extra arguments are usage errors.
 
 Flags
@@ -1109,8 +1115,8 @@ async function pathExists(file: string): Promise<boolean> {
 }
 
 async function siteCommand(parsed: Parsed, io: Io): Promise<number> {
-  const [sub, itemPath] = parsed.positionals;
-  if ((sub !== "show" && sub !== "export") || !itemPath) throw usageError("Usage: nerdgram site show <site package> | nerdgram site export <site package> -o out.zip");
+  const [sub, itemPath, ...rest] = parsed.positionals;
+  if ((sub !== "show" && sub !== "export" && sub !== "link") || !itemPath) throw usageError("Usage: nerdgram site show <site package> | nerdgram site link <site package> | nerdgram site export <site package> -o out.zip");
   if (toolKindOfPath(itemPath) !== "sites") throw usageError("site needs a site package, a path that ends in .site.json.");
   const { base, token } = configOf(parsed.flags, io.env);
   if (sub === "show") {
@@ -1119,6 +1125,7 @@ async function siteCommand(parsed: Parsed, io: Io): Promise<number> {
     writeOut(io, isJson(parsed.flags), body, siteLines(body).join("\n"));
     return 0;
   }
+  if (sub === "link") return await siteLinkCommand(parsed, io, itemPath, rest, base, requireToken(token));
   const output = flagString(parsed.flags, "output");
   if (!output) throw usageError("site export needs -o out.zip or -o out.tar.gz.");
   const lower = output.toLowerCase();
@@ -1139,6 +1146,27 @@ async function siteCommand(parsed: Parsed, io: Io): Promise<number> {
   return result.problems > 0 ? 1 : 0;
 }
 
+/** With nothing chosen this lists the missing links and changes nothing. */
+async function siteLinkCommand(parsed: Parsed, io: Io, sitePath: string, chosen: readonly string[], base: string, token: string): Promise<number> {
+  const suggested = parsed.flags.get("suggested") === true;
+  if (!suggested && chosen.length === 0) {
+    const { unlinked } = (await callApi(base, token, "GET", `/api/v1/sites/overview?path=${encodeURIComponent(sitePath)}`)).json as SiteOverview;
+    const lines = unlinked.flatMap((link) => [`${link.from} to ${link.to}`, `  ${joined(link.match, link.checks, link.suggested && "suggested")}`, ...(link.reason ? [`  ${link.reason}`] : [])]);
+    writeOut(io, isJson(parsed.flags), { unlinked }, lines.length > 0 ? lines.join("\n") : "Every document here that can check another is linked.");
+    return 0;
+  }
+  if (suggested ? chosen.length > 0 : chosen.length !== 2) throw usageError("site link needs two documents of the site package, or --suggested.");
+  const [from, to] = chosen;
+  const body = (await callApi(base, token, "POST", "/api/v1/sites/link", { path: sitePath, ...(suggested ? { suggested } : { links: [{ from, to }] }) })).json as SiteLinkResult;
+  const lines = [
+    ...body.linked.map((link) => `Linked ${link.from} to ${link.to}`),
+    ...body.skipped.map((item) => `Skipped ${item.path}: ${item.reason}`),
+    ...body.problems.map((item) => `${item.path}: ${item.count} ${item.count === 1 ? "problem" : "problems"} to check`),
+  ];
+  writeOut(io, isJson(parsed.flags), body, lines.length > 0 ? lines.join("\n") : "Nothing to link.");
+  return body.skipped.length > 0 ? 1 : 0;
+}
+
 function siteLines(body: SiteOverview & { name: string }): string[] {
   const lines = [joined(body.name, body.path)];
   const section = (title: string, total: number, rows: string[]) => {
@@ -1156,6 +1184,7 @@ function siteLines(body: SiteOverview & { name: string }): string[] {
   section("VLANs", body.vlans.total, body.vlans.rows.map((row) => joined(row.vlanId, row.name)));
   section("Upcoming changes", body.changes.length, body.changes.map((row) => joined(row.changeNumber, row.name, row.state, row.plannedStart, !row.linked && "not in the site package")));
   section("Suggested documents", body.suggestions.length, body.suggestions.map((item) => joined(item.path, item.reasons.join(", "))));
+  section("Not linked to each other", body.unlinked.length, body.unlinked.map((link) => `${link.from} to ${link.to}`));
   return lines;
 }
 
