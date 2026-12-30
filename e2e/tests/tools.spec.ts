@@ -282,6 +282,8 @@ test("T11 a change is run step by step, with its times, and a failed step offers
   expect(midway.fields).toMatchObject({ state: "Implement", actualStart: expect.stringMatching(time) });
   expect(midway.steps[0]).toMatchObject({ status: "Done", started: expect.stringMatching(time), finished: expect.stringMatching(time) });
 
+  // The page hears about a save just after the file changes. Leave once it says so.
+  await saved(page, app, "Swap core.runbook.json");
   // Opened again with no tab named, it carries on in the middle of the step.
   await page.goto("/tools/runbooks/edit/Swap%20core.runbook.json");
   await expect(page.getByRole("heading", { name: "Implementation 1" })).toBeVisible();
@@ -297,10 +299,11 @@ test("T11 a change is run step by step, with its times, and a failed step offers
   await finish.getByLabel("Close notes").fill("The uplink stayed down.");
   await finish.getByRole("button", { name: "Finish change" }).click();
   await expect.poll(async () => (await file()).fields.state).toBe("Review");
-  const saved = await file();
-  expect(saved.fields).toMatchObject({ outcome: "Rolled back", closeNotes: "The uplink stayed down.", actualEnd: expect.stringMatching(time) });
-  expect(saved.steps.map((item) => item.status)).toEqual(["Done", "Failed", "Done"]);
+  const done = await file();
+  expect(done.fields).toMatchObject({ outcome: "Rolled back", closeNotes: "The uplink stayed down.", actualEnd: expect.stringMatching(time) });
+  expect(done.steps.map((item) => item.status)).toEqual(["Done", "Failed", "Done"]);
 
+  await saved(page, app, "Swap core.runbook.json");
   await expect(page.getByRole("link", { name: "Docs", exact: true })).toHaveAttribute("href", "/docs/docs/features.md#run-a-change");
   await page.goto("/docs/docs/features.md#run-a-change");
   await expect(page.getByRole("heading", { name: "Run a change" })).toBeInViewport();
