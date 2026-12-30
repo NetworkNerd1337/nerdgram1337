@@ -144,6 +144,44 @@ describe("Docker GitHub sync settings", () => {
     expect(link?.getAttribute("rel")).toBe("noopener");
   });
 
+  it("opens every GitHub and Git server link in a new tab, so the page and its code stay open", async () => {
+    sync.local = true;
+    const expectNewTab = (href: string) => {
+      const link = document.querySelector(`#github-sync a[href="${href}"], .sync-card a[href="${href}"]`);
+      expect(link?.getAttribute("target"), href).toBe("_blank");
+      expect(link?.getAttribute("rel"), href).toBe("noopener");
+    };
+    const signedOut = { ...signedIn(), login: null, tokenSource: null };
+
+    sync.status = signedOut;
+    await render(<SettingsPage />);
+    expectNewTab("https://github.com/settings/applications/new");
+    act(() => root?.unmount());
+
+    sync.status = {
+      ...signedOut,
+      device: { userCode: "TEST-CODE", verificationUri: "https://github.com/login/device", expiresAt: "2099-01-01T00:00:00.000Z" },
+    };
+    await render(<SettingsPage />);
+    expect(document.querySelector(".sync-code")?.textContent).toBe("TEST-CODE");
+    expectNewTab("https://github.com/login/device");
+    act(() => root?.unmount());
+
+    sync.status = connected();
+    await render(<SettingsPage />);
+    expectNewTab("https://github.com/octocat/nerdgram-diagrams");
+    act(() => root?.unmount());
+
+    sync.status = {
+      ...signedIn(),
+      provider: "git",
+      place: "git.example.com",
+      server: { url: "https://git.example.com/a.git", branch: "main", signIn: "token", username: null, commitName: null, commitEmail: null },
+    };
+    await render(<SettingsPage />);
+    expectNewTab("https://git.example.com/a.git");
+  });
+
   it("shows Create repository in Docker and keeps Disconnect on the command line", async () => {
     await render(<SettingsPage />);
     const note = document.querySelector("[data-testid='docker-sync-note']")?.textContent ?? "";
