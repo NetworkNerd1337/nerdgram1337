@@ -339,6 +339,8 @@ export type SyncOpenElsewhere = {
 /** The small answer the sidebar, the dashboard, and the editors ask for. */
 export type SyncSummary = {
   enabled: boolean;
+  /** Signed in, with nothing copied yet: a repository is still to be chosen, or syncing started. */
+  unfinished?: boolean;
   place: string;
   autoPull: boolean;
   syncing: boolean;
@@ -353,6 +355,8 @@ export type SyncSummary = {
 
 export type SyncStatus = {
   enabled: boolean;
+  /** Signed in, with nothing copied yet. */
+  unfinished?: boolean;
   /** `git` is any server other than github.com. */
   provider: "github" | "git";
   /** What to call the other side: "GitHub", or the server's host. */

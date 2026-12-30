@@ -102,6 +102,8 @@ export type PublicConflict = {
 
 export type SyncStatus = {
   enabled: boolean;
+  /** Signed in, with nothing copied yet. The sidebar says so. */
+  unfinished: boolean;
   /** `git` is any server other than github.com. */
   provider: SyncProvider;
   /** What to call the other side: "GitHub", or the server's host. */
@@ -150,6 +152,8 @@ export type SyncStatus = {
 /** What the sidebar and the dashboard show. It reads no library files, so a page can ask often. */
 export type SyncSummary = {
   enabled: boolean;
+  /** Signed in, with nothing copied yet: a repository is still to be chosen, or syncing started. */
+  unfinished: boolean;
   place: string;
   autoPull: boolean;
   syncing: boolean;
@@ -346,11 +350,20 @@ export async function getSyncStatus(): Promise<SyncStatus> {
   return publicStatus();
 }
 
+/**
+ * Whether someone signed in and has not finished. A GitHub token from the
+ * environment does not count: nobody signed in here, and Disconnect cannot remove it.
+ */
+function setupUnfinished(config: SyncConfig, source: TokenSource | null): boolean {
+  return !config.enabled && (source === "file" || (source === "env" && config.provider === "git"));
+}
+
 export async function getSyncSummary(): Promise<SyncSummary> {
   const config = await loadConfig();
   const error = config.enabled ? await currentError() : null;
   return {
     enabled: config.enabled,
+    unfinished: !config.enabled && setupUnfinished(config, (await readToken()).source),
     place: place(),
     autoPull: config.autoPull,
     syncing: active > 0,
@@ -1508,6 +1521,7 @@ async function publicStatus(): Promise<SyncStatus> {
   const error = await currentError();
   return {
     enabled: config.enabled,
+    unfinished: setupUnfinished(config, auth.source),
     provider: config.provider,
     place: place(),
     server:

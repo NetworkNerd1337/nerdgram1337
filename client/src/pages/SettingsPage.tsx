@@ -31,7 +31,7 @@ import { TrustedServersSettings } from "../components/TrustedServersSettings";
 import { SettingsColumns } from "../components/SettingsColumns";
 import type { SyncStatus } from "../types";
 import { confirmChoice } from "../lib/confirmChoice";
-import { publishSyncStatus, SYNC_CONFLICTS_ID, syncWaitingText } from "../lib/syncSummary";
+import { publishSyncStatus, SYNC_CONFLICTS_ID, SYNC_FINISH_ID, syncWaitingText } from "../lib/syncSummary";
 import { ToggleSwitch } from "../components/ToggleSwitch";
 import { SYNC_DOCUMENTS_LABEL, SYNC_DOCUMENTS_NOTE, githubSyncStatusCopy, syncConflictText, syncRepoName } from "../lib/githubSyncStatus";
 import { formatDateTime } from "../lib/formatTime";
@@ -145,8 +145,8 @@ function ServerStart({
 }) {
   const open = status.repo?.private === false;
   return (
-    <section className="sync-card" data-testid="git-server-start">
-      <h2>Start syncing</h2>
+    <section className="sync-card" id={SYNC_FINISH_ID} tabIndex={-1} aria-labelledby="sync-finish-heading" data-testid="git-server-start">
+      <h2 id="sync-finish-heading">Start syncing</h2>
       <p>
         Signed in to <strong>{status.place}</strong>.{" "}
         {status.tokenSource === "env"
@@ -350,13 +350,16 @@ export function SettingsPage() {
 
   const hash = location.hash;
   const hasConflicts = (status?.conflicts.length ?? 0) > 0;
-  // The conflicts are listed after the first status arrives, so the browser cannot scroll to them itself.
+  const canFinish = status !== null && Boolean(status.tokenSource) && !status.enabled;
+  const linked =
+    hash === `#${SYNC_CONFLICTS_ID}` && hasConflicts ? SYNC_CONFLICTS_ID : hash === `#${SYNC_FINISH_ID}` && canFinish ? SYNC_FINISH_ID : null;
+  // These cards appear after the first status arrives, so the browser cannot scroll to them itself.
   useEffect(() => {
-    if (hash !== `#${SYNC_CONFLICTS_ID}` || !hasConflicts) return;
-    const section = document.getElementById(SYNC_CONFLICTS_ID);
+    if (!linked) return;
+    const section = document.getElementById(linked);
     section?.scrollIntoView?.({ block: "start" });
     section?.focus({ preventScroll: true });
-  }, [hash, hasConflicts, location.key]);
+  }, [linked, location.key]);
 
   const run = async (action: () => Promise<void>) => {
     setBusy(true);
@@ -668,8 +671,8 @@ export function SettingsPage() {
         ) : null}
 
         {status?.tokenSource && !status.enabled && !onServer && !(choosing && where === "git") ? (
-          <section className="sync-card">
-            <h2>Choose the repository</h2>
+          <section className="sync-card" id={SYNC_FINISH_ID} tabIndex={-1} aria-labelledby="sync-finish-heading">
+            <h2 id="sync-finish-heading">Choose the repository</h2>
             <p>
               {status.login ? `Signed in as ${status.login}. ` : ""}
               {status.tokenSource === "env"
@@ -729,6 +732,11 @@ export function SettingsPage() {
               </label>
             ) : null}
             <div className="modal-actions">
+              {localPeer === true && status.tokenSource === "file" ? (
+                <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => setDisconnectOpen(true)}>
+                  Disconnect
+                </button>
+              ) : null}
               <button
                 type="button"
                 className="btn btn-primary"

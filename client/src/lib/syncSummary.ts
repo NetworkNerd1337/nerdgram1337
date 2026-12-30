@@ -4,12 +4,15 @@ import { displayName } from "./paths";
 
 /** How often an open page asks for the state. It is a local request that never contacts the Git server. */
 export const SYNC_SUMMARY_MS = 15_000;
-/** Slower while Git sync is not connected. Settings publishes a new connection at once. */
+/** Slower while nobody has signed in to Git sync. Settings publishes a new connection at once. */
 export const SYNC_SUMMARY_OFF_MS = 60_000;
 
 /** Where the dashboard alert and the sidebar send someone with conflicts. */
 export const SYNC_CONFLICTS_ID = "sync-conflicts";
 export const SYNC_CONFLICTS_PATH = `/settings#${SYNC_CONFLICTS_ID}`;
+/** The card in Settings that finishes a setup: choose a repository, or start syncing. */
+export const SYNC_FINISH_ID = "sync-finish";
+export const SYNC_FINISH_PATH = `/settings#${SYNC_FINISH_ID}`;
 
 let current: SyncSummary | null = null;
 let timer = 0;
@@ -31,6 +34,7 @@ function store(next: SyncSummary): void {
 export function publishSyncStatus(status: SyncStatus): void {
   store({
     enabled: status.enabled,
+    unfinished: status.unfinished === true,
     place: status.place,
     autoPull: status.autoPull === true,
     syncing: status.syncing,
@@ -59,7 +63,7 @@ export async function refreshSyncSummary(): Promise<void> {
 function schedule(): void {
   window.clearTimeout(timer);
   if (listeners.size === 0) return;
-  timer = window.setTimeout(() => void check(), current?.enabled ? SYNC_SUMMARY_MS : SYNC_SUMMARY_OFF_MS);
+  timer = window.setTimeout(() => void check(), current?.enabled || current?.unfinished ? SYNC_SUMMARY_MS : SYNC_SUMMARY_OFF_MS);
 }
 
 async function check(): Promise<void> {

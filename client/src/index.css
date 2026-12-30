@@ -14061,6 +14061,13 @@ button.ipplan-map-cell:focus-visible {
   text-decoration: underline;
   text-underline-offset: 0.15em;
 }
+.sync-panel-note {
+  margin: 0.4rem 0 0;
+  color: var(--ink);
+  font-size: 0.85rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
 .sync-panel-dot {
   flex: none;
   width: 0.55rem;
