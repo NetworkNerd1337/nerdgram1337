@@ -37,12 +37,14 @@ jobs:
           node-version: 24
           cache: npm
           cache-dependency-path: |
+            package-lock.json
             client/package-lock.json
             server/package-lock.json
             e2e/package-lock.json
 
       - name: Install
         run: |
+          npm ci
           npm ci --prefix client
           npm ci --prefix server
           npm ci --prefix e2e
