@@ -89,12 +89,12 @@ describe("sync with another Git server", () => {
 
     const signedIn = await post("/api/sync/server", { url: remote.url, username: "casey", token: SERVER_TOKEN });
     expect(signedIn.status, JSON.stringify(signedIn.body)).toBe(200);
-    expect(signedIn.body).toMatchObject({ provider: "git", enabled: false, tokenSource: "file", repo: { name: "remote", private: true } });
+    expect(signedIn.body).toMatchObject({ provider: "git", enabled: false, unfinished: true, tokenSource: "file", repo: { name: "remote", private: true } });
     expect(await filesOn(remote.bare, "main")).toEqual([]);
 
     const connected = await post("/api/sync/connect");
     expect(connected.status, JSON.stringify(connected.body)).toBe(200);
-    expect(connected.body).toMatchObject({ enabled: true, error: null, server: { branch: "main", signIn: "token", username: "casey" } });
+    expect(connected.body).toMatchObject({ enabled: true, unfinished: false, error: null, server: { branch: "main", signIn: "token", username: "casey" } });
     expect(await filesOn(remote.bare, "main")).toContain("Core.mmd");
 
     const meta = path.join(data.dir, ".meta");

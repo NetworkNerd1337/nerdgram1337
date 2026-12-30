@@ -111,6 +111,8 @@ Where you sign in depends on how you open NerdGram.
 4. Choose a repository name, whether it is private, and whether to include tool documents. To use a repository of an organization or a teammate, enter `owner/repo`. See [Share a repository with a team](#share-a-repository-with-a-team).
 5. Select **Create repository and sync**, or **Use repository and sync** for `owner/repo`.
 
+Nothing is copied until step 5. If you leave Settings after the sign-in, the sidebar shows **Setup is not finished**, with a link back to the card. To undo the sign-in instead, select **Disconnect** on that card.
+
 #### On the command line
 
 Run these where NerdGram runs. In Docker, put `docker exec nerdgram1337` first:
@@ -237,6 +239,7 @@ For a setup with no terminal, set `NERDGRAM_GIT_TOKEN`, or send the token on sta
 - `sync now`, `sync pull`, `sync resolve`, `sync documents`, `sync auto-pull`, and `sync open-warnings` exit with 1 when there is a problem or an open conflict, so a scheduled job can tell.
 - `sync resolve` without a path applies to every open conflict.
 - **Sync now** is also in the command palette.
+- After a sign-in and before syncing starts, the sidebar shows **Setup is not finished** under the folder tree. **Choose a repository**, or **Finish setup** for another Git server, opens the card in Settings that finishes it. The notice goes away when syncing starts.
 - While Git sync is connected, the sidebar has a **Git sync** section under the folder tree. It shows the state, **Pull now**, and the **Pull automatically** switch.
 
 What a pull does to your files:

@@ -98,3 +98,24 @@ test("P8 Expand all opens every settings card", async ({ page }) => {
   await expect(page.getByRole("main").locator("h2 button[aria-expanded=false]")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Create token" })).toBeVisible();
 });
+
+test("P9 an unfinished Git sync setup is named in the sidebar, and its link opens the card that finishes it", async ({ page, app }) => {
+  await page.goto("/");
+  await expect(page.getByRole("region", { name: "Tools" })).toBeVisible();
+  const notice = page.getByRole("region", { name: "Git sync" });
+  await expect(notice).toHaveCount(0);
+  // What a finished sign-in leaves behind. The token is made up, and nothing here contacts GitHub.
+  await app.write(".meta/github-token", "made-up-token");
+  await page.reload();
+  await expect(notice).toContainText("Setup is not finished");
+  await notice.getByRole("link", { name: "Choose a repository" }).click();
+  const card = page.getByRole("region", { name: "Choose the repository" });
+  await expect(card).toBeFocused();
+  await expect(card).toBeInViewport();
+  await expect(card.getByLabel("Repository name")).toBeVisible();
+  // Undoing the sign-in is the other way out.
+  await card.getByRole("button", { name: "Disconnect" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Disconnect" }).click();
+  await expect(card).toHaveCount(0);
+  await expect(notice).toHaveCount(0);
+});

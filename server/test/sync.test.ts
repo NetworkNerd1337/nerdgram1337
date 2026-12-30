@@ -101,6 +101,25 @@ describe("GitHub sync", () => {
     return request(app).post("/api/sync/connect").set(json).send({});
   }
 
+  it("says that the setup is not finished from the sign-in until a repository is connected", async () => {
+    const answers = async () =>
+      Promise.all(
+        ["/api/sync/summary", "/api/sync/status"].map(async (url) => (await request(app).get(url).set("Host", HOST)).body.unfinished),
+      );
+    expect(await answers()).toEqual([false, false]);
+    remote = await startGitHttp();
+    installGithub(remote.url);
+    await signIn();
+    expect(await answers()).toEqual([true, true]);
+    expect((await request(app).post("/api/sync/connect").set(json).send({})).body.enabled).toBe(true);
+    expect(await answers()).toEqual([false, false]);
+    await request(app).post("/api/sync/disable").set(json).send({ confirm: true });
+    expect(await answers()).toEqual([false, false]);
+    // Nobody signed in here, and Disconnect could not remove this token.
+    process.env.NERDGRAM_GITHUB_TOKEN = TOKEN;
+    expect(await answers()).toEqual([false, false]);
+  });
+
   it("connects with device flow, pushes only diagrams, and never leaks the token", async () => {
     const outside = path.join(path.dirname(dir), "templates");
     await fs.mkdir(path.join(dir, "Network"), { recursive: true });

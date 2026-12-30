@@ -76,6 +76,28 @@ describe("Git sync outside Settings", () => {
     expect(host.textContent).toBe("");
   });
 
+  it("says that the setup is not finished until a repository is connected", async () => {
+    const notice = () => host.querySelector("[data-testid='sync-unfinished']");
+    summary = { ...connected, enabled: false, unfinished: true, lastSyncAt: null };
+    await show();
+    expect(notice()?.textContent).toContain("You are signed in to GitHub, but your library is not syncing yet.");
+    expect(notice()?.querySelector("a")?.textContent).toBe("Choose a repository");
+    expect(notice()?.querySelector("a")?.getAttribute("href")).toBe("/settings#sync-finish");
+    expect(toggle()).toBeNull();
+
+    summary = { ...connected, unfinished: false };
+    await act(async () => void (await vi.advanceTimersByTimeAsync(SYNC_SUMMARY_MS)));
+    expect(notice()).toBeNull();
+    expect(toggle()).not.toBeNull();
+  });
+
+  it("names another Git server, where the repository is already chosen", async () => {
+    summary = { ...connected, enabled: false, unfinished: true, place: "git.example.com", lastSyncAt: null };
+    await show();
+    expect(host.textContent).toContain("You are signed in to git.example.com");
+    expect(host.querySelector("a")?.textContent).toBe("Finish setup");
+  });
+
   it("asks once for both places, and the alert goes away after the last conflict", async () => {
     summary = { ...connected, autoPull: true, conflicts: 2, error: { code: "conflicts", message: "x" } };
     await show();

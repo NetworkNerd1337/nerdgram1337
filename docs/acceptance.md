@@ -143,6 +143,7 @@ Take what the test looks for from the page, by its name or label, as a person wo
 | P6 | The Docs button on every page opens a guide that exists. | |
 | P7 | The syntax reference shows a topic with no internet connection. | |
 | P8 | Expand all opens every settings card. | |
+| P9 | An unfinished Git sync setup is named in the sidebar, and its link opens the card that finishes it. | |
 
 ## See also
 

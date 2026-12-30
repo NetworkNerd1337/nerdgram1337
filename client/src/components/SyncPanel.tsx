@@ -3,15 +3,46 @@ import { Link } from "react-router-dom";
 import { api } from "../api";
 import { useSyncSummary } from "../hooks/useSyncSummary";
 import { announceLibraryChange } from "../lib/libraryChange";
-import { publishSyncStatus, syncPanelState } from "../lib/syncSummary";
+import { publishSyncStatus, SYNC_FINISH_PATH, syncPanelState } from "../lib/syncSummary";
 import type { SyncStatus } from "../types";
 import { ToggleSwitch } from "./ToggleSwitch";
 
-/** Git sync under the folder tree: the state, a pull, and the automatic pull switch. Absent until sync is connected. */
+/** Signed in, but nothing is copied yet. It has no close button: it goes away when the setup is finished or disconnected. */
+function SyncUnfinished({ place }: { place: string }) {
+  const github = place === "GitHub";
+  return (
+    <section className="sync-panel" aria-labelledby="sync-panel-heading" data-testid="sync-unfinished">
+      <h2 id="sync-panel-heading" className="sidebar-section-title">
+        Git sync
+      </h2>
+      <div className="sync-panel-body">
+        <div role="status">
+          <p className="sync-panel-state" data-tone="warn">
+            <span className="sync-panel-dot" aria-hidden="true" />
+            <strong>Setup is not finished</strong>
+          </p>
+          <p className="sync-panel-note">
+            You are signed in to {place}, but your library is not syncing yet.{" "}
+            {github ? "Create a repository or choose one to finish." : "Start syncing to finish."}
+          </p>
+        </div>
+        <Link className="btn btn-ghost sync-panel-pull" to={SYNC_FINISH_PATH}>
+          {github ? "Choose a repository" : "Finish setup"}
+        </Link>
+      </div>
+    </section>
+  );
+}
+
+/**
+ * Git sync under the folder tree: the state, a pull, and the automatic pull switch.
+ * Until sync is connected it is absent, or says that the setup is not finished.
+ */
 export function SyncPanel() {
   const summary = useSyncSummary();
   const [busy, setBusy] = useState<"pull" | "auto" | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
+  if (summary && !summary.enabled && summary.unfinished) return <SyncUnfinished place={summary.place} />;
   if (!summary?.enabled) return null;
 
   const run = async (kind: "pull" | "auto", action: () => Promise<SyncStatus>) => {
