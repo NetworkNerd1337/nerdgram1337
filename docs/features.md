@@ -731,7 +731,9 @@ In the sidebar, a folder that contains a diagram or another folder has a chevron
 
 ### Folder cards and counts
 
-A folder card counts the diagrams and folders directly inside it, for example **0 diagrams · 2 folders**. A folder with no subfolders shows only the diagram count. The count is not a total of everything nested further down. The same line is used in every folder you open.
+A folder card counts what is directly inside it: diagrams, cable maps, circuit inventories, change runbooks, rack elevations, IP and VLAN plans, site packages, and folders. For example, **1 diagram · 1 cable map · 1 site package**, or **0 diagrams · 2 folders**. A type the folder has none of is left out, except diagrams. The count is not a total of everything nested further down. The same line is used in every folder you open.
+
+The folder tree in the sidebar shows the same line under every folder. **Root** has no line, because it holds the whole library.
 
 ### Sidebar width
 
