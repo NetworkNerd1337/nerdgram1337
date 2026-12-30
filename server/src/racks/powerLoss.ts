@@ -1,5 +1,6 @@
 /**
- * What losing one PDU does to the devices it feeds. PSU columns are matched to
+ * What losing one or more PDUs of a rack elevation does to the devices they
+ * feed. Several are lost at the same time, so a server fed by two of them goes down. PSU columns are matched to
  * PDUs the way the rack elevation's own warnings and totals match them.
  */
 import { deviceConnections, deviceDraw, devicesInRack, findRack, pduUsableWatts, pdusInRack, readWhole, sameName, type PsuConnection } from "./layout.js";
@@ -11,7 +12,7 @@ export type PowerOutcome = "down" | "stays" | "check";
 export type PowerLoss = {
   device: RackDevice;
   /** The power supplies that lose their feed. */
-  supplies: { psu: number; outlet: string }[];
+  supplies: { psu: number; outlet: string; pdu: string }[];
   /** The PDUs that still feed it. */
   keeps: string[];
   outcome: PowerOutcome;
@@ -19,14 +20,19 @@ export type PowerLoss = {
   why: string;
 };
 
-/** Every device with a power supply on the PDU: those that go down first, then those to check. */
-export function powerLoss(doc: RackElevationDocument, pdu: RackPdu): PowerLoss[] {
+/** True when the power supply is on one of the lost PDUs. */
+function isLost(item: PsuConnection, pdus: readonly RackPdu[]): boolean {
+  return pdus.some((pdu) => sameName(item.pduName, pdu.name) && item.pdu && sameName(item.pdu.rack, pdu.rack));
+}
+
+/** Every device with a power supply on one of the PDUs: those that go down first, then those to check. */
+export function powerLoss(doc: RackElevationDocument, pdus: readonly RackPdu[]): PowerLoss[] {
   const out: PowerLoss[] = [];
   for (const device of doc.devices) {
     const connections = deviceConnections(doc, findRack(doc, device.rack), device);
-    const named = connections.filter((item) => sameName(item.pduName, pdu.name));
+    const named = connections.filter((item) => pdus.some((pdu) => sameName(item.pduName, pdu.name)));
     // Two PDUs of one name in a rack cannot be told apart, so either one counts.
-    const hit = named.filter((item) => item.pdu && sameName(item.pdu.rack, pdu.rack));
+    const hit = named.filter((item) => isLost(item, pdus));
     // A PDU named from outside its rack resolves to nothing, and may mean this one.
     const loose = named.filter((item) => !item.pdu);
     if (hit.length + loose.length === 0) continue;
@@ -43,7 +49,7 @@ export function powerLoss(doc: RackElevationDocument, pdu: RackPdu): PowerLoss[]
             : "";
     out.push({
       device,
-      supplies: [...hit, ...loose].map((item) => ({ psu: item.psu, outlet: item.outlet })),
+      supplies: [...hit, ...loose].map((item) => ({ psu: item.psu, outlet: item.outlet, pdu: item.pduName })),
       keeps,
       outcome: keeps.length > 0 ? "stays" : why ? "check" : "down",
       why,
@@ -53,9 +59,9 @@ export function powerLoss(doc: RackElevationDocument, pdu: RackPdu): PowerLoss[]
   return out.sort((a, b) => order[a.outcome] - order[b.outcome] || a.device.name.localeCompare(b.device.name, undefined, { numeric: true }));
 }
 
-/** PDUs in the rack that would pass 80% of their rating once the lost PDU's load moves to them. */
-export function overloadedWithout(doc: RackElevationDocument, pdu: RackPdu): { name: string; watts: number; usable: number }[] {
-  const rack = findRack(doc, pdu.rack);
+/** PDUs in the rack that would pass 80% of their rating once the load of the lost PDUs, all in that rack, moves to them. */
+export function overloadedWithout(doc: RackElevationDocument, rackName: string, pdus: readonly RackPdu[]): { name: string; watts: number; usable: number }[] {
+  const rack = findRack(doc, rackName);
   if (!rack) return [];
   const before = new Map<string, number>();
   const after = new Map<string, number>();
@@ -65,7 +71,7 @@ export function overloadedWithout(doc: RackElevationDocument, pdu: RackPdu): { n
   for (const device of devicesInRack(doc, rack)) {
     const connections = deviceConnections(doc, rack, device).filter((item) => item.pdu);
     share(before, connections, deviceDraw(device));
-    share(after, connections.filter((item) => !sameName(item.pduName, pdu.name)), deviceDraw(device));
+    share(after, connections.filter((item) => !pdus.some((pdu) => sameName(item.pduName, pdu.name))), deviceDraw(device));
   }
   return pdusInRack(doc, rack).flatMap((item) => {
     const usable = pduUsableWatts(doc, item);

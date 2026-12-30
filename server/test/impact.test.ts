@@ -6,9 +6,10 @@ import { createApp } from "../src/app.js";
 import { emptyCableMap, normalizeDocument } from "../src/cableMap/model.js";
 import { blankCircuit, emptyCircuitInventory, type Circuit } from "../src/circuits/model.js";
 import { findSubjects, impactOf, impactSubjects, type ImpactKind } from "../src/impact.js";
+import { impactRunbook } from "../src/impactRunbook.js";
 import { emptyIpPlan, normalizeIpPlan } from "../src/ipplans/model.js";
 import { blankRow, emptyRackElevation, normalizeRackElevation } from "../src/racks/model.js";
-import { blankStep, emptyRunbook } from "../src/runbooks/model.js";
+import { blankStep, emptyRunbook, normalizeRunbook } from "../src/runbooks/model.js";
 import type { FindSource } from "../src/valueFind.js";
 import { makeTempDataDir } from "./helpers.js";
 
@@ -54,6 +55,10 @@ function library(options: { runs?: unknown[]; map?: Record<string, unknown>; dev
 }
 
 const HOME: Record<ImpactKind, string> = { device: "Hall.racks.json", cable: "Campus.cablemap.json", fiber: "Campus.cablemap.json", circuit: "Carriers.circuits.json", pdu: "Hall.racks.json" };
+/** Several things out of service together. */
+function outage(items: [kind: ImpactKind, id: string][], sources = library()) {
+  return impactOf(items.map(([kind, id]) => findSubjects(sources, kind, HOME[kind], id)[0]!), sources);
+}
 function impact(kind: ImpactKind, id: string, sources = library()) {
   const [subject] = findSubjects(sources, kind, HOME[kind], id);
   return impactOf(subject!, sources);
@@ -226,6 +231,27 @@ describe("power impact", () => {
     expect(both.addresses).toHaveLength(2);
   });
 
+  it("takes down a dual-fed server only when both of its PDUs are chosen", () => {
+    const sources = powered([{ name: "sw1", psu1Pdu: "PDU-A", psu1Outlet: "3", psu2Pdu: "PDU-B", psu2Outlet: "4" }]);
+    expect(results(impact("pdu", "p1", sources))).toEqual([["sw1", "stays", "PDU-B"]]);
+    expect(results(impact("pdu", "p2", sources))).toEqual([["sw1", "stays", "PDU-A"]]);
+    const both = outage([["pdu", "p1"], ["pdu", "p2"]], sources);
+    expect(results(both)).toEqual([["sw1", "down", ""]]);
+    expect(both.power[0]!.supplies).toEqual([{ psu: 1, outlet: "3", pdu: "PDU-A" }, { psu: 2, outlet: "4", pdu: "PDU-B" }]);
+    expect(both.devices.map((item) => item.name)).toEqual(["far1", "rtr1", "sw2"]);
+    // The PDU of that name in the next rack does not count.
+    expect(results(outage([["pdu", "p2"], ["pdu", "p3"]], sources))).toEqual([["sw1", "stays", "PDU-A"]]);
+  });
+
+  it("moves the load of two lost PDUs to a third", () => {
+    const sources = powered([
+      { name: "x", powerTypical: "1000", psu1Pdu: "PDU-A", psu2Pdu: "PDU-C" },
+      { name: "y", powerTypical: "1000", psu1Pdu: "PDU-B", psu2Pdu: "PDU-C" },
+    ], [{ name: "PDU-C" }]);
+    expect(impact("pdu", "p1", sources).notes).toEqual([]);
+    expect(outage([["pdu", "p1"], ["pdu", "p2"]], sources).notes).toEqual(["PDU-C would carry 2000 W without PDU-A and PDU-B, over 80% of its rating (1600 W)."]);
+  });
+
   it("names a PDU the moved load would overload", () => {
     // 200 V at 10 A may carry 1600 W.
     const dual = { psu1Pdu: "PDU-A", psu2Pdu: "PDU-B" };
@@ -244,6 +270,92 @@ describe("power impact", () => {
   });
 });
 
+describe("several things at once", () => {
+  it("counts a device's cables across the whole outage", () => {
+    const keeps = (report: ReturnType<typeof impact>) => report.devices.find((item) => item.name === "sw1")!.keeps;
+    expect([keeps(impact("cable", "C-1")), keeps(impact("cable", "C-4"))]).toEqual([1, 1]);
+    const both = outage([["cable", "C-1"], ["cable", "C-4"]]);
+    expect(keeps(both)).toBe(0);
+    expect(both.subjects.map((item) => item.name)).toEqual(["C-1", "C-4"]);
+    expect(both.devices[0]).toMatchObject({ name: "far1" });
+  });
+
+  it("leaves chosen devices and circuits out of what they affect", () => {
+    const both = outage([["device", "sw1"], ["device", "sw2"], ["circuit", "EXA-1"]]);
+    expect(both.devices.map((item) => item.name)).toEqual(["far1", "rtr1"]);
+    expect(both.circuits).toEqual([]);
+    expect(both.locations).toEqual(["Rack R1"]);
+  });
+
+  it("names a chosen thing with no cabling when the others have some", () => {
+    const sources = library({ devices: [...DEVICES, ["idle", "Server"]] });
+    expect(outage([["device", "sw2"], ["device", "idle"]], sources).notes).toEqual(["No cable map records cabling on idle."]);
+  });
+});
+
+describe("change runbook from impact", () => {
+  const steps = (doc: ReturnType<typeof impactRunbook>, phase: string) => doc.steps.filter((step) => step.phase === phase).map((step) => step.task);
+
+  it("fills what the library records and leaves the rest blank", () => {
+    const doc = impactRunbook(outage([["device", "sw1"], ["cable", "C-4"]]), "2026-01-05 09:30 UTC");
+    expect(doc.name).toBe("Change to sw1 and 1 more");
+    expect(doc.fields).toMatchObject({
+      shortDescription: "Change to sw1 and 1 more",
+      configurationItems: "sw1, C-4, far1, rtr1, sw2",
+      affectedServices: "EXA-1 (Example Fiber)",
+      locations: "Rack R1",
+      state: "Draft",
+      implementationPlan: "",
+      backoutPlan: "",
+      changeOwner: "",
+      plannedStart: "",
+      risk: "",
+      impact: "",
+    });
+    expect(doc.fields.riskAnalysis).toContain("From Impact view on 2026-01-05 09:30 UTC.");
+    expect(doc.fields.riskAnalysis).toContain("Out of service together: Device sw1 (Rack R1); Cable C-4");
+    expect(doc.fields.riskAnalysis).toContain("Routing, spanning tree, and failover are not recorded");
+    expect(steps(doc, "Pre-check")).toEqual(["sw1", "far1", "rtr1", "sw2"].map((name) => `Confirm the state of device ${name}`).concat("Confirm the state of circuit EXA-1"));
+    expect(steps(doc, "Validation")).toHaveLength(5);
+    expect(doc.steps).toHaveLength(10);
+    expect(doc.steps[1]).toMatchObject({ id: "s2", target: "far1", details: "Loses Circuit EXA-1", status: "Not started" });
+    expect(normalizeRunbook(doc)).toEqual(doc);
+  });
+
+  it("lists devices that stay up or need a check as such", () => {
+    const report = outage([["device", "sw1"]]);
+    const row = (name: string, outcome: "stays" | "check" | "down") => ({ name, rack: "R1", status: "", supplies: [], keeps: outcome === "stays" ? ["PDU-B"] : [], outcome, why: outcome === "check" ? "No PDU" : "", place: { kind: "racks" as const, path: HOME.device } });
+    const doc = impactRunbook({ ...report, power: [row("dark", "down"), row("maybe", "check"), row("safe", "stays")], totals: { ...report.totals, power: 3, powerDown: 1 } }, "now");
+    expect(doc.fields.riskAnalysis).toContain("Lose power:\n- dark, rack R1");
+    expect(doc.fields.riskAnalysis).toContain("Not counted as losing power:\n- maybe, rack R1: check. No PDU\n- safe, rack R1: stays up, fed by PDU-B");
+    expect(doc.fields.configurationItems).not.toMatch(/maybe|safe/);
+    expect(doc.steps.map((step) => step.target)).not.toContain("safe");
+  });
+
+  it("groups many devices by rack, keeps to 100 steps, and says what it left out", () => {
+    const base = impact("cable", "C-1");
+    const device = (index: number, racks: number) => ({ name: `server-with-a-long-name-${index}`, rack: `R${index % racks}`, lost: [{ where: `Cable C-${index}`, port: "eth0", place: { kind: "cablemap" as const, path: "Campus.cablemap.json" } }], lostCount: 1, keeps: 0 });
+    const many = (count: number, racks: number, total = count) => ({ ...base, circuits: [], devices: Array.from({ length: count }, (_, index) => device(index, racks)), totals: { ...base.totals, circuits: 0, devices: total } });
+    const grouped = impactRunbook(many(40, 4), "now");
+    expect(steps(grouped, "Pre-check")).toEqual(["R0", "R1", "R2", "R3"].map((rack) => `Confirm the state of the 10 devices in rack ${rack}`));
+    expect(grouped.steps[0]!.details).toContain("server-with-a-long-name-0, server-with-a-long-name-4");
+    const huge = impactRunbook(many(500, 200, 900), "now");
+    expect(huge.steps).toHaveLength(100);
+    expect(huge.steps[49]).toMatchObject({ phase: "Pre-check", task: "Confirm the state of 152 more items" });
+    expect(huge.fields.riskAnalysis.length).toBeLessThanOrEqual(16_100);
+    expect(huge.fields.riskAnalysis).toMatch(/Lose a connection:\n[^]*- \d+ more, not listed here/);
+    expect(huge.fields.configurationItems).toMatch(/, and \d+ more$/);
+    const listed = huge.fields.configurationItems.split(", ").length - 2;
+    expect(huge.fields.configurationItems).toMatch(new RegExp(`and ${900 - listed} more$`));
+    expect(normalizeRunbook(huge)).toEqual(huge);
+  });
+
+  it("makes a file name from a name with a slash", () => {
+    const report = impact("device", "sw1");
+    expect(impactRunbook({ ...report, subjects: [{ ...report.subject, name: "10.0.0.0/24: core" }] }, "now").name).toBe("Change to 10.0.0.0-24- core");
+  });
+});
+
 describe("impact routes", () => {
   let cleanup: () => Promise<void> = async () => undefined;
   afterEach(() => cleanup());
@@ -257,6 +369,12 @@ describe("impact routes", () => {
     const report = await get("/api/impact", { kind: "cable", path: HOME.cable, id: "C-2" });
     expect(report.status).toBe(200);
     expect(report.body.totals).toEqual({ power: 0, powerDown: 0, devices: 3, circuits: 1, cabling: 3, addresses: 0, documents: 0 });
+    const several = await request(api).get(`/api/impact?${new URLSearchParams([["kind", "cable"], ["path", HOME.cable], ["id", "C-1"], ["kind", "device"], ["path", HOME.device], ["id", "sw2"], ["kind", "cable"], ["path", HOME.cable], ["id", "c-1"]])}`).set("Host", "127.0.0.1:8787");
+    expect(several.body.subjects.map((item: { name: string }) => item.name)).toEqual(["C-1", "sw2"]);
+    const uneven = await request(api).get(`/api/impact?kind=cable&path=${HOME.cable}&id=C-1&kind=device`).set("Host", "127.0.0.1:8787");
+    expect(uneven).toMatchObject({ status: 400, body: { error: "Send kind, path, and id once for each item." } });
+    const tooMany = Array.from({ length: 21 }, () => `kind=cable&path=${HOME.cable}&id=C-1`).join("&");
+    expect((await request(api).get(`/api/impact?${tooMany}`).set("Host", "127.0.0.1:8787")).body.error).toBe("Send at most 20 items.");
     expect((await get("/api/impact/subjects", { q: "exa" })).body.subjects).toMatchObject([{ kind: "circuit", id: "exa-1" }]);
     expect((await get("/api/impact", { kind: "cable", path: HOME.cable, id: "nope" })).status).toBe(404);
     expect((await get("/api/impact", { kind: "device", path: HOME.cable, id: "sw1" })).status).toBe(400);

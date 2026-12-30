@@ -24,9 +24,10 @@ import { escalationSubject } from "../lib/toolDiffRunbook";
 /**
  * State a caller can pass: a draft from Import CSV, and the folder to save it in.
  * `escalatedFrom` is the diagram or tool document path when the draft came from a version comparison.
+ * `impactOf` names what was chosen when the draft came from Impact view.
  * `?template=<id>` starts from a shipped or saved change runbook template instead.
  */
-export type RunbookNewState = { runbook?: RunbookDocument; folder?: string; escalatedFrom?: string };
+export type RunbookNewState = { runbook?: RunbookDocument; folder?: string; escalatedFrom?: string; impactOf?: string };
 
 export function RunbookNewPage() {
   const location = useLocation();
@@ -136,6 +137,8 @@ export function RunbookNewPage() {
           runbook file right away, and the editor opens on it.
           {state?.runbook && state.escalatedFrom
             ? ` It starts from the difference between two versions of ${displayName(state.escalatedFrom)}, with ${initial?.steps.length ?? 0} step${initial?.steps.length === 1 ? "" : "s"}. The ${escalationSubject(state.escalatedFrom)} is not changed.`
+            : state?.runbook && state.impactOf
+            ? ` It starts from Impact view for ${state.impactOf}, with ${initial?.steps.length ?? 0} step${initial?.steps.length === 1 ? "" : "s"}. Nothing else in the library is changed.`
             : state?.runbook
             ? ` It starts with ${initial?.steps.length ?? 0} imported step${initial?.steps.length === 1 ? "" : "s"}.`
             : fromTemplate

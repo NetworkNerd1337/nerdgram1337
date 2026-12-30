@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { api } from "../api";
-import type { ImpactReport, ImpactSubject } from "../../../server/src/impact.ts";
+import { MAX_IMPACT_ITEMS, type ImpactKind, type ImpactReport, type ImpactSubject } from "../../../server/src/impact.ts";
+import { impactRunbook, impactSubjectText, impactTaken } from "../../../server/src/impactRunbook.ts";
 import { HeaderActions } from "../components/HeaderActions";
 import { ImpactReportView } from "../components/ImpactReportView";
 import { Sidebar } from "../components/Sidebar";
@@ -16,7 +17,7 @@ import { NO_CABLE_MAPS } from "../lib/cablePaths";
 import { cableCountsByFolder } from "../lib/cableLibrary";
 import { circuitCountsByFolder } from "../lib/circuitLibrary";
 import { runbookCountsByFolder } from "../lib/runbookLibrary";
-import { NO_RUNBOOKS } from "../lib/runbookPaths";
+import { NO_RUNBOOKS, RUNBOOK_NEW_HREF } from "../lib/runbookPaths";
 import { racksCountsByFolder } from "../lib/rackLibrary";
 import { NO_RACKS } from "../lib/rackPaths";
 import { ipPlanCountsByFolder } from "../lib/ipPlanLibrary";
@@ -24,22 +25,39 @@ import { siteCountsByFolder } from "../lib/siteLibrary";
 import { NO_IPPLANS } from "../lib/ipPlanPaths";
 import { NO_SITES } from "../lib/sitePaths";
 import { NO_CIRCUIT_INVENTORIES } from "../lib/circuitPaths";
-import { IMPACT_KIND_LABELS, impactHref } from "../lib/impactLinks";
+import { impactItems, isImpactItem, type ImpactItem } from "../lib/impactItems";
+import { IMPACT_KIND_LABELS, impactHref, impactItemsHref } from "../lib/impactLinks";
 import { pageTitle } from "../lib/pageTitle";
+import { parentPath } from "../lib/paths";
 import { pruneRecent, readRecent, removeRecent, writeRecent } from "../lib/recent";
+import type { RunbookNewState } from "./RunbookNewPage";
 
 /** Wait this long after a key press before searching. */
 const SEARCH_DELAY_MS = 200;
 
 type Search = { query: string; subjects: ImpactSubject[]; more: number; error: string };
-type Loaded = { key: string; report: ImpactReport | null; error: string };
+/** `taken` is when the report was read, for the runbook draft. */
+type Loaded = { key: string; report: ImpactReport | null; error: string; taken: string };
 
 function errorText(err: unknown, fallback: string): string {
   return err instanceof Error && err.message ? err.message : fallback;
 }
 
-/** Pick a device, cable, fiber cable, or circuit, and list what the library records as depending on it. */
+function itemKey(item: ImpactItem): string {
+  return `${item.kind}\n${item.path}\n${item.id}`;
+}
 
+function Match({ subject }: { subject: ImpactSubject }) {
+  return (
+    <>
+      <span className="impact-kind">{IMPACT_KIND_LABELS[subject.kind]}</span>
+      <strong className="ipplan-mono">{subject.name}</strong>
+      <span className="ipplan-use-count">{[subject.detail, subject.document].filter(Boolean).join(" · ")}</span>
+    </>
+  );
+}
+
+/** Pick devices, PDUs, cables, or circuits, and list what the library records as depending on them. */
 export function ImpactPage() {
   usePageTitle(pageTitle("Impact view"));
   const navigate = useNavigate();
@@ -61,14 +79,17 @@ export function ImpactPage() {
   const [recentCleared, setRecentCleared] = useState(false);
   const [recentRevision, setRecentRevision] = useState(0);
   const [params] = useSearchParams();
-  const kind = params.get("kind") ?? "";
-  const path = params.get("path") ?? "";
-  const id = params.get("id") ?? "";
+  const items = useMemo(() => impactItems(params), [params]);
+  const [adding, setAdding] = useState(false);
+  /** Names for the chips, by item. The address holds row ids. */
+  const [names, setNames] = useState<Record<string, string>>({});
+  const searchRef = useRef<HTMLInputElement>(null);
+  const addRef = useRef<HTMLButtonElement>(null);
   const [text, setText] = useState("");
   const [search, setSearch] = useState<Search | null>(null);
   const [pass, setPass] = useState(0);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
-  const chosen = kind && path && id ? `${kind}\n${path}\n${id}` : "";
+  const chosen = items.map(itemKey).join("\n\n");
   const key = chosen ? `${chosen}\n${pass}` : "";
   useCommandHost({
     route: "other",
@@ -131,23 +152,58 @@ export function ImpactPage() {
   useEffect(() => {
     if (!key) return;
     let cancelled = false;
-    api.readImpact({ kind, path, id }).then(
+    api.readImpact(items).then(
       (report) => {
-        if (!cancelled) setLoaded({ key, report, error: "" });
+        if (cancelled) return;
+        setLoaded({ key, report, error: "", taken: impactTaken(new Date()) });
+        setNames((last) => {
+          const next = { ...last };
+          for (const item of items) next[itemKey(item)] = report.subjects.find((subject) => isImpactItem(item, subject))?.name ?? item.id;
+          return next;
+        });
       },
       (err: unknown) => {
-        if (!cancelled) setLoaded({ key, report: null, error: errorText(err, "Could not read the library.") });
+        if (!cancelled) setLoaded({ key, report: null, error: errorText(err, "Could not read the library."), taken: "" });
       },
     );
     return () => {
       cancelled = true;
     };
-  }, [id, key, kind, path]);
+  }, [items, key]);
 
   const reading = Boolean(key) && loaded?.key !== key;
   // Refresh keeps the last answer for this subject on screen. Another subject's answer is never shown.
   const shown = loaded && chosen && loaded.key.startsWith(`${chosen}\n`) ? loaded : null;
   const report = shown?.report ?? null;
+  const several = items.length > 1;
+  const full = items.length >= MAX_IMPACT_ITEMS;
+  // With nothing chosen, or everything removed, a match starts a new report.
+  const toAdd = adding && items.length > 0 && !full;
+
+  const startAdding = () => {
+    setAdding(true);
+    searchRef.current?.focus();
+  };
+  const stopAdding = () => {
+    setAdding(false);
+    setText("");
+    addRef.current?.focus();
+  };
+  const choose = (subject: ImpactSubject) => {
+    setText("");
+    setAdding(false);
+    setNames((last) => ({ ...last, [itemKey(subject)]: subject.name }));
+    addRef.current?.focus();
+  };
+  const remove = (item: ImpactItem) => {
+    navigate(impactItemsHref(items.filter((other) => other !== item)));
+    addRef.current?.focus();
+  };
+  const createRunbook = () => {
+    if (!report || !shown) return;
+    const state: RunbookNewState = { runbook: impactRunbook(report, shown.taken), folder: parentPath(report.subject.path), impactOf: impactSubjectText(report.subjects) };
+    navigate(RUNBOOK_NEW_HREF, { state });
+  };
 
   return (
     <WorkspaceShell
@@ -193,21 +249,32 @@ export function ImpactPage() {
         <header className="health-head">
           <div>
             <h1>Impact view</h1>
-            <p className="reference-meta">What the library records as depending on a device, a PDU, a cable, or a circuit.</p>
+            <p className="reference-meta">What the library records as depending on a device, a PDU, a cable, or a circuit, or on several at once.</p>
           </div>
           <HeaderActions className="header-actions" docs="impact" backToDashboard />
         </header>
         <div className="health-filters impact-search">
           <label className="health-search">
-            Find a device, PDU, cable, or circuit
+            {toAdd ? "Add a device, PDU, cable, or circuit" : "Find a device, PDU, cable, or circuit"}
             <input
+              ref={searchRef}
               type="search"
               value={text}
               autoFocus={!chosen}
               placeholder="A device or PDU name, Cable ID, fiber cable, or circuit ID"
               onChange={(event) => setText(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key !== "Escape" || !toAdd) return;
+                event.preventDefault();
+                stopAdding();
+              }}
             />
           </label>
+          {toAdd ? (
+            <button type="button" className="btn btn-ghost" onClick={stopAdding}>
+              Stop adding
+            </button>
+          ) : null}
         </div>
         <div role="status" aria-live="polite">
           {query && search?.query === query && !search.error && search.subjects.length === 0 ? (
@@ -224,11 +291,20 @@ export function ImpactPage() {
             <ul className="impact-matches">
               {search.subjects.map((subject) => (
                 <li key={`${subject.kind}:${subject.path}:${subject.id}`}>
-                  <Link className="health-finding impact-match" to={impactHref(subject.kind, subject.path, subject.id)} onClick={() => setText("")}>
-                    <span className="impact-kind">{IMPACT_KIND_LABELS[subject.kind]}</span>
-                    <strong className="ipplan-mono">{subject.name}</strong>
-                    <span className="ipplan-use-count">{[subject.detail, subject.document].filter(Boolean).join(" · ")}</span>
-                  </Link>
+                  {toAdd && items.some((item) => isImpactItem(item, subject)) ? (
+                    <div className="impact-match">
+                      <Match subject={subject} />
+                      <span className="ipplan-use-count">Already chosen</span>
+                    </div>
+                  ) : (
+                    <Link
+                      className="health-finding impact-match"
+                      to={toAdd ? impactItemsHref([...items, { kind: subject.kind, path: subject.path, id: subject.id }]) : impactHref(subject.kind, subject.path, subject.id)}
+                      onClick={() => choose(subject)}
+                    >
+                      <Match subject={subject} />
+                    </Link>
+                  )}
                 </li>
               ))}
             </ul>
@@ -247,13 +323,43 @@ export function ImpactPage() {
           <div className="impact-head">
             <div>
               <h2 className="impact-subject">
-                {report ? `${IMPACT_KIND_LABELS[report.subject.kind]} ${report.subject.name}` : reading ? "Reading the library…" : "Not found"}
+                {several ? `${items.length} items, as one outage` : report ? `${IMPACT_KIND_LABELS[report.subject.kind]} ${report.subject.name}` : reading ? "Reading the library…" : "Not found"}
               </h2>
-              {report ? <p className="reference-meta">{[report.subject.detail, report.subject.document].filter(Boolean).join(" · ")}</p> : null}
+              {report && !several ? <p className="reference-meta">{[report.subject.detail, report.subject.document].filter(Boolean).join(" · ")}</p> : null}
             </div>
-            <button type="button" className="btn" disabled={reading} onClick={() => setPass((value) => value + 1)}>
-              {reading ? "Refreshing…" : "Refresh"}
-            </button>
+            <div className="impact-actions">
+              <button type="button" className="btn btn-ghost" disabled={reading} onClick={() => setPass((value) => value + 1)}>
+                {reading ? "Refreshing…" : "Refresh"}
+              </button>
+              <button ref={addRef} type="button" className="btn btn-ghost" disabled={full} aria-describedby={full ? "impact-full" : undefined} onClick={startAdding}>
+                Add another
+              </button>
+              <button type="button" className="btn btn-primary" disabled={!report || reading} onClick={createRunbook}>
+                Create runbook
+              </button>
+            </div>
+            {several ? (
+              <ul className="impact-chips" aria-label="Chosen items">
+                {items.map((item) => {
+                  const name = names[itemKey(item)] ?? item.id;
+                  const label = IMPACT_KIND_LABELS[item.kind as ImpactKind] ?? item.kind;
+                  return (
+                    <li key={itemKey(item)} className="impact-chip" title={item.path}>
+                      <span className="impact-chip-kind">{label}</span>
+                      <span className="impact-chip-name ipplan-mono">{name}</span>
+                      <button type="button" className="impact-chip-remove" aria-label={`Remove ${label} ${name}`} onClick={() => remove(item)}>
+                        ×
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : null}
+            {full ? (
+              <p id="impact-full" className="cable-hint">
+                {MAX_IMPACT_ITEMS} items is the most one report takes.
+              </p>
+            ) : null}
           </div>
         ) : null}
         {shown?.error ? (
@@ -264,7 +370,9 @@ export function ImpactPage() {
         {report ? (
           <>
             <p className="cable-hint impact-scope">
-              {report.subject.kind === "pdu"
+              {report.subjects.length > 1
+                ? `If these ${report.subjects.length} items are out of service together, these are the recorded connections and power feeds they take with them.`
+                : report.subject.kind === "pdu"
                 ? `If ${report.subject.name} is out of service, these are the devices it feeds, and what goes with the ones that lose every recorded feed.`
                 : `If ${report.subject.name} is out of service, these are the recorded connections it takes with it.`}{" "}
               Cabling is followed through patch

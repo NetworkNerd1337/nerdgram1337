@@ -290,8 +290,16 @@ export const V1_ROUTES: readonly V1Route[] = [
     path: "/impact",
     scope: "read",
     operationId: "getImpact",
-    summary: "What depends on a rack device, a PDU, a cable, a fiber cable, or a circuit: the power, devices, circuits, cabling, addresses, and documents affected.",
+    summary: "What depends on a rack device, a PDU, a cable, a fiber cable, or a circuit: the power, devices, circuits, cabling, addresses, and documents affected. Repeat kind, path, and id for several, worked out as one outage.",
     tag: "Diagrams",
+  },
+  {
+    method: "post",
+    path: "/impact/runbook",
+    scope: "write",
+    operationId: "createImpactRunbook",
+    summary: "Create a change runbook draft from what depends on one or more items. Fails if the path already exists.",
+    tag: "Change runbooks",
   },
   {
     method: "get",

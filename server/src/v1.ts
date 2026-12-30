@@ -25,7 +25,7 @@ import {
   updateDiagramTags,
 } from "./diagramTagsStore.js";
 import { readIpPlanUsage, parseRetagChanges, retagIpPlanDiagrams } from "./ipplans/usage.js";
-import { readImpact } from "./impactStore.js";
+import { createImpactRunbook, readImpact } from "./impactStore.js";
 import { parseDeviceRenames, readDeviceUsage, readPortUsage, renameDevices } from "./deviceUsageStore.js";
 import { parseLinkedIdChanges, readLinkedIdUsage, retagLinkedIdDiagrams } from "./linkedIdUsageStore.js";
 import { checkCableMapNeighbors } from "./cableMap/neighborCheckStore.js";
@@ -760,6 +760,10 @@ export function mountAutomationApi(app: Express, options: MountV1Options = {}): 
   });
   handlers.getImpact = asyncHandler(async (req, res) => {
     res.json(await readImpact(req.query));
+  });
+  handlers.createImpactRunbook = asyncHandler(async (req, res) => {
+    if (!jsonObject(req, res)) return;
+    res.status(201).json(await createImpactRunbook(req.body));
   });
   handlers.getRackPortUsage = asyncHandler(async (req, res) => {
     const target = toolDocuments.requireToolPath(req.query.path, "racks");

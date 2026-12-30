@@ -32,7 +32,7 @@ import { exportSiteArchive } from "../sites/exportArchive.js";
 import { readSiteOverview } from "../sites/overview.js";
 import { checkConfigText, readIpPlanConfig, readNextFree } from "../ipplans/planTools.js";
 import { renderWithLabels, sourceWithBakedLabels } from "../diagramLabelSource.js";
-import { readImpact } from "../impactStore.js";
+import { createImpactRunbook, readImpact } from "../impactStore.js";
 import { findValueInLibrary, readFindRequest } from "../valueFindStore.js";
 
 const MAX_EXPORT_FILES = 500;
@@ -352,8 +352,11 @@ export function createLocalBackend(options: {
     deviceUsage(input) {
       return readDeviceUsage(toolDocuments.requireToolPath(input.path, "racks").path, input.device);
     },
-    impact(input) {
-      return readImpact(input);
+    impact(items) {
+      return readImpact({ kind: items.map((item) => item.kind), path: items.map((item) => item.path), id: items.map((item) => item.id) });
+    },
+    impactRunbook(input) {
+      return createImpactRunbook(input);
     },
     portUsage(input) {
       return readPortUsage(toolDocuments.requireToolPath(input.path, "racks").path, input.device);

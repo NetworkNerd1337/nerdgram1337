@@ -12739,6 +12739,69 @@ button.cable-port[aria-expanded="true"] {
   justify-content: space-between;
   gap: 0.6rem 1rem;
 }
+/* One power supply stays on one line, unless its PDU name is wider than the cell. */
+.impact-supply {
+  display: inline-block;
+}
+.impact-page .impact-search .btn {
+  align-self: flex-end;
+}
+.impact-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+.impact-chips {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.impact-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  max-width: 100%;
+  padding: 0.3rem 0.4rem 0.3rem 0.85rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--bg-elevated);
+}
+.impact-chip-kind {
+  color: var(--ink-soft);
+  font-size: 0.85rem;
+}
+.impact-chip-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.impact-chip-remove {
+  flex: none;
+  width: 1.75rem;
+  height: 1.75rem;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink-soft);
+  font: inherit;
+  line-height: 1;
+  cursor: pointer;
+}
+.impact-chip-remove:hover {
+  background: var(--bg-muted);
+  color: var(--ink);
+}
+.impact-chip-remove:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.impact-head > .cable-hint {
+  flex-basis: 100%;
+  margin: 0;
+}
 .impact-subject {
   margin: 0;
   font-size: 1.25rem;

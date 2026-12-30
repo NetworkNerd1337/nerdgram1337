@@ -5,6 +5,7 @@ import type { RunbookDocument } from "../../server/src/runbooks/model.ts";
 import type { RackElevationDocument } from "../../server/src/racks/model.ts";
 import type { RackCableUse } from "../../server/src/cableMap/rackCheck.ts";
 import type { NeighborCheckResult } from "../../server/src/cableMap/neighborCheck.ts";
+import { impactQuery, type ImpactItem } from "./lib/impactItems";
 import type { ImpactReport, ImpactSubject } from "../../server/src/impact.ts";
 import type { CircuitEnds } from "../../server/src/circuits/ends.ts";
 import type { PortUsage } from "../../server/src/racks/portLinks.ts";
@@ -1466,7 +1467,7 @@ export const api = {
   linkedIdUsage: (kind: LinkedIdKind, path: string) =>
     request<LinkedIdUsage>(`/api/${kind === "cable" ? "cablemaps" : "circuits"}/usage?path=${encodeURIComponent(path)}`),
   /** What depends on a device, cable, fiber cable, or circuit. */
-  readImpact: (subject: { kind: string; path: string; id: string }) => request<ImpactReport>(`/api/impact?${new URLSearchParams(subject).toString()}`),
+  readImpact: (items: readonly ImpactItem[]) => request<ImpactReport>(`/api/impact?${impactQuery(items)}`),
   impactSubjects: (query: string) =>
     request<{ subjects: ImpactSubject[]; more: number }>(`/api/impact/subjects?${new URLSearchParams({ q: query }).toString()}`),
   /** Rack devices and circuit cabling across the library, for a circuit inventory's A and Z ends. */
