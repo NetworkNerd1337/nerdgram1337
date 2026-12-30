@@ -1182,7 +1182,7 @@ function siteLines(body: SiteOverview & { name: string }): string[] {
   section("Circuits", body.circuits.total, body.circuits.rows.map((row) => joined(row.circuitId, row.carrier, row.bandwidth, row.status)));
   section("Subnets", body.subnets.total, body.subnets.rows.map((row) => joined(row.prefix, row.name, row.location)));
   section("VLANs", body.vlans.total, body.vlans.rows.map((row) => joined(row.vlanId, row.name)));
-  section("Upcoming changes", body.changes.length, body.changes.map((row) => joined(row.changeNumber, row.name, row.state, row.plannedStart, !row.linked && "not in the site package")));
+  section("Upcoming changes", body.changes.length, body.changes.map((row) => joined(row.changeNumber, row.name, row.state, row.running && "in progress", row.plannedStart, !row.linked && "not in the site package")));
   section("Suggested documents", body.suggestions.length, body.suggestions.map((item) => joined(item.path, item.reasons.join(", "))));
   section("Not linked to each other", body.unlinked.length, body.unlinked.map((link) => `${link.from} to ${link.to}`));
   return lines;

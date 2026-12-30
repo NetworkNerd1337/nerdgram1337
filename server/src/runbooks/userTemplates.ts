@@ -3,6 +3,7 @@ import path from "node:path";
 import { atomicWriteJson, httpFail, resolveUnder, trimChar } from "../storage.js";
 import { getUserTemplatesRoot, USER_TEMPLATE_CATEGORY } from "../templates.js";
 import { normalizeRunbook, type RunbookDocument } from "./model.js";
+import { clearRunRecord } from "./run.js";
 import { runbookTemplateSummary } from "./templates.js";
 
 const ID_PATTERN = /^[a-z0-9][a-z0-9-]{0,80}$/;
@@ -107,9 +108,9 @@ async function writeStored(id: string, stored: Stored): Promise<void> {
   await atomicWriteJson(absolute, stored);
 }
 
-/** The stored runbook takes the template's name, so Use template starts from it. */
+/** The stored runbook takes the template's name, so Use template starts from it, and leaves out what a run recorded. */
 function templateDocument(document: RunbookDocument, title: string): RunbookDocument {
-  return { ...document, name: title };
+  return { ...clearRunRecord(document), name: title };
 }
 
 export async function listUserRunbookTemplates(): Promise<RunbookUserTemplate[]> {

@@ -1755,23 +1755,23 @@ On the dashboard, runbooks have their own collapsible **Change runbooks** sectio
 
 ### Change record
 
-The editor has two tabs, **Change record** and **Steps**. The left and right arrow keys, Home, and End move between them. A new runbook opens on **Change record**. The record fields are grouped. Each group folds, shows how many of its fields are filled (`3 of 5`), and remembers whether it is folded.
+The editor has three tabs, **Change record**, **Steps**, and [**Run**](#run-a-change). The left and right arrow keys, Home, and End move between them. A new runbook opens on **Change record**, and a change that is under way opens on **Run**. The record fields are grouped. Each group folds, shows how many of its fields are filled (`3 of 5`), and remembers whether it is folded.
 
 | Group | Fields |
 | --- | --- |
 | Change record | Change number, Change type, Category, State, Priority |
 | Risk and impact | Risk, Impact, Expected outage or service impact, Risk and impact analysis |
 | People | Requested by, Change owner, Implementer, Assignment group, Approvers or CAB, Peer reviewer |
-| Schedule | CAB date, Planned start, Planned end, Maintenance window, Time zone |
+| Schedule | CAB date, Planned start, Planned end, Actual start, Actual end, Maintenance window, Time zone |
 | Scope | Short description, Affected services, Configuration items, Locations, Description, Justification, In scope, Out of scope, Prerequisites and dependencies |
 | Plans | Implementation plan summary, Test plan, Backout or rollback plan, Rollback trigger and decision point, Communication plan |
 | Closure | Outcome, Close notes |
 
-Every value is plain text, so nothing you type is rejected. Long fields are multi-line. Change type suggests Standard, Normal, and Emergency. State suggests Draft, Assess, Ready for CAB, Approved, Scheduled, Implement, Review, Closed, and Cancelled. Risk suggests Low, Moderate, and High, and Impact suggests Low, Medium, and High. Priority suggests 1 - Critical through 4 - Low. Outcome suggests Successful, Successful with issues, Unsuccessful, Rolled back, and Cancelled. The CAB date uses `YYYY-MM-DD`, and the planned start and end use `YYYY-MM-DD HH:MM`. A new runbook is a Normal change in Draft.
+Every value is plain text, so nothing you type is rejected. Long fields are multi-line. Change type suggests Standard, Normal, and Emergency. State suggests Draft, Assess, Ready for CAB, Approved, Scheduled, Implement, Review, Closed, and Cancelled. Risk suggests Low, Moderate, and High, and Impact suggests Low, Medium, and High. Priority suggests 1 - Critical through 4 - Low. Outcome suggests Successful, Successful with issues, Unsuccessful, Rolled back, and Cancelled. The CAB date uses `YYYY-MM-DD`, and the planned and actual start and end use `YYYY-MM-DD HH:MM`. A new runbook is a Normal change in Draft.
 
 ### Steps
 
-**Steps** is a grid with these columns: Phase, Task, Details or commands, Target or CI, Owner, Expected result, Duration (min), Planned time, Status, Actual result, and Notes. A new runbook hides Planned time and Actual result. **Columns** shows or hides any of them. The first column numbers the steps within each phase, so the third rollback step is **Rollback 3**. Phase suggests Pre-check, Implementation, Validation, Rollback, Communication, and Post-implementation. Status suggests Not started, In progress, Done, Failed, and Skipped, and the status cell is colored by its value. Details, Expected result, Actual result, and Notes are multi-line. Enter adds a line there, and Ctrl+Enter (Cmd+Enter on a Mac) keeps the cell.
+**Steps** is a grid with these columns: Phase, Task, Details or commands, Target or CI, Owner, Expected result, Duration (min), Planned time, Status, Started, Finished, Actual result, and Notes. A new runbook hides Planned time, Started, Finished, and Actual result, and starting the change shows Started and Finished. **Columns** shows or hides any of them. The first column numbers the steps within each phase, so the third rollback step is **Rollback 3**. Phase suggests Pre-check, Implementation, Validation, Rollback, Communication, and Post-implementation. Status suggests Not started, In progress, Done, Failed, and Skipped, and the status cell is colored by its value. Details, Expected result, Actual result, and Notes are multi-line. Enter adds a line there, and Ctrl+Enter (Cmd+Enter on a Mac) keeps the cell.
 
 **Target or CI** is free text: a hostname, a CI number, or a library path. Typing in it suggests the targets this runbook already uses, then the library's diagrams, cable maps, circuit inventories, rack elevations, and IP and VLAN plans. When a target is the path of one of those documents, with case ignored, the cell shows **Open**, which opens it in its editor. A path to a document that is not in the library, an absolute path, and a path with `..` stay free text. The editor reads the library list when it opens and when the window regains focus. A cable map, circuit inventory, rack elevation, or IP and VLAN plan lists the runbooks that target it under **Where used**. Renaming or moving a document, or a folder that holds it, rewrites the step targets that name it, after the same confirmation as a renamed link target. A runbook that someone is editing is skipped and named.
 
@@ -1779,11 +1779,37 @@ The grid has **Add row**, **Copy** (the visible rows with a header row, ready to
 
 A line above the grid counts the steps, the steps done, failed, and in rollback, and adds up the durations of every step that is not a rollback step (`About 2 h 15 min before rollback`).
 
-Warnings sit at the top of the record and under the grid. Nothing blocks a save. They name a blank change number, a date that does not match its format, a planned end before the planned start, an emergency change with no justification, a high risk change with no backout plan, a runbook with steps but no Rollback or no Validation steps, a step with no task, and a duration that is not a number of minutes.
+Warnings sit at the top of the record and under the grid. Nothing blocks a save. They name a blank change number, a date that does not match its format, a planned end before the planned start, an actual end before the actual start, a step that finished before it started, an emergency change with no justification, a high risk change with no backout plan, a runbook with steps but no Rollback or no Validation steps, a step with no task, and a duration that is not a number of minutes.
+
+### Run a change
+
+**Run** is the tab to follow during the window. It shows one step at a time and records when things really happened. The times are ordinary fields in the runbook. Nothing connects to an outside system, and no command is sent to a device.
+
+1. **Start change** records **Actual start** and sets **State** to Implement.
+2. The open step shows its task, its commands with **Copy**, its target with **Open** when that is a library document, the owner, the expected result, and the planned duration. The list beside it has every step with its status. Choose any step to open it.
+3. **Start step** records the time and sets the status to In progress. **Done**, **Failed**, or **Skipped** records the finish. Done and Skipped open the next step. A step that is not needed can be skipped before it starts.
+4. **Failed** asks what to do next, and shows the rollback trigger from the change record: **Go to rollback**, **Continue**, or **Try this step again**, which starts it over with a new time. Nothing moves by itself.
+5. **Finish change** lists the steps with no result, asks for the outcome and the close notes, records **Actual end**, and sets **State** to Review.
+
+Rollback steps are listed apart. They count in **Steps with a result** only after one of them starts.
+
+- The top of the tab shows the time since the start, how many steps have a result, and the planned time. **Timed steps so far** compares what the finished steps took with what was planned for them.
+- Each press saves at once. Close the page, reload it, or let someone else **Take over**, and the change carries on from the saved file. If a save fails, the page says so, keeps the entry, and tries again.
+- **Undo start** and **Reopen step** take back a mistaken press, and **Reopen change** takes back **Finish change**. Every time can also be typed or corrected, here, on **Steps**, or on **Change record**. A finish before its start is a warning and never blocks a save.
+
+#### Time zone of the actual times
+
+Times use the runbook's **Time zone** when it is a zone name, such as `UTC` or `America/New_York`. Otherwise they use the time of the computer that records them. The tab always names the zone and the time there, and when the runbook has no zone it knows, it offers to set this computer's. Set it before you start when people in different places run the change. Durations are right across a daylight saving change when the zone is known.
+
+#### Use a runbook again
+
+**Duplicate** and **Create as template** leave out what the run recorded: actual times, step statuses and results, the outcome, and the close notes. A state of Implement, Review, Closed, or Cancelled goes back to Draft. **Clear run record**, under **More**, does the same to the open runbook, after asking. The plan and each step's notes stay. Duplicating a folder copies its runbooks as they are.
+
+An older release drops the actual times when it saves a runbook. See [Actual times in runbooks and older releases](upgrading.md#actual-times-in-runbooks-and-older-releases).
 
 ### Runbook editor
 
-The open runbook uses the same full-bleed editor as a cable map: the folder breadcrumb, the status pill, **Back to change runbook**, **More** (Create as template, History, and Bookmark), and **Export**. The breadcrumb file name renames the file and keeps the edit lock. Tags use the same tag box as diagrams and cable maps.
+The open runbook uses the same full-bleed editor as a cable map: the folder breadcrumb, the status pill, **Back to change runbook**, **More** (Create as template, Clear run record, History, and Bookmark), and **Export**. The breadcrumb file name renames the file and keeps the edit lock. Tags use the same tag box as diagrams and cable maps.
 
 Saving works the same way as a cable map: a new runbook is written to disk right away, the editor saves about 500 ms after a change, a cell is kept until you leave it or press Enter, and the lock, the read-only state, **Take over**, and the conflict dialog behave the same. **History** lists earlier saves, and **Compare** shows **Side by side** and **Text** with a change summary, such as ``Changed State from `Draft` to `Scheduled`.`` **Present** (F5) shows the runbook read-only, with zoom, Fit, and Title. It opens on the steps, and the bar switches to the change record, which lists only the filled fields. A saved runbook is up to 8 MB and up to 5,000 steps.
 
@@ -1793,7 +1819,7 @@ Saving works the same way as a cable map: a new runbook is written to disk right
 
 ### Runbook export
 
-**Export** offers **Markdown (MOP)**, CSV, JSON, PDF, Print, and **Share (HTML)**. Each one has the change record and the steps.
+**Export** offers **Markdown (MOP)**, CSV, JSON, PDF, Print, and **Share (HTML)**. Each one has the change record and the steps. After a run, that includes the actual times, and an **Actual (min)** column after **Finished** says how long each step took, beside its planned **Duration (min)**. CSV and JSON always hold every time. The others show the step times while the **Finished** column is shown.
 
 - **Markdown (MOP)** is the document to attach to the change request. Its title is the change number and name. Each record group is a Field and Value table, long fields are their own sections, and each phase is a numbered step table.
 - **CSV** is the whole runbook in one file, `<name>-runbook.csv`. A **Change record** title row comes first, then a `Group,Field,Value` header and one row for every record field in the order above, blank or not. One blank row and a **Steps** title row follow, then the step table with a Step column first and every step column. It imports back with **Import CSV**. A cell that starts with `=`, `+`, `-`, or `@` is written so a spreadsheet does not run it as a formula. Line breaks stay inside the quoted cell.
@@ -2256,7 +2282,7 @@ A row that you ticked is remembered by its ID and its circuit ID, prefix, or VLA
 
 The open package is the site page. It reads the saved version of each linked document, and checks for newer ones when you come back to the window and about every 20 seconds.
 
-- **Upcoming changes** lists change runbooks with no outcome that are in the package, or that have a step targeting a document in it, by planned start. A change whose window has passed stays listed and is marked. One found only through its steps says so and has **Add**. A runbook that targets a document included in part can be about another site, so it is under **Suggested documents** instead.
+- **Upcoming changes** lists change runbooks with no outcome that are in the package, or that have a step targeting a document in it, by planned start. A change that has started and not finished is marked **In progress**. A change whose window has passed stays listed and is marked. One found only through its steps says so and has **Add**. A runbook that targets a document included in part can be about another site, so it is under **Suggested documents** instead.
 - **Diagrams** and **Cable maps** are cards with pictures. **Rack elevations**, **Circuit inventories**, **IP and VLAN plans**, and **Change runbooks** are lists, with tables of the circuits, subnets, and VLANs. A type with nothing linked is not shown.
 - Every name opens its document, and a circuit, subnet, or VLAN opens on its own row. Back returns to the site page.
 - Problems that [Diagram health](#document-checks) found in a linked document are counted beside it.

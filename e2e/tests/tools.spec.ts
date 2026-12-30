@@ -255,3 +255,53 @@ test("T10 a site package links its own documents, and their checks then run", as
   await page.getByRole("tab", { name: "Devices" }).click();
   await expect(page.getByText("is in no subnet of IP plan Lab plan").first()).toBeVisible();
 });
+
+test("T11 a change is run step by step, with its times, and a failed step offers rollback", async ({ page, app }) => {
+  const step = (id: string, phase: string, task: string) => ({ id, phase, task, status: "Not started", duration: "5" });
+  const document = {
+    kind: "nerdgram.runbook",
+    version: 1,
+    name: "Swap core",
+    fields: { changeNumber: "CHG0001", timeZone: "UTC", rollbackTrigger: "No uplink after 10 minutes" },
+    steps: [step("a", "Pre-check", "Save the running config"), step("b", "Implementation", "Move the uplink"), step("r", "Rollback", "Move the uplink back")],
+  };
+  await app.api("PUT", "/api/runbooks/file", { path: "Swap core.runbook.json", document });
+  type Saved = { fields: Record<string, string>; steps: Record<string, string>[] };
+  const file = async () => JSON.parse(await app.read("Swap core.runbook.json")) as Saved;
+  const time = /^\d{4}-\d\d-\d\d \d\d:\d\d$/;
+
+  await page.goto("/tools/runbooks/edit/Swap%20core.runbook.json?view=run");
+  await expect(page.getByText(/^Times are in UTC/)).toBeVisible();
+  await page.getByRole("button", { name: "Start change" }).click();
+  await page.getByRole("button", { name: "Start step" }).click();
+  await page.getByRole("button", { name: "Done", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Implementation 1" })).toBeFocused();
+  await page.getByRole("button", { name: "Start step" }).click();
+  await expect.poll(async () => (await file()).steps[1]?.status).toBe("In progress");
+  const midway = await file();
+  expect(midway.fields).toMatchObject({ state: "Implement", actualStart: expect.stringMatching(time) });
+  expect(midway.steps[0]).toMatchObject({ status: "Done", started: expect.stringMatching(time), finished: expect.stringMatching(time) });
+
+  // Opened again with no tab named, it carries on in the middle of the step.
+  await page.goto("/tools/runbooks/edit/Swap%20core.runbook.json");
+  await expect(page.getByRole("heading", { name: "Implementation 1" })).toBeVisible();
+  await page.getByRole("button", { name: "Failed", exact: true }).click();
+  const failed = page.getByRole("group", { name: "This step failed" });
+  await expect(failed).toContainText("No uplink after 10 minutes");
+  await failed.getByRole("button", { name: "Go to rollback" }).click();
+  await page.getByRole("button", { name: "Start step" }).click();
+  await page.getByRole("button", { name: "Done", exact: true }).click();
+  await page.getByRole("button", { name: "Finish change" }).click();
+  const finish = dialog(page, "Finish change");
+  await expect(finish.getByLabel("Outcome")).toHaveValue("Rolled back");
+  await finish.getByLabel("Close notes").fill("The uplink stayed down.");
+  await finish.getByRole("button", { name: "Finish change" }).click();
+  await expect.poll(async () => (await file()).fields.state).toBe("Review");
+  const saved = await file();
+  expect(saved.fields).toMatchObject({ outcome: "Rolled back", closeNotes: "The uplink stayed down.", actualEnd: expect.stringMatching(time) });
+  expect(saved.steps.map((item) => item.status)).toEqual(["Done", "Failed", "Done"]);
+
+  await expect(page.getByRole("link", { name: "Docs", exact: true })).toHaveAttribute("href", "/docs/docs/features.md#run-a-change");
+  await page.goto("/docs/docs/features.md#run-a-change");
+  await expect(page.getByRole("heading", { name: "Run a change" })).toBeInViewport();
+});

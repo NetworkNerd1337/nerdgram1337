@@ -1,8 +1,8 @@
 import { api } from "../api";
+import { exportStepColumns } from "../../../server/src/runbooks/exportColumns.ts";
 import { phaseOrder } from "../../../server/src/runbooks/markdown.ts";
 import {
   filledRecordGroups,
-  STEP_COLUMNS,
   stepNumbers,
   type RunbookDocument,
 } from "../../../server/src/runbooks/model.ts";
@@ -25,8 +25,7 @@ export function runbookShareSections(doc: RunbookDocument): ShareSection[] {
   for (const group of filledRecordGroups(doc)) {
     sections.push({ heading: group.label, table: [["Field", "Value"], ...group.rows.map((row) => [...row])] });
   }
-  const hidden = new Set(doc.hiddenColumns);
-  const columns = STEP_COLUMNS.filter((column) => column.id !== "phase" && !hidden.has(column.id));
+  const columns = exportStepColumns(doc, { phase: false });
   const numbers = stepNumbers(doc.steps);
   for (const phase of phaseOrder(doc.steps)) {
     const steps = doc.steps.filter((step) => (step.phase.trim() || "No phase").toLowerCase() === phase.toLowerCase());
@@ -34,7 +33,7 @@ export function runbookShareSections(doc: RunbookDocument): ShareSection[] {
       heading: `Steps: ${phase}`,
       table: [
         ["Step", ...columns.map((column) => column.label)],
-        ...steps.map((step) => [String(numbers.get(step.id) ?? ""), ...columns.map((column) => step[column.id])]),
+        ...steps.map((step) => [String(numbers.get(step.id) ?? ""), ...columns.map((column) => column.value(step))]),
       ],
     });
   }

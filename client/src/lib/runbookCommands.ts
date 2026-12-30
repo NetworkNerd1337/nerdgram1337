@@ -23,6 +23,7 @@ export type RunbookCommandHandlers = {
   onBookmark: () => void;
   onExport: (id: CableExportId) => void;
   onAddRow: () => void;
+  onRun: () => void;
 };
 
 function runbooks(ctx: CommandContext): boolean {
@@ -87,6 +88,15 @@ export function runbookEditorCommands(handlers: RunbookCommandHandlers): Palette
       order: 241,
       when: runbooks,
       run: () => handlers.onCreateTemplate(),
+    },
+    {
+      id: "runbooks.run",
+      title: "Run change",
+      section: "Editor",
+      keywords: ["start", "execute", "actual", "step", "window"],
+      order: 199,
+      when: runbooks,
+      run: () => handlers.onRun(),
     },
     {
       id: "runbooks.addRow",

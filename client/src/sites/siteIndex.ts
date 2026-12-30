@@ -106,7 +106,7 @@ export function siteIndexHtml(input: {
         "Upcoming changes",
         table([
           ["Change", "Name", "State", "Planned start", "Planned end"],
-          ...page.changes.map((change) => [change.changeNumber, change.name, change.state, change.plannedStart, change.past ? `${change.plannedEnd || change.plannedStart} (window passed)` : change.plannedEnd]),
+          ...page.changes.map((change) => [change.changeNumber, change.name, change.running ? `${change.state} (in progress)`.trim() : change.state, change.plannedStart, change.past ? `${change.plannedEnd || change.plannedStart} (window passed)` : change.plannedEnd]),
         ]),
       ),
     );

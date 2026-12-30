@@ -160,6 +160,7 @@ describe("change runbook commands and export", () => {
     onBookmark: () => undefined,
     onExport: () => undefined,
     onAddRow: () => undefined,
+    onRun: () => undefined,
   };
 
   it("shows only on the change runbook editor", () => {

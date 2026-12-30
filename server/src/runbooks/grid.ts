@@ -11,6 +11,9 @@ import {
   type RunbookStep,
   type RunbookWarning,
 } from "./model.js";
+import { isoMinutes, minutesBetween } from "./runClock.js";
+
+export { isoMinutes };
 
 export type StepGroupBy = "none" | "phase" | "owner" | "status" | "target";
 
@@ -200,27 +203,6 @@ export function stepSuggestions(doc: RunbookDocument, column: string, extra: rea
   return [...values].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })).slice(0, 80);
 }
 
-const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
-const ISO_DATE_TIME = /^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2})(?::(\d{2}))?)?$/;
-
-/** Minutes since 1970-01-01 for `YYYY-MM-DD` or `YYYY-MM-DD HH:MM`, or null when it is not a real date and time. */
-export function isoMinutes(value: string, allowTime = true): number | null {
-  const trimmed = value.trim();
-  const match = (allowTime ? ISO_DATE_TIME : ISO_DATE).exec(trimmed);
-  if (!match) return null;
-  const year = Number(match[1]);
-  const month = Number(match[2]);
-  const day = Number(match[3]);
-  const hour = match[4] === undefined ? 0 : Number(match[4]);
-  const minute = match[5] === undefined ? 0 : Number(match[5]);
-  const second = match[6] === undefined ? 0 : Number(match[6]);
-  if (hour > 23 || minute > 59 || second > 59) return null;
-  const time = Date.UTC(year, month - 1, day, hour, minute, second);
-  const check = new Date(time);
-  if (check.getUTCFullYear() !== year || check.getUTCMonth() !== month - 1 || check.getUTCDate() !== day) return null;
-  return Math.floor(time / 60_000);
-}
-
 /** Minutes in a duration cell: a plain number, with an optional "min" or "m". Null when it is not one. */
 export function durationMinutes(value: string): number | null {
   const cleaned = value.trim().toLowerCase().replace(/\s*(minutes?|mins?|m)$/, "");
@@ -257,6 +239,10 @@ export function validateRunbook(doc: RunbookDocument): RunbookWarning[] {
   if (start !== null && end !== null && end < start) {
     warnings.push({ stepId: null, field: "plannedEnd", message: "Planned end is before planned start." });
   }
+  const took = minutesBetween(fields.actualStart, fields.actualEnd, fields.timeZone);
+  if (took !== null && took < 0) {
+    warnings.push({ stepId: null, field: "actualEnd", message: "Actual end is before actual start." });
+  }
   if (lower(fields.changeType) === "emergency" && !fields.justification.trim()) {
     warnings.push({ stepId: null, field: "justification", message: "An emergency change has no justification." });
   }
@@ -279,6 +265,15 @@ export function validateRunbook(doc: RunbookDocument): RunbookWarning[] {
     const duration = step.duration.trim();
     if (duration && durationMinutes(duration) === null) {
       warnings.push({ stepId: step.id, message: `The duration for ${label} is not a number of minutes.` });
+    }
+    for (const [name, value] of [["started", step.started], ["finished", step.finished]] as const) {
+      if (value.trim() && isoMinutes(value) === null) {
+        warnings.push({ stepId: step.id, message: `The ${name} time for ${label} is not a valid date. Use YYYY-MM-DD HH:MM.` });
+      }
+    }
+    const minutes = minutesBetween(step.started, step.finished, fields.timeZone);
+    if (minutes !== null && minutes < 0) {
+      warnings.push({ stepId: step.id, message: `${label} finished before it started.` });
     }
   });
   const planned = runbookSummary(doc).minutes;
