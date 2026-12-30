@@ -2,7 +2,8 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import request from "supertest";
 import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
-import { resetSyncForTests } from "../src/sync/engine.js";
+import { resetSyncForTests, syncLoopsActive } from "../src/sync/engine.js";
+import { foldNames } from "./foldedNames.js";
 import { captureConsole, makeTempDataDir } from "./helpers.js";
 import {
   CLIENT_ID,
@@ -191,5 +192,122 @@ describe("GitHub sync merges", () => {
     await post("/api/sync/pull");
     await post("/api/sync/resolve", { choices: [{ path: "Core.network.json", choice: "both" }] });
     expect(await local("Core (from GitHub).network.json")).toBe('{"a":2}\n');
+  });
+
+  it("sends on a pull what a refused push left behind, and says so until it is sent", async () => {
+    await seedBare(remote.url, "Old.mmd", mmd("old"));
+    const hook = path.join(remote.bare, "hooks", "update");
+    await fs.writeFile(hook, "#!/bin/sh\nexit 1\n", { mode: 0o755 });
+    await write("Mine.mmd", mmd("mine"));
+    const refused = await connect({ existing: true });
+    expect(refused).toMatchObject({ enabled: true, pending: true, lastSyncAt: null, error: { code: "push_rejected" } });
+    expect(await local("Old.mmd")).toBe(mmd("old"));
+
+    const pulled = await post("/api/sync/pull");
+    expect(pulled.body).toMatchObject({ pending: true, error: { code: "push_rejected" } });
+
+    await fs.rm(hook);
+    expect((await post("/api/sync/pull")).body).toMatchObject({ pending: false, error: null });
+    expect(await blobAt(remote.bare, "Mine.mmd")).toBe(mmd("mine"));
+  });
+
+  describe("where names that differ only in capitals are one file", () => {
+    let unfold = () => {};
+    beforeEach(() => {
+      unfold = foldNames(dir);
+    });
+    afterEach(() => unfold());
+
+    const names = async (folder = "") => (await fs.readdir(path.join(dir, folder))).filter((name) => !name.startsWith(".")).sort();
+    const paths = (body: { conflicts: { path: string }[] }) => body.conflicts.map((item) => item.path);
+    const onServer = async () => (await filesAt(remote.bare)).filter((name) => name.endsWith(".mmd")).sort();
+
+    it("connects, takes the spelling of the server, and sends its own files", async () => {
+      await seedBare(remote.url, "Core.mmd", mmd("same"));
+      await commitManyOnRemote(remote.url, { "Sites/A.mmd": mmd("a") });
+      await write("core.mmd", mmd("same"));
+      await write("sites/B.mmd", mmd("b"));
+      const body = await connect({ existing: true });
+      expect(body).toMatchObject({ error: null, conflicts: [], pending: false });
+      expect(await names()).toEqual(["Core.mmd", "Sites"]);
+      expect(await names("Sites")).toEqual(["A.mmd", "B.mmd"]);
+      expect(await onServer()).toEqual(["Core.mmd", "Sites/A.mmd", "Sites/B.mmd"]);
+      const head = await headOf(remote.bare);
+      expect((await post("/api/sync/pull")).body.error).toBeNull();
+      expect(await headOf(remote.bare)).toBe(head);
+    });
+
+    it("asks when the contents differ, and each choice leaves one spelling", async () => {
+      await seedBare(remote.url, "One.mmd", mmd("git1"));
+      await commitManyOnRemote(remote.url, { "Two.mmd": mmd("git2"), "Three.mmd": mmd("git3") });
+      for (const [file, text] of [["one.mmd", "mine1"], ["two.mmd", "mine2"], ["three.mmd", "mine3"]]) await write(file, mmd(text));
+      expect(paths(await connect({ existing: true }))).toEqual(["One.mmd", "Three.mmd", "Two.mmd"]);
+      expect(await names()).toEqual(["one.mmd", "three.mmd", "two.mmd"]);
+      const done = await post("/api/sync/resolve", {
+        choices: [
+          { path: "One.mmd", choice: "local" },
+          { path: "Two.mmd", choice: "remote" },
+          { path: "Three.mmd", choice: "both" },
+        ],
+      });
+      expect(done.body).toMatchObject({ conflicts: [], error: null, pending: false });
+      const want = { "One.mmd": "mine1", "Three (from GitHub).mmd": "git3", "Three.mmd": "mine3", "Two.mmd": "git2" };
+      expect(await names()).toEqual(Object.keys(want));
+      expect(await onServer()).toEqual(Object.keys(want));
+      for (const [file, text] of Object.entries(want)) {
+        expect([file, await local(file), await blobAt(remote.bare, file)]).toEqual([file, mmd(text), mmd(text)]);
+      }
+    });
+
+    it("follows a rename on the server that changes only capitals, and keeps an edit made there", async () => {
+      await write("core.mmd", mmd("one"));
+      await write("other.mmd", mmd("one"));
+      await connect();
+      await commitManyOnRemote(remote.url, { "core.mmd": null, "Core.mmd": mmd("two"), "other.mmd": null, "Other.mmd": mmd("one") });
+      expect((await post("/api/sync/pull")).body).toMatchObject({ error: null, conflicts: [] });
+      expect(await names()).toEqual(["Core.mmd", "Other.mmd"]);
+      expect(await local("Core.mmd")).toBe(mmd("two"));
+      expect(await onServer()).toEqual(["Core.mmd", "Other.mmd"]);
+    });
+
+    it("sends a rename made here that changes only capitals", async () => {
+      await write("core.mmd", mmd("one"));
+      await write("sites/A.mmd", mmd("a"));
+      await connect();
+      await fs.rename(path.join(dir, "core.mmd"), path.join(dir, "Core.mmd"));
+      await fs.rename(path.join(dir, "sites"), path.join(dir, "Sites"));
+      expect((await post("/api/sync/now")).body.error).toBeNull();
+      expect(await onServer()).toEqual(["Core.mmd", "Sites/A.mmd"]);
+      await commitManyOnRemote(remote.url, { "New.mmd": mmd("new") });
+      expect((await post("/api/sync/pull")).body.error).toBeNull();
+      expect(await onServer()).toEqual(["Core.mmd", "New.mmd", "Sites/A.mmd"]);
+      expect(await names()).toEqual(["Core.mmd", "New.mmd", "Sites"]);
+    });
+
+    it("waits to change a name while the file is open", async () => {
+      await seedBare(remote.url, "Core.mmd", mmd("same"));
+      await write("core.mmd", mmd("same"));
+      const held = await post("/api/lock", { path: "core.mmd", sessionId: "editor-1" });
+      expect((await connect({ existing: true }))).toMatchObject({ error: null, conflicts: [], waiting: ["core.mmd"] });
+      expect(await names()).toEqual(["core.mmd"]);
+      await post("/api/lock/release", { path: "core.mmd", token: held.body.token });
+      expect((await post("/api/sync/pull")).body).toMatchObject({ error: null, waiting: [] });
+      expect(await names()).toEqual(["Core.mmd"]);
+    });
+
+    it("names two files on the server that cannot both be kept here, and keeps checking", async () => {
+      await seedBare(remote.url, "Core.mmd", mmd("one"));
+      await commitManyOnRemote(remote.url, { "core.mmd": mmd("two") });
+      await write("Mine.mmd", mmd("mine"));
+      process.env.NERDGRAM_SYNC_RECONCILE_MS = "60000";
+      const body = await connect({ existing: true });
+      expect(body.error.code).toBe("name_clash");
+      expect(body.error.message).toContain("Core.mmd and core.mmd");
+      expect(await names()).toEqual(["Mine.mmd"]);
+      expect(syncLoopsActive().reconcile).toBe(true);
+      await commitManyOnRemote(remote.url, { "core.mmd": null, "Edge.mmd": mmd("two") });
+      expect((await post("/api/sync/pull")).body.error).toBeNull();
+      expect(await onServer()).toEqual(["Core.mmd", "Edge.mmd", "Mine.mmd"]);
+    });
   });
 });

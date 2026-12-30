@@ -744,6 +744,29 @@ export async function renameItem(
   return { path: toRel, updated, skippedLocked, dataFiles: companions.dataFiles };
 }
 
+/**
+ * Change how a name is written where both spellings are the same file, as with
+ * capitals on macOS and Windows. `renameItem` refuses that, because it sees the
+ * item itself at the new path. Links in other files are left as they are.
+ */
+export async function respellItem(fromPath: string, toPath: string): Promise<void> {
+  assertDataWritable();
+  const fromAbs = resolveSafePath(fromPath);
+  const isDir = (await fs.stat(fromAbs)).isDirectory();
+  try {
+    await fs.rename(fromAbs, resolveSafePath(toPath));
+  } catch {
+    throw httpFail(409, `${fromPath} could not be renamed to ${toPath}. Close any program that uses it, then pull again.`, "rename_failed");
+  }
+  await moveDiagramSighting(fromPath, toPath, isDir);
+  await rewriteFavoritePaths(fromPath, toPath, isDir);
+  await relocateHistory(fromPath, toPath, isDir);
+  await relocateLocks(fromPath, toPath, isDir);
+  await relocateThumbnails(fromPath, toPath, isDir);
+  const search = await import("./search.js");
+  await search.moveSearchEntries(fromPath, toPath, isDir);
+}
+
 export async function moveItem(
   fromPath: string,
   toFolder: string,
