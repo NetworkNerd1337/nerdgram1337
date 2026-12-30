@@ -285,7 +285,9 @@ export function RackEditor({
   const pendingCell = useRef<PendingCell | null>(null);
   const [pendingEdit, setPendingEdit] = useState<PendingCell | null>(null);
   const applyEditRef = useRef<(proposed: RackElevationDocument) => void>(() => undefined);
-  const { mustWait, hold, dialog: heldDialog } = useHeldEdit(deviceUse.settled, () => {
+  /** This page has its edit lock, or an answer that it cannot. An ID change saved before then would be skipped. */
+  const lockSettled = !path || lockHeld || readOnly || presence !== null;
+  const { mustWait, hold, dialog: heldDialog } = useHeldEdit(deviceUse.settled && lockSettled, () => {
     pendingCell.current = null;
     setPendingEdit(null);
   });

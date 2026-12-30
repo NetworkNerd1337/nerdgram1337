@@ -135,6 +135,7 @@ Take what the test looks for from the page, by its name or label, as a person wo
 | T11 | A change is run step by step, with its times, and a failed step offers rollback. | |
 | T12 | Impact view takes several things as one outage and drafts a change runbook. | |
 | T13 | A free port is found and reserved, and a device is placed in a gap that fits. | |
+| T14 | An edit made just as a save finishes stays in the editor. | |
 
 ## Pages and settings
 

@@ -3,8 +3,9 @@ import { Modal } from "../components/Modal";
 
 /**
  * Holds an edit that changes an ID or a name before the editor knows where
- * the document is used, so the question about the other documents is never
- * missed. `settled` is true once the first read has answered or failed. The
+ * the document is used and can save it, so the question about the other
+ * documents is never missed. `settled` is true once the first read and the
+ * edit lock have answered or failed. The
  * held edit runs again then. In a large library that read can take a while,
  * so the dialog also offers to go on without it.
  */

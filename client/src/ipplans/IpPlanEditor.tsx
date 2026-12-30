@@ -258,7 +258,9 @@ export function IpPlanEditor({
   /** The first read of where the plan is used has answered or failed. */
   const usageSettled = !path || usage !== null || usageError !== "";
   const applyEditRef = useRef<(proposed: IpPlanDocument) => void>(() => undefined);
-  const { mustWait, hold, dialog: heldDialog } = useHeldEdit(usageSettled, () => {
+  /** This page has its edit lock, or an answer that it cannot. An ID change saved before then would be skipped. */
+  const lockSettled = !path || lockHeld || readOnly || presence !== null;
+  const { mustWait, hold, dialog: heldDialog } = useHeldEdit(usageSettled && lockSettled, () => {
     pendingCell.current = null;
     setPendingEdit(null);
   });

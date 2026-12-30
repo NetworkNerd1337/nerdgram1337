@@ -174,6 +174,11 @@ test("T9 a changed circuit ID or VLAN reaches the cable maps and racks that use 
   await app.api("PUT", "/api/cablemaps/file", { path: "Lab cables.cablemap.json", document: { kind: "nerdgram.cablemap", version: 1, name: "Lab cables", runs: [run] } });
   const circuits = (name: string) => ({ kind: "nerdgram.circuits", version: 1, name, circuits: [{ id: "c1", circuitId: "CKT-1001" }] });
   await app.api("PUT", "/api/circuits/file", { path: "Lab circuits.circuits.json", document: circuits("Lab circuits") });
+  // The change is typed before the page has its edit lock.
+  await page.route("**/api/lock", async (route) => {
+    await new Promise((done) => setTimeout(done, 1500));
+    await route.continue();
+  }, { times: 1 });
   await page.goto("/tools/circuits/edit/Lab%20circuits.circuits.json");
   await cell(page, "Circuit ID", "CKT-2002");
   const ask = dialog(page, "CKT-1001 is used in 1 document");
@@ -400,4 +405,30 @@ test("T13 a free port is found and reserved, and a device is placed in a gap tha
   await space.getByRole("button", { name: "Add device here" }).click();
   await expect(page.getByText("Added a Planned device in R1 at U1.")).toBeVisible();
   await expect.poll(async () => (await hall()).devices[1]).toMatchObject({ rack: "R1", position: "1", heightU: "2", status: "Planned", powerTypical: "150" });
+});
+
+test("T14 an edit made just as a save finishes stays in the editor", async ({ page, app }) => {
+  const tasks = ["Save the config", "Move the uplink", "Move the servers", "Check the routes", "Close the ticket"];
+  await app.api("PUT", "/api/runbooks/file", {
+    path: "Swap core.runbook.json",
+    document: {
+      kind: "nerdgram.runbook", version: 1, name: "Swap core", fields: { timeZone: "UTC" },
+      steps: tasks.map((task, index) => ({ id: `s${index}`, phase: "Implementation", task, status: "Not started" })),
+    },
+  });
+  await page.goto("/tools/runbooks/edit/Swap%20core.runbook.json?view=run");
+  await expect(page.getByRole("button", { name: "Start change" })).toBeEnabled();
+  // Press the next button the moment each save finishes, sooner than a person or Playwright can.
+  await page.evaluate(() => {
+    new MutationObserver(() => {
+      if (document.body.dataset.unsaved) return;
+      document.querySelector<HTMLButtonElement>(".runbook-run-step .runbook-run-actions .btn-primary")?.click();
+    }).observe(document.body, { attributes: true, attributeFilter: ["data-unsaved"] });
+  });
+  await page.getByRole("button", { name: "Start change" }).click();
+  await expect(page.getByText(`${tasks.length} of ${tasks.length}`)).toBeVisible();
+  await saved(page, app, "Swap core.runbook.json");
+  const file = JSON.parse(await app.read("Swap core.runbook.json")) as { steps: { status: string }[] };
+  expect(file.steps.map((step) => step.status)).toEqual(tasks.map(() => "Done"));
+  await expect(page).toHaveURL(/Swap%20core\.runbook\.json/);
 });
