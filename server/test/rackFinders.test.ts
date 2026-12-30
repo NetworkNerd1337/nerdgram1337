@@ -209,6 +209,7 @@ describe("finder routes", () => {
     ["space", {}, 400],
     ["space", { height: "0" }, 400],
     ["space", { height: "61" }, 400],
+    ["space", { height: `1${" ".repeat(5000)}x` }, 400],
     ["space", { height: "1", face: "side" }, 400],
     ["space", { height: "1", power: "-4" }, 400],
     ["space", { height: "1", supplies: "1.5" }, 400],

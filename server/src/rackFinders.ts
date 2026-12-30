@@ -54,8 +54,9 @@ export async function readFreePorts(elevationPath: string, input: FreePortInput)
 }
 
 export async function readRackSpace(elevationPath: string, input: RackSpaceInput): Promise<{ path: string } & RackSpace> {
-  const height = text(input.height).replace(/\s*u$/i, "");
-  if (!/^\d{1,3}$/.test(height) || Number(height) < 1 || Number(height) > MAX_RACK_UNITS) {
+  // `2`, `2U`, or `2 U`.
+  const height = Number(/^(\d{1,3}) ?u?$/i.exec(text(input.height))?.[1] ?? 0);
+  if (height < 1 || height > MAX_RACK_UNITS) {
     throw httpFail(400, `height is required, in rack units from 1 to ${MAX_RACK_UNITS}.`, "invalid");
   }
   const face = text(input.face).toLowerCase() || "front";
@@ -67,7 +68,7 @@ export async function readRackSpace(elevationPath: string, input: RackSpaceInput
   return {
     path,
     ...findRackSpace(document, {
-      height: Number(height),
+      height,
       face,
       fullDepth: input.fullDepth === true || text(input.fullDepth).toLowerCase() === "true",
       power,
