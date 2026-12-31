@@ -30,13 +30,10 @@ function Marks() {
   );
 }
 
-function render(hash = "") {
-  const host = document.createElement("div");
-  document.body.appendChild(host);
-  const root = createRoot(host);
+function render(hash = "", root = createRoot(document.body.appendChild(document.createElement("div"))), linkKey = "") {
   act(() => {
     root.render(
-      <SettingsCardsProvider ids={ids} initialHash={hash}>
+      <SettingsCardsProvider ids={[...ids]} initialHash={hash} linkKey={linkKey}>
         <Marks />
         <SettingsCard id="appearance" title="Appearance" summary="Theme: Dark">
           <p>Appearance body</p>
@@ -126,6 +123,22 @@ describe("settings cards", () => {
     expect(marked()).toBe("bookmarks");
     expect(document.getElementById("bookmarks-panel")?.hidden).toBe(false);
     expect(document.getElementById("bookmarks")?.className).toContain("is-active");
+  });
+
+  it("follows a link once, and again only when it is selected again", () => {
+    const active = () => document.querySelector(".settings-card.is-active")?.id;
+    root = render("#host");
+    expect(active()).toBe("host");
+    act(() => document.querySelector<HTMLElement>("#bookmarks .settings-card-toggle")?.click());
+    act(() => document.querySelector<HTMLElement>("#host .settings-card-toggle")?.click());
+    act(() => document.querySelector<HTMLElement>("#style-presets .settings-card-toggle")?.click());
+    // The page draws again when a status arrives.
+    render("#host", root);
+    expect(active()).toBe("style-presets");
+    expect(marked()).toBe("style-presets");
+    expect(document.querySelector("#host .settings-card-toggle")?.getAttribute("aria-expanded")).toBe("false");
+    render("#host", root, "second");
+    expect(active()).toBe("host");
   });
 
   it("marks a card when its body is clicked", () => {

@@ -8142,7 +8142,7 @@ body[data-presenting="true"] .docs-header-link {
   z-index: 5;
   margin: 0;
   padding: 0.55rem 1.5rem;
-  background: color-mix(in srgb, var(--bg) 92%, transparent);
+  background: var(--bg);
   border-bottom: 1px solid var(--line);
   overflow: hidden;
 }

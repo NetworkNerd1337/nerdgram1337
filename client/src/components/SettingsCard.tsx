@@ -49,10 +49,14 @@ function writeBarSizes(bar: HTMLElement): void {
 export function SettingsCardsProvider({
   ids,
   initialHash = "",
+  linkKey = "",
   children,
 }: {
+  /** Has to be the same array each time, because a new one starts the scroll tracking over. */
   ids: readonly string[];
   initialHash?: string;
+  /** Changes each time a link is followed, so the same link works twice. */
+  linkKey?: string;
   children: ReactNode;
 }) {
   const [stored, setStored] = useState<Record<string, boolean>>(readStored);
@@ -168,8 +172,13 @@ export function SettingsCardsProvider({
     return () => document.removeEventListener("click", onPointer);
   }, []);
 
+  // Once for each link. The page draws again every few seconds, and that must not take the reader back.
+  const followed = useRef<string | null>(null);
   useEffect(() => {
     const id = initialHash.replace(/^#/, "");
+    const link = `${linkKey}#${id}`;
+    if (followed.current === link) return;
+    followed.current = link;
     if (!id || !ids.includes(id)) return;
     setStored((current) => {
       const next = { ...current, [id]: true };
@@ -177,7 +186,7 @@ export function SettingsCardsProvider({
       return next;
     });
     reveal(id);
-  }, [ids, initialHash, reveal]);
+  }, [ids, initialHash, linkKey, reveal]);
 
   useEffect(() => {
     const bar = document.querySelector(".settings-nav");
