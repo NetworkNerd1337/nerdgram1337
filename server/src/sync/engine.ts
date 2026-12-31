@@ -92,8 +92,8 @@ export type SyncChoice = "local" | "remote" | "both";
 export type PublicConflict = {
   path: string;
   /**
-   * `documents_missing`: every tool document left the repository at once, which
-   * is what an older release does. `damaged`: the server's copy cannot be opened.
+   * `documents_missing`: every tool document left the repository at once, and
+   * there were several, which is what an older release does. `damaged`: the server's copy cannot be opened.
    */
   reason: "both_changed" | "locked" | "remote_deleted" | "local_deleted" | "documents_missing" | "damaged";
   locked: boolean;
@@ -1385,7 +1385,8 @@ async function planMerge(
   const actions: MergeAction[] = [];
   const conflicts: StoredConflict[] = [];
   const waiting: string[] = [];
-  const documentsGone = hasToolDocument(base) && !hasToolDocument(remote);
+  // One missing document is an ordinary delete, and Trash keeps it. Several at once is what an older release does.
+  const documentsGone = [...base.keys()].filter((name) => toolDocumentKind(name)).length > 1 && !hasToolDocument(remote);
   for (const filePath of [...paths].sort()) {
     const baseContent = base.get(filePath) ?? null;
     const localContent = local.get(filePath) ?? null;

@@ -101,7 +101,8 @@ Where you sign in depends on how you open NerdGram.
 | You open NerdGram | Sign in with |
 | --- | --- |
 | On the computer that runs it, with Node.js | [Settings](#in-settings) |
-| In Docker, or from another computer | [The command line](#on-the-command-line) |
+| On the computer that runs it, in Docker published on `127.0.0.1` | [Settings](#in-settings), when the container has [`NERDGRAM_LOOPBACK_PUBLISH`](#sign-in-with-a-browser-in-docker) |
+| From another computer, or in any other Docker setup | [The command line](#on-the-command-line) |
 
 #### In Settings
 
@@ -112,6 +113,18 @@ Where you sign in depends on how you open NerdGram.
 5. Select **Create repository and sync**, or **Use repository and sync** for `owner/repo`.
 
 Nothing is copied until step 5. If you leave Settings after the sign-in, the sidebar shows **Setup is not finished**, with a link back to the card. To undo the sign-in instead, select **Disconnect** on that card.
+
+#### Sign in with a browser in Docker
+
+Docker hides which computer a browser is on, so the container has to be told that only yours can reach it. The current [`compose.yaml`](../compose.yaml) and [`docker run` command](install.md#pull-and-run) do that. For an older `compose.yaml`, add this line under `environment`, then run `docker compose up -d`:
+
+```yaml
+      NERDGRAM_LOOPBACK_PUBLISH: "1"
+```
+
+Use it only when the port is published on `127.0.0.1`, such as `127.0.0.1:8787:8787`. Any port number works. Then open NerdGram at `127.0.0.1` or `localhost`.
+
+**Remove it before you open the port to a network.** NerdGram cannot see how the port is published. With the line still there, someone on the network could use your Git sync sign-in. Setting `NERDGRAM_ALLOWED_HOSTS` also turns it off. See [Security model](security.md#security-model).
 
 #### On the command line
 
@@ -324,7 +337,7 @@ While a conflict is open, the dashboard shows **Git sync is paused** above the t
 | This file was deleted on this computer and changed on GitHub | **Use GitHub copy** brings it back here. |
 | This file is open in an editor | Close it to use the GitHub copy. |
 | The GitHub copy is damaged | It is not a file NerdGram can open. **Keep local** repairs it. |
-| GitHub no longer has any of your tool documents | An older release probably removed them. See [Use the same release](#use-the-same-release). |
+| GitHub no longer has any of your tool documents | There were several, and all are gone at once. An older release probably removed them. See [Use the same release](#use-the-same-release). |
 
 | Choice | Result |
 | --- | --- |
@@ -397,7 +410,9 @@ Connect each computer to the same repository. This is also how you restore a lib
 
 Run the same NerdGram release on every computer that shares a repository.
 
-A release that does not know tool documents deletes them from GitHub on its next sync. This release then asks before it removes any on your computer. Choose **Keep local**, and upgrade the older install.
+A release that does not know tool documents deletes them from GitHub on its next sync. When several are gone at once, this release asks before it removes any on your computer. Choose **Keep local**, and upgrade the older install.
+
+When the repository had only one tool document, NerdGram cannot tell this from someone deleting it. The file moves to **Trash** without a question, and you can restore it from there.
 
 ## Sign-in and tokens
 
@@ -429,7 +444,7 @@ If a refresh fails, the status says the authorization expired. Sign in again. A 
 
 ### What another computer can do
 
-A browser on another computer, and any browser when NerdGram runs in Docker, can:
+A browser on another computer can do the following. So can any browser when NerdGram runs in Docker without [`NERDGRAM_LOOPBACK_PUBLISH`](#sign-in-with-a-browser-in-docker):
 
 - See the status, sync, pull, turn automatic pull and open file warnings on or off, and settle conflicts
 - Create or choose the first private repository, or reconnect the one already set, with the same owner and name

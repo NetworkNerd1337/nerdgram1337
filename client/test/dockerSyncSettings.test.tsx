@@ -16,6 +16,8 @@ import type { SyncStatus } from "../src/types";
 const sync = {
   installKind: "docker" as "docker" | "git",
   local: false,
+  /** Unset follows `local`, as it does everywhere but in a container published on 127.0.0.1. */
+  syncLocal: undefined as boolean | undefined,
   status: signedIn(),
 };
 
@@ -52,7 +54,7 @@ vi.mock("../src/api", () => ({
     }
   },
   api: {
-    version: vi.fn(async () => ({ installKind: sync.installKind, isLocalPeer: sync.local })),
+    version: vi.fn(async () => ({ installKind: sync.installKind, isLocalPeer: sync.local, isSyncLocal: sync.syncLocal ?? sync.local })),
     syncStatus: vi.fn(async () => sync.status),
     connectGithub: vi.fn(),
     setCommitAuthor: vi.fn(),
@@ -107,6 +109,7 @@ describe("Docker GitHub sync settings", () => {
     document.body.innerHTML = "";
     sync.installKind = "docker";
     sync.local = false;
+    sync.syncLocal = undefined;
     sync.status = signedIn();
   });
 
@@ -180,6 +183,25 @@ describe("Docker GitHub sync settings", () => {
     };
     await render(<SettingsPage />);
     expectNewTab("https://git.example.com/a.git");
+  });
+
+  it("signs in on the page in a container published on 127.0.0.1, and says how to allow it otherwise", async () => {
+    sync.syncLocal = true;
+    sync.status = { ...signedIn(), login: null, tokenSource: null };
+    await render(<SettingsPage />);
+    expect(buttons()).toContain("Connect to GitHub");
+    expect(document.querySelector("[data-testid='docker-sync-note']")).toBeNull();
+    act(() => root?.unmount());
+
+    sync.syncLocal = false;
+    await render(<SettingsPage />);
+    expect(buttons()).not.toContain("Connect to GitHub");
+    expect(document.querySelector("[data-testid='docker-sync-note']")?.textContent).toContain('NERDGRAM_LOOPBACK_PUBLISH: "1"');
+    act(() => root?.unmount());
+
+    sync.installKind = "git";
+    await render(<SettingsPage />);
+    expect(document.querySelector("[data-testid='remote-sync-note']")?.textContent).not.toContain("NERDGRAM_LOOPBACK_PUBLISH");
   });
 
   it("shows Create repository in Docker and keeps Disconnect on the command line", async () => {

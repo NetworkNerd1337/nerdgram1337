@@ -1,7 +1,7 @@
 import http from "node:http";
 import os from "node:os";
 import type { AddressInfo } from "node:net";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "../src/app.js";
 import { makeTempDataDir } from "./helpers.js";
 import { emptyConfig, saveConfig } from "../src/sync/configStore.js";
@@ -24,6 +24,7 @@ function raw(
   path: string,
   hostHeader: string,
   body = "",
+  extra: Record<string, string> = {},
 ): Promise<{ status: number; json: Record<string, unknown> }> {
   return new Promise((resolve, reject) => {
     const req = http.request(
@@ -36,6 +37,7 @@ function raw(
           Host: hostHeader,
           "Content-Type": "application/json",
           "Content-Length": Buffer.byteLength(body),
+          ...extra,
         },
       },
       (res) => {
@@ -277,5 +279,70 @@ describe("a reverse proxy on the same machine", () => {
       await new Promise<void>((resolve) => server.close(() => resolve()));
       await temp.cleanup();
     }
+  });
+});
+
+describe("a container published on 127.0.0.1 only", () => {
+  const HOST = "127.0.0.1:8788";
+  let stop = async () => {};
+
+  afterEach(async () => {
+    vi.unstubAllEnvs();
+    await stop();
+  });
+
+  /** Connects from this machine's network address, as Docker's bridge does. */
+  async function start(env: { setting?: string; install?: string; allowedHosts?: string } = {}) {
+    vi.stubEnv("NERDGRAM_LOOPBACK_PUBLISH", env.setting ?? "1");
+    vi.stubEnv("NERDGRAM_INSTALL", env.install ?? "docker");
+    vi.stubEnv("NERDGRAM_ALLOWED_HOSTS", env.allowedHosts ?? "");
+    const temp = await makeTempDataDir();
+    // startServer always allows the addresses it finds, which in a container are the container's own.
+    const app = createApp({ mode: "production", port: 8788, bindHosts: ["0.0.0.0"], allowedHosts: [lanAddress()] });
+    const server = http.createServer(app);
+    await new Promise<void>((resolve) => server.listen(0, "0.0.0.0", () => resolve()));
+    stop = async () => {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+      await temp.cleanup();
+    };
+    const { port } = server.address() as AddressInfo;
+    return (method: string, path: string, body = "", headers: Record<string, string> = {}) =>
+      raw(lanAddress(), port, method, path, HOST, body, headers);
+  }
+
+  const saveId = JSON.stringify({ clientId: "Iv1.abcdefgh" });
+
+  it("opens the Git sync steps to that browser, and nothing else", async () => {
+    const call = await start();
+    const version = await call("GET", "/api/version");
+    expect([version.json.isSyncLocal, version.json.isLocalPeer]).toEqual([true, false]);
+    expect((await call("POST", "/api/sync/client-id", saveId, { Origin: `http://${HOST}` })).status).toBe(200);
+    // Past the local check: there is no sign-in yet.
+    expect((await call("POST", "/api/sync/connect", JSON.stringify({ private: false }))).json.code).toBe("not_connected");
+    expect((await call("POST", "/api/sync/disable", JSON.stringify({ confirm: true }))).json.code).not.toBe("local_only");
+
+    expect((await call("POST", "/api/tokens", JSON.stringify({ name: "x", scope: "read" }))).json.code).toBe("local_only");
+    expect((await call("POST", "/api/backups/folders", JSON.stringify({ typed: "/" }))).json.code).toBe("local_only");
+    expect((await call("GET", "/api/https")).json.local).toBe(false);
+    expect((await call("GET", "/api/trusted-servers")).json.local).toBe(false);
+  });
+
+  it("still refuses a proxy and another Host or Origin", async () => {
+    const call = await start();
+    for (const headers of [{ "X-Forwarded-For": "10.0.0.9" }, { Via: "proxy" }, { Host: `${lanAddress()}:8788` }, { Origin: "http://evil.example" }] as Record<string, string>[]) {
+      const denied = await call("POST", "/api/sync/client-id", saveId, headers);
+      expect(denied.status, JSON.stringify(headers)).toBe(403);
+    }
+  });
+
+  it.each([
+    ["the setting is off", { setting: "" }],
+    ["the setting is not 1", { setting: "0" }],
+    ["a network address is allowed", { allowedHosts: "192.0.2.10" }],
+    ["it is not a container", { install: "git" }],
+  ])("stays closed when %s", async (_name, env) => {
+    const call = await start(env);
+    expect((await call("GET", "/api/version")).json.isSyncLocal).toBe(false);
+    expect((await call("POST", "/api/sync/client-id", saveId)).json.code).toBe("local_only");
   });
 });

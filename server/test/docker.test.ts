@@ -44,6 +44,9 @@ describe("docker packaging", () => {
     expect(buildCompose).toContain(`NERDGRAM_VERSION: "${version}"`);
     expect(buildCompose).toContain(`NERDGRAM_CODENAME: "${codename}"`);
     expect(compose).toContain("127.0.0.1:8787:8787");
+    expect(compose).toMatch(/^ {6}NERDGRAM_LOOPBACK_PUBLISH: "1"$/m);
+    // The image is also run on a network, so only a loopback publish turns this on.
+    expect(dockerfile).not.toContain("NERDGRAM_LOOPBACK_PUBLISH");
     expect(compose).toContain("container_name: nerdgram1337");
     expect(compose).toContain("name: nerdgram-data");
     expect(compose).toContain("unless-stopped");

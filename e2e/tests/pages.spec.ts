@@ -138,3 +138,31 @@ test("P10 the card where a repository is chosen has a guide for sharing one, and
   await card.getByLabel("Repository name").fill("casey/network");
   await expect(card.getByRole("button", { name: "Use repository and sync" })).toBeVisible();
 });
+
+test.describe("a container published on 127.0.0.1", () => {
+  test.use({ container: { NERDGRAM_LOOPBACK_PUBLISH: "1" } });
+
+  test("P11 Git sync sign-in works in the browser for a container published on 127.0.0.1", async ({ page, app }) => {
+    await page.goto("/settings#github-sync");
+    await expect(page.getByRole("button", { name: "Connect to GitHub" })).toBeVisible();
+    await expect(page.getByTestId("docker-sync-note")).toHaveCount(0);
+    // The Client ID is made up, and saving it does not contact GitHub.
+    await app.api("POST", "/api/sync/client-id", { clientId: "Iv1.madeupid" });
+    await app.write(".meta/github-token", "made-up-token");
+    await page.reload();
+    await expect(page.getByRole("region", { name: "Choose the repository" }).getByRole("button", { name: "Disconnect" })).toBeVisible();
+  });
+});
+
+test.describe("a container that does not say how it is published", () => {
+  test.use({ container: {} });
+
+  test("P12 without that setting, Settings says how to allow Git sync sign-in, and it fits a phone", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/settings#github-sync");
+    const note = page.getByTestId("docker-sync-note");
+    await expect(note).toContainText("NERDGRAM_LOOPBACK_PUBLISH");
+    await expect(page.getByRole("button", { name: "Connect to GitHub" })).toHaveCount(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  });
+});

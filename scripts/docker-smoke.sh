@@ -17,6 +17,7 @@ NAME="nerdgram-smoke-$$"
 ROOT_NAME="${NAME}-root"
 BIND_NAME="${NAME}-bind"
 TLS_NAME="${NAME}-tls"
+LOCAL_NAME="${NAME}-local"
 VOLUME="nerdgram-smoke-$$"
 PORT=8787
 BIND_DIR=""
@@ -24,7 +25,7 @@ ROOT_DIR=""
 TLS_DIR=""
 
 cleanup() {
-  docker rm -f "$NAME" "$ROOT_NAME" "$BIND_NAME" "$TLS_NAME" >/dev/null 2>&1 || true
+  docker rm -f "$NAME" "$ROOT_NAME" "$BIND_NAME" "$TLS_NAME" "$LOCAL_NAME" >/dev/null 2>&1 || true
   docker volume rm "$VOLUME" >/dev/null 2>&1 || true
   if [ -n "$BIND_DIR" ] || [ -n "$ROOT_DIR" ] || [ -n "$TLS_DIR" ]; then
     sudo rm -rf "$BIND_DIR" "$ROOT_DIR" "$TLS_DIR"
@@ -345,6 +346,26 @@ http -X PUT "http://127.0.0.1:${PORT}/api/file" \
 grep -q bind "${BIND_DIR}/Bind.mmd"
 test "$(stat -c %u "${BIND_DIR}/Bind.mmd")" = "1001"
 docker rm -f "$BIND_NAME" >/dev/null
+
+echo "a loopback publish lets the browser sign in to Git sync, and only that"
+save_client_id() {
+  code_of -X POST "http://127.0.0.1:${PORT}/api/sync/client-id" \
+    -H "Host: 127.0.0.1:${PORT}" \
+    -H "Content-Type: application/json" \
+    -d '{"clientId":"Iv1.abcdefgh"}' \
+    "$@"
+}
+# The last value of a repeated -e wins. NERDGRAM_ALLOWED_HOSTS turns the setting off.
+run_app "$LOCAL_NAME" --tmpfs /data:uid=1001,gid=1001 -e NERDGRAM_LOOPBACK_PUBLISH=1
+wait_http
+test "$(save_client_id)" = "403"
+docker rm -f "$LOCAL_NAME" >/dev/null
+run_app "$LOCAL_NAME" --tmpfs /data:uid=1001,gid=1001 -e NERDGRAM_LOOPBACK_PUBLISH=1 -e NERDGRAM_ALLOWED_HOSTS=
+wait_http
+test "$(save_client_id -H "Origin: http://127.0.0.1:${PORT}")" = "200"
+test "$(save_client_id -H "X-Forwarded-For: 10.0.0.9")" = "403"
+test "$(code_of "http://127.0.0.1:${PORT}/api/tokens" -H "Host: 127.0.0.1:${PORT}")" = "403"
+docker rm -f "$LOCAL_NAME" >/dev/null
 
 echo "a mounted certificate turns on HTTPS only"
 TLS_DIR="$(mktemp -d)"
