@@ -95,10 +95,10 @@ describe("Git sync while NerdGram is open to a network", () => {
   });
 
   it.each([
-    ["the Host setting", lan, false, "Under Host, save 127.0.0.1"],
+    ["the Host setting", lan, false, "Under Address and port, save 127.0.0.1"],
     ["HOST", { ...lan, source: "host-env" as const }, false, "HOST is set where NerdGram starts"],
     ["a proxy", { ...lan, source: "allowed-hosts" as const }, false, "NERDGRAM_ALLOWED_HOSTS lets a proxy"],
-    ["Docker", { ...lan, source: "allowed-hosts" as const }, true, "127.0.0.1:8787:8787"],
+    ["Docker", { ...lan, source: "allowed-hosts" as const }, true, `127.0.0.1:${window.location.port || "8787"}:`],
   ])("says how to close it for %s", async (_name, access, docker, text) => {
     await render(<SyncNetworkNotice access={access} place="GitHub" docker={docker} />);
     expect(host.textContent).toContain(text);

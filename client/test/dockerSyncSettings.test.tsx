@@ -537,7 +537,7 @@ describe("Docker GitHub sync settings", () => {
       "Look",
       "Dates",
       "Presets",
-      "Host",
+      "Address",
       "HTTPS",
       "Trusted",
       "Folder",

@@ -55,7 +55,7 @@ With `HOST` unset and no non-default Host setting saved, the API listens on `127
 
 The log then notes that the bind is not loopback, that `/api` has no authentication, and that anyone who can reach the port can change your diagrams. That note is expected. It is there so you know what you opened.
 
-The image sets `HOST=0.0.0.0` so Docker can publish the port. Publish `127.0.0.1:8787:8787` to keep the tool port on the host loopback. Publish `<lan-ip>:8787:8787` when another machine should call it. Publishing `8787:8787` opens every host interface. A bearer token on `/api/v1` does not protect `/api`. The Host box is read-only in Docker because the container env already chose the bind.
+The image sets `HOST=0.0.0.0` so Docker can publish the port. Publish `127.0.0.1:8787:8787` to keep the tool port on the host loopback. Publish `<lan-ip>:8787:8787` when another machine should call it. Publishing `8787:8787` opens every host interface. A bearer token on `/api/v1` does not protect `/api`. In Docker, **Settings** shows the address and port and cannot change them, because the container's environment already chose them.
 
 ### HTTPS
 

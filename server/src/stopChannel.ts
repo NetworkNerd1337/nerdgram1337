@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { instanceFilePath } from "./instanceConfig.js";
 import { localFetch } from "./https/localFetch.js";
+import { localListenPort } from "./listenPort.js";
 import { REPO_ROOT } from "./paths.js";
 import type { RuntimeMode } from "./security.js";
 import { detectInstallKind } from "./updates/installKind.js";
@@ -204,7 +205,7 @@ export async function stopNerdgram(options: StopOptions): Promise<number> {
 
   const [first] = running;
   if (!first) {
-    const wanted = port ?? 8787;
+    const wanted = port ?? localListenPort();
     const other = await otherOnPort(wanted);
     if (other === "docker") {
       say(`NerdGram on port ${wanted} runs in a container. Stop it with docker compose stop or docker stop.`);

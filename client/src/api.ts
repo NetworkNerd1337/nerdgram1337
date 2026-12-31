@@ -31,6 +31,7 @@ import type {
   DiagramSearchResponse,
   FilePayload,
   FileWriteResult,
+  NetworkAccess,
   BackupEvery,
   BackupRestoreMode,
   BackupRestorePreview,
@@ -171,6 +172,23 @@ export type ListenHostStatus = {
   running: string;
   restartNotice: boolean;
   acceptedHosts: string[];
+  port: {
+    saved: number;
+    persisted: boolean;
+    invalid: boolean;
+    running: number;
+    source: "env" | "saved" | "default";
+    /** PORT, when it is set. It wins over the saved port. */
+    envPort: string | null;
+    /** True under npm run dev, which does not use the saved port. */
+    development: boolean;
+    /** True while the next start would use another port. */
+    restartNotice: boolean;
+  };
+  /** Set while other computers can open this NerdGram. */
+  network: NetworkAccess | null;
+  /** Only in Docker. `allowedHosts` is NERDGRAM_ALLOWED_HOSTS. */
+  container: { start: "compose" | "run" | "podman" | "unknown"; allowedHosts: string[] } | null;
 };
 
 export type DataDirStatus = {
@@ -1082,10 +1100,11 @@ export const api = {
       body: JSON.stringify(body),
     }),
   listenHost: () => request<ListenHostStatus>("/api/host"),
-  saveListenHost: (host: string) =>
+  /** `allowTaken` saves a port that another program is using now. */
+  saveListenAddress: (body: { host: string; port: number; allowTaken?: boolean }) =>
     request<ListenHostStatus>("/api/host", {
       method: "POST",
-      body: JSON.stringify({ host }),
+      body: JSON.stringify(body),
     }),
   dataDir: () => request<DataDirStatus>("/api/data-dir"),
   saveDataDir: (path: string) =>

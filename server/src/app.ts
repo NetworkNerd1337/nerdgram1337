@@ -104,12 +104,13 @@ import {
   loopbackOriginHosts,
   parseListenHostInput,
   readSavedListenHost,
-  writeSavedListenHost,
+  resolveEffectiveBind,
   isWildcardBind,
 } from "./listenHost.js";
+import { describeListenPort, parseListenPortInput, portIsTaken, readSavedListenPort } from "./listenPort.js";
 import * as backups from "./backup/backups.js";
 import { describeDataDir, saveDataDir } from "./dataDir.js";
-import { getInstanceIdentity, parseInstanceName, saveInstanceName } from "./instanceConfig.js";
+import { saveInstanceListen, getInstanceIdentity, parseInstanceName, saveInstanceName } from "./instanceConfig.js";
 import { suggestFolders } from "./folderSuggest.js";
 import { readDockerRunFacts } from "./updates/dockerRun.js";
 import { detectInstallKind } from "./updates/installKind.js";
@@ -273,14 +274,13 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
         allowedHosts: parseCsv(process.env.NERDGRAM_ALLOWED_HOSTS),
       }),
     );
-  sync.setNetworkAccess(
-    networkAccess({
-      bindHosts,
-      envHost: process.env.HOST,
-      allowedHosts: parseCsv(process.env.NERDGRAM_ALLOWED_HOSTS),
-      docker: detectInstallKind() === "docker",
-    }),
-  );
+  const network = networkAccess({
+    bindHosts,
+    envHost: process.env.HOST,
+    allowedHosts: parseCsv(process.env.NERDGRAM_ALLOWED_HOSTS),
+    docker: detectInstallKind() === "docker",
+  });
+  sync.setNetworkAccess(network);
   const extraOrigins = options.allowedOrigins ?? parseCsv(process.env.NERDGRAM_CORS_ORIGINS);
   const originHosts = [
     ...(options.allowedOriginHosts ?? []),
@@ -327,12 +327,14 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
 
   const listenHostStatus = async () => {
     const saved = await readSavedListenHost();
-    return describeListenHost({
-      envHost: process.env.HOST,
-      saved,
-      boundHosts: bindHosts,
-      docker: detectInstallKind() === "docker",
-    });
+    const docker = detectInstallKind() === "docker";
+    return {
+      ...describeListenHost({ envHost: process.env.HOST, saved, boundHosts: bindHosts, docker }),
+      port: describeListenPort({ envPort: process.env.PORT, saved: readSavedListenPort(), running: getPort(), docker, mode }),
+      /** Set while other computers can open this NerdGram. */
+      network,
+      container: docker ? { start: readDockerRunFacts().start, allowedHosts: parseCsv(process.env.NERDGRAM_ALLOWED_HOSTS) } : null,
+    };
   };
 
   app.get("/api/host", async (_req, res) => {
@@ -349,13 +351,31 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
       if (detectInstallKind() === "docker") {
         throw httpFail(
           409,
-          "The Host setting is read-only in Docker. The image sets HOST=0.0.0.0, and LAN reachability is the published port.",
+          "The address and port are set in Docker, in compose.yaml or the docker run command. They cannot be saved here.",
           "read_only",
         );
       }
-      const parsed = parseListenHostInput(req.body?.host);
-      if (!parsed.ok) throw httpFail(400, parsed.error, "invalid");
-      await writeSavedListenHost(parsed.host);
+      const change: { host?: string; port?: number } = {};
+      // Either one can be sent alone. The other keeps its saved value.
+      if (hasOwn(req.body, "host") || !hasOwn(req.body, "port")) {
+        const host = parseListenHostInput(req.body?.host);
+        if (!host.ok) throw httpFail(400, host.error, "invalid");
+        change.host = host.host;
+      }
+      if (hasOwn(req.body, "port")) {
+        const port = parseListenPortInput(req.body.port);
+        if (!port.ok) throw httpFail(400, port.error, "invalid");
+        change.port = port.port;
+        const savedHost = change.host ?? (await readSavedListenHost()).host;
+        // This process holds its own port, so that one is not checked.
+        if (port.port !== getPort() && req.body.allowTaken !== true) {
+          const { hosts } = resolveEffectiveBind({ envHost: process.env.HOST, savedHost });
+          if (await portIsTaken(port.port, hosts)) {
+            throw httpFail(409, `Another program is using port ${port.port}. NerdGram cannot start on it until that program stops.`, "port_in_use");
+          }
+        }
+      }
+      await saveInstanceListen(change);
       res.json(await listenHostStatus());
     } catch (err) {
       sendError(res, err);

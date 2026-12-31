@@ -37,7 +37,7 @@ export type SavedListenHost = {
 export type HostParse = { ok: true; host: string } | { ok: false; error: string };
 
 const HOST_ERROR =
-  "Host must be an IPv4 or IPv6 address, 0.0.0.0, or ::. A hostname is not accepted here; add a DNS name with NERDGRAM_ALLOWED_HOSTS.";
+  "IP address must be an IPv4 or IPv6 address, 0.0.0.0, or ::. A hostname is not accepted here. Add a DNS name with NERDGRAM_ALLOWED_HOSTS.";
 
 /** Legacy `<data>/.meta/listen-host.json`. Not the current save location. */
 export function listenHostPath(): string {
@@ -52,7 +52,7 @@ export function listenHostPath(): string {
 export function parseListenHostInput(value: unknown): HostParse {
   if (typeof value !== "string") return { ok: false, error: HOST_ERROR };
   const trimmed = value.trim();
-  if (!trimmed) return { ok: false, error: "Host is required." };
+  if (!trimmed) return { ok: false, error: "IP address is required." };
   if (trimmed.includes("%") || trimmed.includes("/") || trimmed.includes("\\") || /\s/.test(trimmed)) {
     return { ok: false, error: HOST_ERROR };
   }

@@ -46,7 +46,7 @@ const SETTINGS_LINKS = [
   ["appearance", "Look", "Appearance"],
   ["date-time", "Dates", "Date and time"],
   ["style-presets", "Presets", "Style presets"],
-  ["host", "Host", "Host"],
+  ["host", "Address", "Address and port"],
   ["https", "HTTPS", "HTTPS"],
   ["trusted-servers", "Trusted", "Trusted servers"],
   ["diagram-folder", "Folder", "Diagram folder"],
@@ -510,7 +510,7 @@ export function SettingsPage() {
         <HeaderActions className="reference-top-actions header-actions" docs="settings" backToDashboard />
       </header>
       <p className="page-intro">
-        Appearance, date and time format, style presets, the listen host, HTTPS, trusted servers, the diagram folder, the instance name, automation tokens, diagram checks, bookmarks, a desktop or Home Screen shortcut, app updates, backups, and Git sync.
+        Appearance, date and time format, style presets, the address and port, HTTPS, trusted servers, the diagram folder, the instance name, automation tokens, diagram checks, bookmarks, a desktop or Home Screen shortcut, app updates, backups, and Git sync.
       </p>
       <SettingsAnchorBar />
 

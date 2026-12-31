@@ -22,7 +22,7 @@ The install also downloads Mermaid and Puppeteer's chrome-headless-shell. Offlin
 
 ## Use
 
-- When `NERDGRAM_URL` is unset, the URL is `http://127.0.0.1` and the `PORT` environment variable, or `8787` when `PORT` is unset. `--url` overrides that.
+- When `NERDGRAM_URL` is unset, the URL is `http://127.0.0.1` and the `PORT` environment variable. When `PORT` is unset, it is the port saved in Settings, or `8787`. `--url` overrides that.
 - `NERDGRAM_TOKEN` is an automation token from Settings, or from `nerdgram token create` on that machine. `--token` overrides it.
 - `--json` prints one JSON object. The process exits `1` when the command fails.
 
@@ -56,7 +56,7 @@ nerdgram sync disconnect
 
 `render` of a local `.mmd` file does not need a server. `--server` sends it to the API instead. `lint` of a local file does not need a server either. `lint` exits `1` when a diagnostic is an error.
 
-The app still has to be reachable for every other command. NerdGram is a single-user app. The API is a tool port for programs you trust, not an always-on multi-user server. The browser routes have no token, so anyone who can reach the port can use them. The default URL is loopback. Point `NERDGRAM_URL` at another machine only when that machine has opened its Host setting to you.
+The app still has to be reachable for every other command. NerdGram is a single-user app. The API is a tool port for programs you trust, not an always-on multi-user server. The browser routes have no token, so anyone who can reach the port can use them. The default URL is loopback. Point `NERDGRAM_URL` at another machine only when that machine has opened its address to you.
 
 The full command list is in the [command-line tool](https://github.com/NetworkNerd1337/NerdGram1337/blob/main/docs/cli.md) page. Release notes are in the [changelog](https://github.com/NetworkNerd1337/NerdGram1337/blob/main/CHANGELOG.md).
 

@@ -13,7 +13,7 @@ function NodeSteps({ status, port }: { status: HttpsStatus; port: string }) {
     <>
       <ol className="sync-steps">
         <li>Save open work. In the terminal window where NerdGram runs, press <kbd className="kbd">Ctrl+C</kbd>. Or run <code>npm stop</code> in the NerdGram folder, from any terminal.</li>
-        {names.length > 0 ? <li>Other computers need <strong>Host</strong> set in Settings too. Save it first, so one restart covers both.</li> : null}
+        {names.length > 0 ? <li>Other computers need <strong>Address and port</strong> set in Settings too. Save it first, so one restart covers both.</li> : null}
         <li>In the NerdGram folder, start it again{names.length > 0 ? " with the new settings" : ""}.</li>
       </ol>
       {shells.map((shell) => {
@@ -72,7 +72,7 @@ export function RestartHelp({ status }: { status: HttpsStatus }) {
       <dl className="https-details">
         {docker ? null : <div><dt>No restart</dt><dd>Turning HTTPS on or off here, and making, renewing, or replacing a certificate</dd></div>}
         {docker || status.source === "environment" ? <div><dt>No restart</dt><dd>Replacing certificate files under the same names. NerdGram reads them within a minute</dd></div> : null}
-        <div><dt>{docker ? "New container" : "Restart"}</dt><dd>Adding or changing a <code>NERDGRAM_</code> variable{docker ? ", a mounted folder, or a port" : " or Host"}</dd></div>
+        <div><dt>{docker ? "New container" : "Restart"}</dt><dd>Adding or changing a <code>NERDGRAM_</code> variable{docker ? ", a mounted folder, or a port" : ", or the address and port"}</dd></div>
       </dl>
       {docker ? (
         <>
