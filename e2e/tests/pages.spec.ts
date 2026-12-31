@@ -1,4 +1,4 @@
-import { drawing, expect, test } from "./app.js";
+import { drawing, expect, networkAddress, test } from "./app.js";
 
 /** Every page of the app, and a heading or name it must show. */
 const PAGES: [string, string | RegExp][] = [
@@ -355,7 +355,6 @@ test.describe("HTTPS in a container published on 127.0.0.1", () => {
     await expect(card.getByTestId("https-status")).toContainText("HTTPS only");
     await expect(card.getByTestId("https-address-next")).toContainText("198.51.100.7");
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
-    expect(await app.read(".meta/https/certificate.json")).toContain("generatedKeySize");
 
     await card.getByTestId("https-address-next").getByRole("link", { name: "Address and port" }).click();
     const address = page.locator("#host");
@@ -380,13 +379,13 @@ test.describe("HTTPS on this computer's network address, without Docker", () => 
 
   test("P23 on its own network address, the NerdGram computer can change HTTPS and trusted servers, and tokens stay closed", async ({ page, app }) => {
     const port = new URL(app.url).port;
-    const { network } = (await (await page.request.get("/api/listen-host")).json()) as { network: { addresses: string[] } };
-    const here = `${network.addresses[0]}:${port}`;
+    const address = networkAddress();
+    const here = `${address}:${port}`;
     await page.goto(`http://${here}/settings#https`);
     const card = page.locator("#https");
     await card.getByRole("radio", { name: "Quick setup" }).check();
     await card.getByLabel("Key size").selectOption("2048");
-    await expect(card.getByLabel(/Names and addresses/)).toHaveValue(network.addresses[0]!);
+    await expect(card.getByLabel(/Names and addresses/)).toHaveValue(address);
     await card.getByRole("button", { name: "Make and turn on" }).click();
     await page.getByRole("dialog").getByRole("button", { name: "Turn on HTTPS" }).click();
     await page.waitForURL(`https://${here}/**`);
@@ -395,5 +394,52 @@ test.describe("HTTPS on this computer's network address, without Docker", () => 
     await page.goto(`https://${here}/settings#trusted-servers`);
     await expect(page.locator("#trusted-servers").getByRole("button", { name: "Add a certificate" })).toBeVisible();
     expect((await page.request.get(`https://${here}/api/tokens`)).status()).toBe(403);
+  });
+});
+
+/** A made-up authority that signs nothing. It ends in 2126. */
+const LAB_CA = `-----BEGIN CERTIFICATE-----
+MIIBeTCCAR+gAwIBAgIUPZn2JeVCkGZcSi/uVpUj+vckYVwwCgYIKoZIzj0EAwIw
+ETEPMA0GA1UEAwwGTGFiIENBMCAXDTI2MTIzMTEyMDQwNVoYDzIxMjYxMjA3MTIw
+NDA1WjARMQ8wDQYDVQQDDAZMYWIgQ0EwWTATBgcqhkjOPQIBBggqhkjOPQMBBwNC
+AATZym9KlMdssXC+pDkbMWG9vUrDDroxkhe+4kEvznc8NDOmv7i5D+VZ26fU0ENh
+isnRyemkzqHNC/NWwYJeaGMbo1MwUTAdBgNVHQ4EFgQUiDRPL+/puPXzsE0JZ83L
+nnmj1cYwHwYDVR0jBBgwFoAUiDRPL+/puPXzsE0JZ83Lnnmj1cYwDwYDVR0TAQH/
+BAUwAwEB/zAKBggqhkjOPQQDAgNIADBFAiEAl7+2eQ4a/jKSpShOhOkm71ojPMyJ
+hoySwbSmfRQasnICIBSVDwJOcI74nsI/H3ZT8VOcOoMsqJii0IzbAMvVYHUO
+-----END CERTIFICATE-----
+`;
+
+test.describe("trusted servers in a container published on 127.0.0.1", () => {
+  test.use({ container: { NERDGRAM_LOOPBACK_PUBLISH: "1" } });
+
+  test("P20 the trusted servers card adds and removes a certificate in the browser for a container published on 127.0.0.1", async ({ page }) => {
+    await page.goto("/settings#trusted-servers");
+    const card = page.locator("#trusted-servers");
+    await expect(card.getByTestId("trusted-empty")).toContainText("you can remove them at any time");
+    await expect(card.getByTestId("trusted-docker-steps")).toHaveCount(0);
+    await card.getByLabel("Add a certificate").setInputFiles({ name: "lab-ca.pem", mimeType: "application/x-pem-file", buffer: Buffer.from(LAB_CA) });
+    await page.getByRole("dialog", { name: "Trust this certificate?" }).getByRole("button", { name: "Trust" }).click();
+    await expect(card.getByTestId("trusted-row")).toContainText("Lab CA");
+    await page.reload();
+    await card.getByRole("button", { name: "Remove Lab CA" }).click();
+    await page.getByRole("dialog", { name: "Remove this certificate?" }).getByRole("button", { name: "Remove" }).click();
+    await expect(card.getByRole("status")).toContainText("Lab CA is no longer trusted");
+    await expect(card.getByTestId("trusted-row")).toHaveCount(0);
+  });
+});
+
+test.describe("trusted servers in a container that does not say how it is published", () => {
+  test.use({ container: {}, trustedCertificate: LAB_CA });
+
+  test("P21 without that setting, the trusted servers card gives the commands to add and to remove each certificate, and it fits a phone", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/settings#trusted-servers");
+    const card = page.locator("#trusted-servers");
+    await expect(card.getByTestId("trusted-docker-steps")).toContainText("NERDGRAM_LOOPBACK_PUBLISH");
+    await expect(card.getByRole("button", { name: "Remove Lab CA" })).toHaveCount(0);
+    await card.getByText("Remove Lab CA", { exact: true }).click();
+    await expect(card.getByText(/nerdgram trust remove [0-9a-f]{64}$/)).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
   });
 });

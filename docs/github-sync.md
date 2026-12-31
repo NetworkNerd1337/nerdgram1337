@@ -124,7 +124,7 @@ Docker hides which computer a browser is on, so the container has to be told tha
 
 Use it only when the port is published on `127.0.0.1`, such as `127.0.0.1:8787:8787`. Any port number works. Then open NerdGram at `127.0.0.1` or `localhost`.
 
-**Remove it before you open the port to a network.** NerdGram cannot see how the port is published. With the line still there, someone on the network could use your Git sync sign-in. Setting `NERDGRAM_ALLOWED_HOSTS` also turns it off. See [Security model](security.md#security-model).
+**Remove it before you open the port to a network.** NerdGram cannot see how the port is published. With the line still there, someone on the network could use your Git sync sign-in and change which [servers NerdGram trusts](https.md#trust-another-server). Setting `NERDGRAM_ALLOWED_HOSTS` also turns it off. See [Security model](security.md#security-model).
 
 #### On the command line
 
@@ -224,7 +224,7 @@ For a setup with no terminal, set `NERDGRAM_GIT_TOKEN`, or send the token on sta
 ### Server requirements
 
 - **Protected branches.** The account must be allowed to push to the branch. If it is not, use `--branch` or the **Branch** field to choose another one.
-- **Private certificates.** If your company signs its own certificates, or the server has a self-signed one, add the certificate in Settings, **Servers NerdGram trusts**. In Docker, use `nerdgram trust add`. No restart is needed. See [Trust another server](https.md#trust-another-server).
+- **Private certificates.** If your company signs its own certificates, or the server has a self-signed one, add the certificate in Settings, **Servers NerdGram trusts**. In Docker without [`NERDGRAM_LOOPBACK_PUBLISH`](#sign-in-with-a-browser-in-docker), use `nerdgram trust add`. No restart is needed. See [Trust another server](https.md#trust-another-server).
 - **Unencrypted addresses.** NerdGram asks before it uses `http://`, because the token and your documents can be read on the network.
 - **Public repositories.** NerdGram tells you when the server shows the repository without a sign-in.
 

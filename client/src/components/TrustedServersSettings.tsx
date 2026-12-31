@@ -8,6 +8,7 @@ import { fileToBase64 } from "../lib/httpsSwitch";
 import type { TrustedCertificate, TrustedStatus } from "../types";
 import { CertificateFile } from "./CertificateFile";
 import { CommandBlock } from "./CommandBlock";
+import { DockerBrowserAccess } from "./DockerBrowserAccess";
 import { DocsLink } from "./DocsLink";
 import { SettingsCard } from "./SettingsCard";
 
@@ -47,6 +48,18 @@ function Found({ certificates, when }: { certificates: readonly TrustedCertifica
       ))}
       <p>Compare the fingerprint with the one from the person who runs the server. Trust it only if they match.</p>
     </>
+  );
+}
+
+/** Only when a removal could not finish by itself, which is rare. */
+function RestartNotice({ docker }: { docker: boolean }) {
+  return (
+    <div className="host-override address-restart trusted-restart" role="status" data-testid="trusted-restart-notice">
+      <p><strong>Restart NerdGram to finish removing a certificate.</strong> Until then, NerdGram may still trust it.</p>
+      <p>Save open work first, then run this {docker ? "on the Docker host" : "in the NerdGram folder"}:</p>
+      <CommandBlock title="Restart" command={docker ? "docker restart nerdgram1337" : "npm restart"} />
+      <p>Then reload this page.</p>
+    </div>
   );
 }
 
@@ -138,7 +151,7 @@ export function TrustedServersSettings() {
       {error ? <div className="error-banner" role="alert">{error}</div> : null}
       {notice ? <div className="status-banner" role="status">{notice}</div> : null}
       {status?.problem ? <div className="error-banner" role="alert">{status.problem}</div> : null}
-      {status?.restartNeeded ? <div className="https-note" role="note">Restart NerdGram to finish removing a certificate.</div> : null}
+      {status?.restartNeeded ? <RestartNotice docker={status.docker} /> : null}
       {status && !status.supported ? (
         <div className="https-note" role="note">
           This Node.js cannot add certificates while it runs. Update to Node.js 22.19, 24.5, or later, or set <code>NODE_EXTRA_CA_CERTS</code>.
@@ -155,6 +168,13 @@ export function TrustedServersSettings() {
                   {item.authority ? "Authority. Trusts every server it signed" : "One server"} · {item.expired ? "expired" : "valid until"} {when(item.validTo)}
                 </p>
                 <p className="trusted-fingerprint"><Fingerprint value={item.fingerprint} /></p>
+                {status && !status.local && status.docker ? (
+                  <details className="https-restart">
+                    <summary>Remove {item.subject}</summary>
+                    <p>Run this on the Docker host, then reload this page.</p>
+                    <CommandBlock title="Remove it" command={`docker exec nerdgram1337 nerdgram trust remove ${item.id}`} />
+                  </details>
+                ) : null}
               </div>
               {status?.local ? (
                 <div className="token-row-actions">
@@ -164,6 +184,8 @@ export function TrustedServersSettings() {
             </div>
           ))}
         </section>
+      ) : status && !status.problem ? (
+        <p className="trusted-empty" data-testid="trusted-empty">No certificates added yet. Ones you add appear here, and you can remove them at any time.</p>
       ) : null}
 
       {status?.supported && status.local ? (
@@ -178,15 +200,17 @@ export function TrustedServersSettings() {
       ) : null}
       {status?.supported && !status.local ? (
         status.docker ? (
-          <div data-testid="trusted-docker-steps">
+          <div className="trusted-steps" data-testid="trusted-docker-steps">
+            <h4>Add a certificate</h4>
             <p>Run this on the Docker host, in the folder that holds the certificate. It shows the certificate and changes nothing.</p>
             <CommandBlock title="Check a certificate" command="docker exec -i nerdgram1337 nerdgram trust add - < certificate.pem" />
             <p>If the fingerprint is right, trust it. No restart is needed.</p>
             <CommandBlock title="Trust it" command="docker exec -i nerdgram1337 nerdgram trust add - --yes < certificate.pem" />
             <p className="https-help">In PowerShell, start with <code>Get-Content certificate.pem |</code> and leave out <code>&lt; certificate.pem</code>.</p>
+            <DockerBrowserAccess action="add and remove certificates" />
           </div>
         ) : (
-          <p>Trusted servers can only be changed on the NerdGram machine, at <code>localhost</code> or <code>127.0.0.1</code>.</p>
+          <p>Trusted servers can only be changed on the NerdGram machine. Open NerdGram there by its IP address, such as <code>127.0.0.1</code>, not by a name.</p>
         )
       ) : null}
     </SettingsCard>

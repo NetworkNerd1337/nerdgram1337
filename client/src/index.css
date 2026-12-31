@@ -14347,6 +14347,22 @@ button.ipplan-map-cell:focus-visible {
 .sync-card .trusted-list .token-row:last-child {
   border-bottom: 1px solid var(--line);
 }
+.trusted-list .https-restart {
+  margin: 0.7rem 0 0;
+}
+.sync-card .trusted-empty {
+  margin: 0 0 0.9rem;
+  padding: 0.9rem 1rem;
+  border-radius: 12px;
+  background: var(--bg-muted);
+  color: var(--ink-soft);
+}
+.trusted-steps h4 {
+  margin: 0 0 0.5rem;
+}
+.sync-card .trusted-restart p + p {
+  margin-top: 0.5rem;
+}
 .trusted-list .trusted-fingerprint,
 .confirm-details .trusted-fingerprint {
   color: var(--ink-soft);

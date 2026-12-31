@@ -129,7 +129,7 @@ volumes:
 | `NERDGRAM_DATA_DIR` | Where diagrams are stored inside the container. Keep this `/data`, the path the volume is mounted on. |
 | `NERDGRAM_INSTALL` | `docker` tells the app this is a container, so **Update now** prints Docker steps instead of running git. |
 | `NERDGRAM_INSTALL_HINT` | `compose` opens the Compose upgrade steps. The `docker run` example sets `run`. Unset, both sets are shown. |
-| `NERDGRAM_LOOPBACK_PUBLISH` | `1` says the port is published on `127.0.0.1` only, so a browser on this computer can [sign in to Git sync](github-sync.md#sign-in-with-a-browser-in-docker). Remove it before you publish any other address. |
+| `NERDGRAM_LOOPBACK_PUBLISH` | `1` says the port is published on `127.0.0.1` only, so a browser on this computer can [sign in to Git sync](github-sync.md#sign-in-with-a-browser-in-docker) and [change the trusted servers](https.md#trust-another-server). Remove it before you publish any other address. |
 | `NERDGRAM_GITHUB_CLIENT_ID` | Optional GitHub OAuth client id for Git sync. An empty value is unset. |
 | `NERDGRAM_GITHUB_TOKEN` | Optional GitHub token for sync. The token file inside the volume is `/data/.meta/github-token`. An empty value is unset. |
 | `NERDGRAM_GIT_TOKEN` | Optional access token for [another Git server](github-sync.md#another-git-server). An empty value is unset. |

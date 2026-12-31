@@ -19,6 +19,7 @@ BIND_NAME="${NAME}-bind"
 TLS_NAME="${NAME}-tls"
 LOCAL_NAME="${NAME}-local"
 VOLUME="nerdgram-smoke-$$"
+HTTPS_VOLUME="${VOLUME}-https"
 PORT=8787
 BIND_DIR=""
 ROOT_DIR=""
@@ -26,7 +27,7 @@ TLS_DIR=""
 
 cleanup() {
   docker rm -f "$NAME" "$ROOT_NAME" "$BIND_NAME" "$TLS_NAME" "$LOCAL_NAME" >/dev/null 2>&1 || true
-  docker volume rm "$VOLUME" >/dev/null 2>&1 || true
+  docker volume rm "$VOLUME" "$HTTPS_VOLUME" >/dev/null 2>&1 || true
   if [ -n "$BIND_DIR" ] || [ -n "$ROOT_DIR" ] || [ -n "$TLS_DIR" ]; then
     sudo rm -rf "$BIND_DIR" "$ROOT_DIR" "$TLS_DIR"
   fi
@@ -347,7 +348,7 @@ grep -q bind "${BIND_DIR}/Bind.mmd"
 test "$(stat -c %u "${BIND_DIR}/Bind.mmd")" = "1001"
 docker rm -f "$BIND_NAME" >/dev/null
 
-echo "a loopback publish lets the browser sign in to Git sync, and only that"
+echo "a loopback publish lets the browser sign in to Git sync and change trusted servers and HTTPS, and only that"
 save_client_id() {
   code_of -X POST "http://127.0.0.1:${PORT}/api/sync/client-id" \
     -H "Host: 127.0.0.1:${PORT}" \
@@ -364,7 +365,40 @@ run_app "$LOCAL_NAME" --tmpfs /data:uid=1001,gid=1001 -e NERDGRAM_LOOPBACK_PUBLI
 wait_http
 test "$(save_client_id -H "Origin: http://127.0.0.1:${PORT}")" = "200"
 test "$(save_client_id -H "X-Forwarded-For: 10.0.0.9")" = "403"
+# 404 is past the local check: that certificate is not in the list.
+forget_server() {
+  code_of -X DELETE "http://127.0.0.1:${PORT}/api/trusted-servers/00" -H "Host: 127.0.0.1:${PORT}" "$@"
+}
+test "$(forget_server -H "Origin: http://127.0.0.1:${PORT}")" = "404"
+test "$(forget_server -H "X-Forwarded-For: 10.0.0.9")" = "403"
 test "$(code_of "http://127.0.0.1:${PORT}/api/tokens" -H "Host: 127.0.0.1:${PORT}")" = "403"
+docker rm -f "$LOCAL_NAME" >/dev/null
+
+echo "HTTPS is turned on in the browser, and a new container on a network address keeps it"
+https_api() {
+  curl -sk -o /dev/null -w '%{http_code}' -X "$1" "$2://127.0.0.1:${PORT}$3" -H "Content-Type: application/json" "${@:4}"
+}
+run_app "$LOCAL_NAME" -v "${HTTPS_VOLUME}:/data" -e NERDGRAM_LOOPBACK_PUBLISH=1 -e NERDGRAM_ALLOWED_HOSTS= -e NERDGRAM_CORS_ORIGINS=
+wait_http
+test "$(https_api POST http /api/https/generate -H "Origin: http://127.0.0.1:${PORT}" -H "X-Forwarded-For: 10.0.0.9" -d '{}')" = "403"
+test "$(https_api POST http /api/https/generate -H "Origin: http://127.0.0.1:${PORT}" -d '{"names":["198.51.100.7"],"keySize":2048}')" = "200"
+test "$(https_api GET https /api/health)" = "200"
+test "$(code_of "http://127.0.0.1:${PORT}/api/health")" = "403"
+test "$(docker exec "$LOCAL_NAME" stat -c '%a %u' /data/.meta/https/certificate.json)" = "600 1001"
+test "$(docker exec "$LOCAL_NAME" stat -c '%a' /data/.meta/https)" = "700"
+wait_docker_health "$LOCAL_NAME"
+docker rm -f "$LOCAL_NAME" >/dev/null
+run_app "$LOCAL_NAME" -v "${HTTPS_VOLUME}:/data" -e NERDGRAM_ALLOWED_HOSTS=198.51.100.7 -e "NERDGRAM_CORS_ORIGINS=https://198.51.100.7:${PORT}"
+wait_docker_health "$LOCAL_NAME"
+# What a browser on the network sends once the port is published there.
+LAN=(-H "Host: 198.51.100.7:${PORT}" -H "Origin: https://198.51.100.7:${PORT}")
+test "$(https_api PUT https /api/file "${LAN[@]}" -d '{"path":"Lan.mmd","content":"flowchart LR\n  L[lan]\n"}')" = "200"
+test "$(https_api DELETE https /api/https "${LAN[@]}")" = "403"
+test "$(https_api DELETE https /api/https -H "Origin: https://127.0.0.1:${PORT}")" = "403"
+HTTPS_STATUS="$(docker exec "$LOCAL_NAME" nerdgram https renew)"
+grep -q "198.51.100.7" <<<"$HTTPS_STATUS"
+docker exec "$LOCAL_NAME" nerdgram https off >/dev/null
+wait_http
 docker rm -f "$LOCAL_NAME" >/dev/null
 
 echo "a mounted certificate turns on HTTPS only"

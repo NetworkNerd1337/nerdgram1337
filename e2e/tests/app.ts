@@ -33,6 +33,9 @@ export type App = {
  * logged by the browser as "Failed to load resource" and is not a problem.
  */
 function watch(page: Page, appUrl: string, problems: string[]): void {
+  // This NerdGram also answers over HTTPS, and on this machine's network address when it listens there.
+  const port = new URL(appUrl).port;
+  const own = (url: URL) => url.port === port && [new URL(appUrl).hostname, findNetworkAddress()].includes(url.hostname);
   const where = () => {
     const url = page.url();
     return url.startsWith(appUrl) ? url.slice(appUrl.length) : url;
@@ -50,7 +53,7 @@ function watch(page: Page, appUrl: string, problems: string[]): void {
   });
   page.on("request", (request) => {
     const url = request.url();
-    if (/^(https?|wss?):/.test(url) && !url.startsWith(`${appUrl}/`)) problems.push(`request to another host on ${where()}: ${url}`);
+    if (/^(https?|wss?):/.test(url) && !own(new URL(url))) problems.push(`request to another host on ${where()}: ${url}`);
   });
   page.on("response", (response) => {
     if (response.status() >= 500) problems.push(`${response.status()} from ${response.request().method()} ${response.url()}`);
@@ -82,14 +85,18 @@ async function publish(port: number, connect: string): Promise<() => Promise<voi
   };
 }
 
-function networkAddress(): string {
-  const found = Object.values(os.networkInterfaces()).flat().find((entry) => entry && !entry.internal && entry.family === "IPv4");
-  if (!found) throw new Error("A container test needs a network address on this machine. It does not use the internet.");
-  return found.address;
+function findNetworkAddress(): string | undefined {
+  return Object.values(os.networkInterfaces()).flat().find((entry) => entry && !entry.internal && entry.family === "IPv4")?.address;
 }
 
-/** `container` starts it as a container published on 127.0.0.1, with these extra settings. `savedPort` starts it on a port saved in Settings, without HOST or PORT. */
-async function startApp(port: number, container: Record<string, string> | null, savedPort: boolean): Promise<{ app: App; stop: () => Promise<void> }> {
+export function networkAddress(): string {
+  const found = findNetworkAddress();
+  if (!found) throw new Error("A container test needs a network address on this machine. It does not use the internet.");
+  return found;
+}
+
+/** `container` starts it as a container published on 127.0.0.1, with these extra settings. `savedPort` starts it on a port saved in Settings, without HOST or PORT. `trusted` is a certificate added to the trusted servers earlier. */
+async function startApp(port: number, container: Record<string, string> | null, savedPort: boolean, trusted: string | null): Promise<{ app: App; stop: () => Promise<void> }> {
   const home = await mkdtemp(path.join(os.tmpdir(), "nerdgram-e2e-"));
   const data = path.join(home, "data");
   await mkdir(path.join(data, ".meta"), { recursive: true });
@@ -113,6 +120,8 @@ async function startApp(port: number, container: Record<string, string> | null, 
     delete env.PORT;
     await writeFile(path.join(home, "instance.json"), JSON.stringify({ listenPort: port }));
   }
+  // Beside the instance file, where NerdGram keeps the list when that file is set.
+  if (trusted) await writeFile(path.join(home, "trusted-servers.json"), JSON.stringify({ schemaVersion: 1, certificates: [trusted] }));
   const unpublish = env.HOST && container ? await publish(port, env.HOST) : async () => {};
   const child = spawn(process.execPath, [SERVER], { env, stdio: ["ignore", "pipe", "pipe"] });
   let log = "";
@@ -167,13 +176,15 @@ export const START_DIAGRAM = `flowchart LR
   edge --> isp[Internet]
 `;
 
-export const test = base.extend<{ app: App; watched: string[]; container: Record<string, string> | null; savedPort: boolean }>({
+export const test = base.extend<{ app: App; watched: string[]; container: Record<string, string> | null; savedPort: boolean; trustedCertificate: string | null }>({
   /** Set with `test.use` to run NerdGram as a container published on 127.0.0.1. */
   container: [null, { option: true }],
   /** Set with `test.use` to start NerdGram on a port saved in Settings, as a person who set neither HOST nor PORT. */
   savedPort: [false, { option: true }],
-  app: async ({ container, savedPort }, use, info) => {
-    const { app, stop } = await startApp(FIRST_PORT + info.parallelIndex, container, savedPort);
+  /** Set with `test.use` to start with this certificate, in PEM, already in the trusted servers. */
+  trustedCertificate: [null, { option: true }],
+  app: async ({ container, savedPort, trustedCertificate }, use, info) => {
+    const { app, stop } = await startApp(FIRST_PORT + info.parallelIndex, container, savedPort, trustedCertificate);
     try {
       await use(app);
     } finally {

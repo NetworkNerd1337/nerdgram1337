@@ -8,6 +8,7 @@ import { DEFAULT_KEY_SIZE, isAddress, KEY_SIZES, LOCAL_NAMES, parseGuideNames } 
 import { detectPlatform } from "../lib/shortcut";
 import { certificateCovers, fileToBase64, switchedAddress } from "../lib/httpsSwitch";
 import type { CertificateUpload, HttpsCertificate, HttpsStatus } from "../types";
+import { DockerBrowserAccess } from "./DockerBrowserAccess";
 import { DocsLink } from "./DocsLink";
 import { DockerManage, DockerQuick, DockerSteps, HttpsChoice, UploadForm, type HttpsWay, type UploadField, type UploadFormat } from "./HttpsChoices";
 import { HttpsGuide, type GuideTopic } from "./HttpsGuide";
@@ -535,6 +536,7 @@ export function HttpsSettings({ goTo = openAddress }: { goTo?: (href: string) =>
           )}
         </fieldset>
       ) : null}
+      {showDocker ? <DockerBrowserAccess action="manage HTTPS" /> : null}
 
       {making && !showForm ? <div className="status-banner" role="status">{making}</div> : null}
       {canChange && (active || request) ? (

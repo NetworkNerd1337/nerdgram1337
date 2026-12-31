@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { CertificateFile } from "./CertificateFile";
 import { isLoopback } from "../lib/listenAddress";
 import { CommandBlock } from "./CommandBlock";
+import { DockerBrowserAccess } from "./DockerBrowserAccess";
 import { DocsLink } from "./DocsLink";
 
 const CERTIFICATE_FILES = ".pem,.crt,.cer,.der,.p7b,.p7c,.txt";
@@ -130,7 +131,8 @@ export function DockerManage({ generated }: { generated: { autoRenew: boolean } 
         </>
       ) : null}
       <CommandBlock title="Turn off HTTPS and delete the certificate" command={`${EXEC} off${generated ? "" : " --yes"}`} />
-      <p className="https-help">To upload another certificate, publish the port on <code>127.0.0.1</code> again for a moment. <DocsLink href={`${DOCS}#docker`}>HTTPS in Docker</DocsLink></p>
+      <DockerBrowserAccess action="change it" />
+      <p><DocsLink href={`${DOCS}#docker`}>HTTPS in Docker</DocsLink></p>
     </details>
   );
 }
