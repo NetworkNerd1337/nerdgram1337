@@ -8,6 +8,7 @@ Stop the app before you replace it.
 
 - [Site packages and older releases](#site-packages-and-older-releases)
 - [Actual times in runbooks and older releases](#actual-times-in-runbooks-and-older-releases)
+- [Upgrading to 3.5.9 Lodestar](#upgrading-to-359-lodestar)
 - [Upgrading to 3.5.8 Lodestar](#upgrading-to-358-lodestar)
 - [Upgrading to 3.5.7 Lodestar](#upgrading-to-357-lodestar)
 - [Upgrading to 3.5.6 Lodestar](#upgrading-to-356-lodestar)
@@ -41,7 +42,7 @@ Stop the app before you replace it. Diagrams stay where they are when you keep t
 
 ## Site packages and older releases
 
-[Site packages](features.md#site-packages) come after 3.5.8. Before anyone makes one, upgrade every NerdGram that shares the data folder or the Git sync repository. Releases through 3.5.8 do not know `.site.json` files:
+[Site packages](features.md#site-packages) are new in 3.5.9. Before anyone makes one, upgrade every NerdGram that shares the data folder or the Git sync repository. Releases through 3.5.8 do not know `.site.json` files:
 
 - **Git sync.** They treat the file as diagram data. They send it even when tool documents are off, a pull replaces it with no History, and a pull that deletes it does not use Trash.
 - **Shared data folder.** They do not list the file. Renaming a linked document there does not update the package, so its link shows as missing.
@@ -50,11 +51,22 @@ Nothing is migrated, and other files are not affected.
 
 ## Actual times in runbooks and older releases
 
-Change runbooks can [record a run](features.md#run-a-change) after 3.5.8: an actual start and end, and a start and finish for each step. Releases through 3.5.8 do not know these fields. When one of them saves a runbook, the actual times are removed from it. The step statuses, results, outcome, and close notes stay.
+From 3.5.9, change runbooks can [record a run](features.md#run-a-change): an actual start and end, and a start and finish for each step. Releases through 3.5.8 do not know these fields. When one of them saves a runbook, the actual times are removed from it. The step statuses, results, outcome, and close notes stay.
 
 Before anyone runs a change, upgrade every NerdGram that shares the data folder or the Git sync repository. If an older one has already saved the runbook, restore the version before that from **History**.
 
 Nothing is migrated. A runbook from an older release opens as it was, with the two new step columns hidden.
+
+## Upgrading to 3.5.9 Lodestar
+
+3.5.9 Lodestar shipped on 2026-12-31. It is a maintenance release on the 3.5 line, after 3.5.8. It adds [site packages](features.md#site-packages), a [Run tab](features.md#run-a-change) in change runbooks, [Find a free port](features.md#find-a-free-port) and [Find rack space](features.md#find-rack-space), and [certificate signing requests](https.md#have-an-authority-sign-one) for HTTPS. Diagrams, cable maps, and the other tool files stay where they are, and nothing is migrated. From 3.5.7 or earlier, read [Upgrading to 3.5.8 Lodestar](#upgrading-to-358-lodestar) too.
+
+- **Upgrade together.** If you share a data folder or a Git sync repository, upgrade every NerdGram on it before anyone runs a change or makes a site package. When 3.5.8 or earlier saves a runbook, it erases the actual times that a run recorded. It also treats a site package as diagram data. See [Actual times in runbooks and older releases](#actual-times-in-runbooks-and-older-releases), [Site packages and older releases](#site-packages-and-older-releases), and [Upgrade a shared data folder](#upgrade-a-shared-data-folder).
+- **Git sync.** **Pull** now also sends changes that were still waiting, so the first pull after the upgrade can push work that an earlier error held back. A name that differs from the repository only in capitals takes the repository's spelling. See [Everyday use](github-sync.md#everyday-use).
+- **Open file warnings are off.** They need automatic pull, and each teammate turns them on. See [Open file warnings](github-sync.md#open-file-warnings).
+- **Runbook CSV.** The step table has new **Started** and **Finished** columns. Check a script that reads the columns by position.
+- **CLI.** Install the CLI again after you upgrade the server: `npm install -g nerdgram1337`. Existing commands and `/api/v1` routes work as before.
+- **Support.** 3.5.8 is deprecated on 2026-12-31, with grace through 2027-01-29. See [Supported versions](releases.md#supported-versions).
 
 ## Upgrading to 3.5.8 Lodestar
 
@@ -360,7 +372,7 @@ npm run build
 
 ## In-app updates
 
-The running version is the **About** button in the top-right header, and **About NerdGram1337** in the command palette. Both show the version and its code name, for example `v3.5.8 Lodestar`. The header button puts that string in its tooltip. The dialog also shows how this copy was installed, the Mermaid engine version when the build recorded one, the commit when one is known, and links to the author, the issues page, this README, and the license. `GET /api/version` returns `name`, `version`, `codename`, `commit`, and `installKind`.
+The running version is the **About** button in the top-right header, and **About NerdGram1337** in the command palette. Both show the version and its code name, for example `v3.5.9 Lodestar`. The header button puts that string in its tooltip. The dialog also shows how this copy was installed, the Mermaid engine version when the build recorded one, the commit when one is known, and links to the author, the issues page, this README, and the license. `GET /api/version` returns `name`, `version`, `codename`, `commit`, and `installKind`.
 
 `GET /api/health` returns those fields plus `"ok": true` and `dataDir`. `installKind` is `git`, `docker`, `zip`, or `unknown`. `commit` is a SHA when the build or the git checkout has one, and null otherwise. Docker never shells out to git to discover a commit. Set `NERDGRAM_COMMIT` at image build time when you want one. When a newer release is available, the side pane shows **New release available!** with that version, and the banner and the release dialog show that release's code name. The side pane notice opens About. It stays hidden when this install matches or is ahead of the latest release, and when the check fails.
 

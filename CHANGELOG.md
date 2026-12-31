@@ -6,6 +6,12 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 
 ## Unreleased
 
+_No unreleased items._
+
+## 3.5.9 "Lodestar" - 2026-12-31
+
+- **Upgrade:** Upgrade every NerdGram on a shared data folder or a Git sync repository before anyone makes a site package. Releases through 3.5.8 treat the file as diagram data. See [Site packages and older releases](docs/upgrading.md#site-packages-and-older-releases). (#1084)
+- **Upgrade:** Upgrade them before anyone runs a change runbook too. Releases through 3.5.8 remove the actual times when they save it. See [Actual times in runbooks and older releases](docs/upgrading.md#actual-times-in-runbooks-and-older-releases). (#1099)
 - **Added:** **Warn when a teammate has a file open** for Git sync, in **Settings** under **Pull automatically**, or with `nerdgram sync open-warnings on`. The editor names the person who has the same diagram or tool document open in another NerdGram on the repository. It is a warning, not a lock. It is off by default, needs automatic pull, and each teammate turns it on. Nothing is added to the library or to the branch. See [Open file warnings](docs/github-sync.md#open-file-warnings). (#1074)
 - **Added:** **Settings**, **HTTPS** can create a certificate signing request (CSR) for a public authority or a company CA. Download or copy it, then add the signed certificate in the same place. NerdGram keeps the private key, checks that the certificate was made from that request, installs it without a restart, and deletes the request. For Docker, **How to get a certificate** has the command. See [Have an authority sign one](docs/https.md#have-an-authority-sign-one). (#1075)
 - **Added:** **Site package**, under **Tools**, puts one site on one page: its diagrams, cable maps, racks, circuits, subnets, VLANs, and upcoming changes. Build it with **Add documents**, from **Add to site package** in any document's ⋮ menu, or from a dashboard selection. It links documents and never copies or changes them, and a shared circuit inventory or IP plan can be included for that site's rows only. **Export** makes a `.zip` or `.tar.gz` with PDF, PNG, HTML, and CSV copies beside each original, so nobody needs NerdGram to read it. `/api/v1/sites`, `nerdgram site`, and the MCP tools cover packages too. See [Site packages](docs/features.md#site-packages). (#1084)
@@ -26,8 +32,6 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 - **Fixed:** In **Settings**, **Git sync**, the link on the **Confirm on GitHub** card opens in a new tab, so the verification code stays in view. The new OAuth app page and the repository link open in a new tab too. (#1088)
 - **Fixed:** **Pull** in Git sync sends the changes that are still waiting. Before, a pull after a refused or failed push cleared the error and said that both sides match, although nothing was sent. **Waiting to send** now says **Yes** until the first push finishes, and a first sync that stops on an error is tried again without a restart. (#1092)
 - **Fixed:** Git sync works on macOS and Windows when a file or folder name differs from the repository only in capitals. Before, every pull stopped and the computer never sent its own files. The name now takes the repository's spelling, and different contents are a conflict to settle. See [Everyday use](docs/github-sync.md#everyday-use). (#1093)
-- **Upgrade:** Upgrade every NerdGram on a shared data folder or a Git sync repository before anyone makes a site package. Releases through 3.5.8 treat the file as diagram data. See [Site packages and older releases](docs/upgrading.md#site-packages-and-older-releases). (#1084)
-- **Upgrade:** Upgrade them before anyone runs a change runbook too. Releases through 3.5.8 remove the actual times when they save it. See [Actual times in runbooks and older releases](docs/upgrading.md#actual-times-in-runbooks-and-older-releases). (#1099)
 
 ## 3.5.8 "Lodestar" - 2026-12-30
 
