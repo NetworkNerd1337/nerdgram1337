@@ -29,7 +29,7 @@ Set a variable in the same terminal before `npm run dev` or `npm start`, so the 
 | `NERDGRAM_CORS_ORIGINS` | empty | Comma-separated extra origins for mutations. Not a wildcard. See [CORS](#cors). |
 | `NERDGRAM_INSTALL` | auto | `docker`, `git`, or `zip`. Any other explicit value is `unknown`. See [Docker publish](#docker-publish). |
 | `NERDGRAM_INSTALL_HINT` | unset | `compose`, `run`, or `podman`. Opens that set of upgrade commands. See [Docker publish](#docker-publish). |
-| `NERDGRAM_LOOPBACK_PUBLISH` | unset | `1` says the container's port is published on `127.0.0.1` only, so a browser on that computer can [sign in to Git sync](github-sync.md#sign-in-with-a-browser-in-docker) and [change the trusted servers](https.md#trust-another-server). `compose.yaml` sets it. Remove it before you publish any other address. Ignored outside a container and when `NERDGRAM_ALLOWED_HOSTS` is set. |
+| `NERDGRAM_LOOPBACK_PUBLISH` | unset | `1` says the container's port is published on `127.0.0.1` only, so a browser on that computer can [sign in to Git sync](github-sync.md#sign-in-with-a-browser-in-docker) and change [HTTPS](https.md#docker) and the [trusted servers](https.md#trust-another-server). `compose.yaml` sets it. Remove it before you publish any other address. Ignored outside a container and when `NERDGRAM_ALLOWED_HOSTS` is set. |
 | `NERDGRAM_IMAGE_TAG` | unset | `latest` or a stable `vX.Y.Z`. Any other value is ignored. See [Docker publish](#docker-publish). |
 | `NERDGRAM_STRICT_INSTANCE` | unset | `1` refuses to start when another live instance holds the lock. See [Instance file](#instance-file). |
 | `NERDGRAM_INSTANCE_FILE` | `~/.nerdgram/instance.json` | Instance id, name, saved data directory, saved Host, and the backup schedule. See [Instance file](#instance-file). |
@@ -86,7 +86,7 @@ The Docker image sets `HOST=0.0.0.0`, so Settings shows the address and port and
 
 ### Instance file
 
-A certificate added in Settings, and a signing request that waits for its certificate, are kept in an `https` folder beside this file, readable only by the account that runs NerdGram. See [HTTPS](https.md). The certificates of [other servers it trusts](https.md#where-the-list-is-kept) are in `trusted-servers.json` beside it, or in the data folder in Docker.
+A certificate added in Settings, and a signing request that waits for its certificate, are kept in an `https` folder beside this file, readable only by the account that runs NerdGram. In Docker they are in `/data/.meta/https`. See [HTTPS](https.md). The certificates of [other servers it trusts](https.md#where-the-list-is-kept) are in `trusted-servers.json` beside it, or in the data folder in Docker.
 
 `NERDGRAM_INSTANCE_FILE` defaults to `~/.nerdgram/instance.json`. It holds this install's instance id, instance name, saved `NERDGRAM_DATA_DIR`, saved IP address and port, and the backup folder and schedule. It is not in the diagram folder. Set this variable only to put that file somewhere else.
 

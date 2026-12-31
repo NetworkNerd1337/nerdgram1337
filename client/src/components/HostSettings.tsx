@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { api, ApiError, type ListenHostStatus } from "../api";
 import { confirmChoice } from "../lib/confirmChoice";
 import { addressAfterRestart, DEFAULT_PORT, hostAndPort, pendingRestart, readPort } from "../lib/listenAddress";
@@ -39,6 +40,12 @@ function RestartNotice({ status }: { status: ListenHostStatus }) {
       <p><strong>Saved. Restart NerdGram to use it.</strong> Save open work first, then run this in the NerdGram folder:</p>
       <CommandBlock title="Restart" command="npm restart" />
       <p>Then open <a href={next}>{next.replace(/\/settings#host$/, "")}</a>. This page may stop working.</p>
+      {pending.host && window.location.protocol === "https:" ? (
+        <p>
+          HTTPS stays on. If <strong>Works for</strong> under <Link to="#https">HTTPS for NerdGram</Link> does not list the new address, replace the
+          certificate first, or browsers warn about it.
+        </p>
+      ) : null}
       <p>
         Update your bookmarks, shortcuts, and MCP clients to the new address. The browser treats it as a new site, so Appearance and other choices
         it remembers start fresh.

@@ -72,7 +72,11 @@ export async function localFetch(target: string | URL, init: RequestInit = {}): 
       },
     );
     req.on("error", reject);
-    if (typeof init.body === "string") req.write(init.body);
+    if (typeof init.body === "string") {
+      // Node sends no length by itself with DELETE, and the server then refuses the body.
+      req.setHeader("Content-Length", Buffer.byteLength(init.body));
+      req.write(init.body);
+    }
     req.end();
   });
 }

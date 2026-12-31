@@ -70,7 +70,7 @@ For the last row, see [Trust the CA on each device](#trust-the-ca-on-each-device
 
 Once HTTPS is on, the card shows the certificate and when it ends. The choices come back when you select **Replace certificate**.
 
-In Docker, the card has the same choices with the steps for the host. **Quick setup** is not available there. See [Docker](#docker).
+Docker published on `127.0.0.1` works the same way. In any other Docker setup, the card has the same choices with the steps for the host. See [Docker](#docker).
 
 ## What you need
 
@@ -82,7 +82,7 @@ The quickest way needs none of this. [Let NerdGram make one](#let-nerdgram-make-
 
 The certificate can come from a public authority or from your company's own. NerdGram can make the signing request they ask for, and then you need no private key file. See [Have an authority sign one](#have-an-authority-sign-one). [Make a certificate](#make-a-certificate) says how the operating system can make one with a CA of your own.
 
-There are two ways to give NerdGram the files. Use Settings on a Node install. Use files in Docker, on a server with no browser, or when a tool renews the certificate for you.
+There are two ways to give NerdGram the files. Use Settings with Node.js, or in Docker published on `127.0.0.1`. Use files on a server with no browser, or when a tool renews the certificate for you.
 
 ## Certificates and keys that work
 
@@ -110,7 +110,7 @@ Connections use TLS 1.2 or 1.3. The browser and NerdGram agree on the cipher, fr
 
 ## Turn it on in Settings
 
-1. On the NerdGram machine, open NerdGram at `localhost` or `127.0.0.1`, then **Settings**, **HTTPS for NerdGram**. Another computer can see the status there, but not change it.
+1. On the NerdGram machine, open **Settings**, **HTTPS for NerdGram**. Another computer can see the status there, but not change it. [Where it can be changed](#where-it-can-be-changed) says which addresses count.
 2. Select **I already have a certificate**. Add the identity certificate, the private key, and the CA certificate. Or choose **One PFX file with both**, and type its password.
 3. Select **Check and turn on**. NerdGram checks the files, then shows who the certificate is for, which names it covers, and when it ends. Nothing has changed yet.
 4. Confirm. HTTPS starts at once, without a restart, and the page moves to `https://`.
@@ -119,7 +119,29 @@ Save your work in other NerdGram tabs first. They used `http://`, so they have t
 
 The card shows how long the certificate is valid, and warns when 60 days or fewer are left. A certificate that NerdGram made can [renew automatically](#automatic-renewal) instead. **Replace certificate** swaps it without a restart. **Turn off HTTPS** deletes NerdGram's copy and goes back to plain HTTP.
 
-NerdGram keeps its copy in the `https` folder beside its own settings file, readable only by the account that runs it. It is never in the diagram folder, so Git sync and backups do not carry the key. When this install keeps its settings inside the diagram folder, Settings refuses the upload, and the variables below are the way to do it.
+NerdGram keeps its copy in the `https` folder beside its own settings file, readable only by the account that runs it. In Docker that is `/data/.meta/https`. Git sync and backups do not carry the key. When a Node.js install keeps its settings inside the diagram folder, Settings refuses the upload, and the variables below are the way to do it.
+
+### Where it can be changed
+
+NerdGram has no login, so only the computer that runs it can change HTTPS and [trusted servers](#trust-another-server).
+
+| NerdGram runs | Open it at | Change it in Settings |
+| --- | --- | --- |
+| With Node.js | `localhost` or `127.0.0.1` | Yes |
+| With Node.js, on a network address | That address, on the same computer, such as `https://192.168.1.10:8787` | Yes |
+| In Docker, published on `127.0.0.1` with [`NERDGRAM_LOOPBACK_PUBLISH`](github-sync.md#sign-in-with-a-browser-in-docker) | `localhost` or `127.0.0.1` | Yes |
+| In Docker, any other way | Any address | No. Use [`nerdgram https`](#manage-it-in-a-terminal) on the Docker host |
+| Either way | From another computer, or by a DNS name | No |
+
+On its own network address, NerdGram checks that the connection comes from the very address it goes to, and that the browser opened that IP address and port. Creating tokens, signing in to Git sync, and choosing a backup folder still need `127.0.0.1`.
+
+### From a new install to HTTPS on your network
+
+1. Open NerdGram at `127.0.0.1`. In **Settings**, **HTTPS for NerdGram**, select **Quick setup**, and type this computer's network address, such as `192.168.1.10`. `127.0.0.1` is always included.
+2. In Docker, also select **Renew automatically**, because Settings cannot change the certificate after the move.
+3. Select **Make and turn on**. The page moves to `https://127.0.0.1:8787`.
+4. Follow the link to **Address and port**. With Node.js, save the network address and restart. In Docker, follow **Open it to your network**.
+5. Open `https://192.168.1.10:8787`, and accept the warning once.
 
 ## Let NerdGram make one
 
@@ -143,7 +165,7 @@ Accept it only when you know that the certificate is new. An unexpected warning 
 
 Scripts, `nerdgram` on another machine, and MCP clients cannot accept a warning. **Download the certificate** in the card saves `nerdgram.crt`. Name that file in `NODE_EXTRA_CA_CERTS` or `curl --cacert`, as in [Clients](#clients). It never holds the key. The steps in [Trust the CA on each device](#trust-the-ca-on-each-device) also take this file, but a renewed certificate has to be trusted again. For many devices, use a CA instead.
 
-In Docker, make the certificate on the host. See [Docker](#docker).
+In Docker published on `127.0.0.1`, the steps are the same. In any other Docker setup, one command does it. See [Docker](#docker).
 
 ## Have an authority sign one
 
@@ -182,7 +204,7 @@ To renew, select **Replace certificate** and create a new request. Each request 
 
 ### In Docker, or with files
 
-Settings cannot keep a key in Docker, when the `NERDGRAM_TLS_` variables name the files, or when this install keeps its settings inside the diagram folder. Make the key and the request with `openssl` instead. On Windows, use Git Bash or WSL. Change the names in the `CN` and `subjectAltName` lines first. The card has the same command with your names filled in: select **Have an authority sign one**, then **Open the guide**. When variables already name the files, select **How to make a signing request**.
+Settings cannot make the request in Docker that is open to a network, when the `NERDGRAM_TLS_` variables name the files, or when a Node.js install keeps its settings inside the diagram folder. Make the key and the request with `openssl` instead. On Windows, use Git Bash or WSL. Change the names in the `CN` and `subjectAltName` lines first. The card has the same command with your names filled in: select **Have an authority sign one**, then **Open the guide**. When variables already name the files, select **How to make a signing request**.
 
 ```bash
 (
@@ -397,7 +419,27 @@ A DNS name also needs the two settings in [Use a DNS name](#use-a-dns-name).
 
 ## Docker
 
-Under **HTTPS for NerdGram**, select how you want to set it up. Each choice lists its steps, and **Open the guide** has the commands to run on the host. **Quick setup** is not available, because a container reads its certificate from files on the host.
+When the port is published on `127.0.0.1` and the container has `NERDGRAM_LOOPBACK_PUBLISH`, use [Settings](#turn-it-on-in-settings), as with Node.js. The current `compose.yaml` and `docker run` command set it. For an older `compose.yaml`, [add that line](github-sync.md#sign-in-with-a-browser-in-docker).
+
+The certificate and its key are in `/data/.meta/https`, readable only by the container's user, so a new container keeps them. Anyone who can read the volume as that user or as root can read the key. Containers that share a volume share the certificate, and one that is already running picks up a turn-on or turn-off when it starts again.
+
+### Manage it in a terminal
+
+A container that is open to a network cannot tell its host from other computers, so Settings shows these commands instead. Run them on the Docker host. None needs a restart.
+
+| Command | What it does |
+| --- | --- |
+| `docker exec nerdgram1337 nerdgram https status` | Shows the certificate, its names, and when it ends |
+| `docker exec nerdgram1337 nerdgram https make 192.168.1.10 --auto-renew` | Makes a certificate for these names and addresses, and turns HTTPS on |
+| `docker exec nerdgram1337 nerdgram https renew` | Makes the next one, with the same names and key size |
+| `docker exec nerdgram1337 nerdgram https auto-renew on` | Turns [automatic renewal](#automatic-renewal) on, or `off` |
+| `docker exec nerdgram1337 nerdgram https off` | Deletes the certificate and key, and goes back to plain HTTP |
+
+`make` and `off` ask for `--yes` before they delete a certificate that NerdGram did not make.
+
+### Mount certificate files
+
+Files on the host suit a tool that renews the certificate for you. They win over a certificate from Settings.
 
 Mount the folder with the files read-only, and set the variables to the paths inside the container. The container runs as uid 1001, which has to be able to read them.
 
@@ -423,7 +465,7 @@ Most certificate changes need no restart. The **HTTPS for NerdGram** card has a 
 
 | What changed | Node | Docker |
 | --- | --- | --- |
-| HTTPS turned on or off in Settings, or a certificate made, renewed, or replaced there, by hand or automatically | Nothing to do | Not available |
+| HTTPS turned on or off in Settings, or a certificate made, renewed, or replaced there, by hand or automatically | Nothing to do | Nothing to do |
 | Certificate files replaced under the same names | Nothing to do. They are read within a minute | Nothing to do. They are read within a minute |
 | A `NERDGRAM_` variable | Stop and start | Replace the container |
 | Host in Settings | Stop and start | Not available |
@@ -495,7 +537,7 @@ Where many devices or scripts connect, a certificate from a CA is a better fit. 
 
 If a renewal fails, the current certificate keeps working, the card and the log say why, and NerdGram tries again every hour. The dashboard warning comes back too.
 
-It is not offered for a certificate that you uploaded, or for files named by variables, which includes Docker. NerdGram did not make those and cannot sign the next one.
+It is not offered for a certificate that you uploaded, or for files named by variables. NerdGram did not make those and cannot sign the next one.
 
 ## Expiry warnings
 
@@ -534,7 +576,7 @@ If you give NerdGram a certificate that a CA signed, it says which CA to add ins
 
 These steps are the same with Node.js and in Docker published on `127.0.0.1`. Docker needs `NERDGRAM_LOOPBACK_PUBLISH`, which the current `compose.yaml` and `docker run` command set. See [Add it in Docker](#add-it-in-docker).
 
-1. On the NerdGram machine, open NerdGram at `localhost` or `127.0.0.1`, then **Settings**, **Servers NerdGram trusts**.
+1. On the NerdGram machine, open **Settings**, **Servers NerdGram trusts**. It also works at that computer's [own network address](#where-it-can-be-changed).
 2. Select **Add a certificate**, or drop the file on it. Nothing has changed yet.
 3. Compare the SHA-256 fingerprint with the one you were given. If they differ, cancel.
 4. Select **Trust**. It works at once, without a restart.
@@ -611,7 +653,9 @@ NerdGram can still sit behind a proxy that handles HTTPS. Leave NerdGram's own H
 
 Creating tokens, signing in to Git sync, and choosing a backup folder are limited to the NerdGram machine. A proxy on that machine connects from loopback for everyone it serves, so NerdGram also looks for signs of a proxy. A request does not count as local when it has a `Forwarded`, `Via`, `X-Forwarded-*`, or `X-Real-IP` header, or when its `Host` or `Origin` names another address.
 
-**Have the proxy send `X-Forwarded-For`.** A proxy that sends none of those, and replaces `Host` with a loopback address, looks exactly like a program on the NerdGram machine. NerdGram cannot tell the difference. In nginx, set:
+For HTTPS and trusted servers, the computer's own network address counts too. That stops when `NERDGRAM_CORS_ORIGINS` names an address on another port, which is how a proxy is set up.
+
+**Have the proxy send `X-Forwarded-For`.** A proxy that sends none of those, and replaces `Host` with the address it forwards to, looks exactly like a program on the NerdGram machine. NerdGram cannot tell the difference. In nginx, set:
 
 ```text
 proxy_set_header Host $host;
@@ -620,7 +664,7 @@ proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
 
 ## Settings routes
 
-The two cards use these browser routes. They are not part of `/api/v1`, so MCP does not have them. `nerdgram trust` uses the last four.
+The two cards use these browser routes. They are not part of `/api/v1`, so MCP does not have them. `nerdgram https` and `nerdgram trust` use them too.
 
 | Route | What it does |
 | --- | --- |
@@ -640,7 +684,7 @@ The two cards use these browser routes. They are not part of `/api/v1`, so MCP d
 | `POST /api/trusted-servers` | Trusts the certificates in a file |
 | `DELETE /api/trusted-servers/<fingerprint>` | Stops trusting one |
 
-The `POST`, `PUT`, and `DELETE` routes work only on the NerdGram machine. Another computer gets **403** with code `local_only`.
+The `POST`, `PUT`, and `DELETE` routes work only [on the NerdGram machine](#where-it-can-be-changed). Another computer gets **403** with code `local_only`.
 
 ## When something is wrong
 
@@ -654,7 +698,7 @@ Use that only to find out which CA to ask for. A file taken over the connection 
 
 **It is trusted and still fails.** The name in the address is not in the server's certificate, the certificate has expired, or the server does not send its intermediates. For the last one, add a file that holds the root and the intermediates.
 
-**NerdGram does not start.** HTTPS is set up and the certificate cannot be used. The message names the file and the reason. Fix it, or set `NERDGRAM_HTTPS=off` to start over plain HTTP. For a certificate from Settings that no longer loads, start once with `NERDGRAM_HTTPS=off` and delete `certificate.json` in the `https` folder beside NerdGram's settings file, normally `~/.nerdgram/https`. Then start without the variable and add the certificate again.
+**NerdGram does not start.** HTTPS is set up and the certificate cannot be used. The message names the file and the reason. Fix it, or set `NERDGRAM_HTTPS=off` to start over plain HTTP. For a certificate from Settings that no longer loads, start once with `NERDGRAM_HTTPS=off` and delete `certificate.json` in the `https` folder beside NerdGram's settings file, normally `~/.nerdgram/https`, or `/data/.meta/https` in Docker. Then start without the variable and add the certificate again.
 
 **The certificate was not made from the signing request that is waiting.** The authority signed another request, or this one was made after the first was deleted. Send the waiting request, and use the certificate made from it.
 

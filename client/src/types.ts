@@ -236,6 +236,8 @@ export type HttpsStatus = {
   docker: boolean;
   /** Certificate names that the Host or origin check still refuses. */
   needsAllowing: string[];
+  /** The same, for addresses that Address and port takes care of. */
+  needsAddress: string[];
   /** How the container was started. Null outside a container. */
   dockerStart: "compose" | "run" | "podman" | "unknown" | null;
   /** A signing request that waits for its certificate. */
@@ -262,7 +264,7 @@ export type HttpsSigningRequest =
 export type HttpsRequestDetails = { names: string[]; keySize: number; organization: string; city: string; state: string; country: string };
 
 /** The last two are only for a certificate made from a signing request. */
-export type CheckedCertificate = { certificate: HttpsCertificate; needsAllowing: string[]; missingNames?: string[]; chainMissing?: boolean };
+export type CheckedCertificate = { certificate: HttpsCertificate; needsAllowing: string[]; needsAddress: string[]; missingNames?: string[]; chainMissing?: boolean };
 
 export type HttpsExpiry = {
   /** When the server last checked. Its answer is kept for 12 hours. */

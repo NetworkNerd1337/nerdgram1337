@@ -33,6 +33,9 @@ export type App = {
  * logged by the browser as "Failed to load resource" and is not a problem.
  */
 function watch(page: Page, appUrl: string, problems: string[]): void {
+  // This NerdGram also answers over HTTPS, and on this machine's network address when it listens there.
+  const port = new URL(appUrl).port;
+  const own = (url: URL) => url.port === port && [new URL(appUrl).hostname, findNetworkAddress()].includes(url.hostname);
   const where = () => {
     const url = page.url();
     return url.startsWith(appUrl) ? url.slice(appUrl.length) : url;
@@ -50,7 +53,7 @@ function watch(page: Page, appUrl: string, problems: string[]): void {
   });
   page.on("request", (request) => {
     const url = request.url();
-    if (/^(https?|wss?):/.test(url) && !url.startsWith(`${appUrl}/`)) problems.push(`request to another host on ${where()}: ${url}`);
+    if (/^(https?|wss?):/.test(url) && !own(new URL(url))) problems.push(`request to another host on ${where()}: ${url}`);
   });
   page.on("response", (response) => {
     if (response.status() >= 500) problems.push(`${response.status()} from ${response.request().method()} ${response.url()}`);
@@ -82,10 +85,14 @@ async function publish(port: number, connect: string): Promise<() => Promise<voi
   };
 }
 
-function networkAddress(): string {
-  const found = Object.values(os.networkInterfaces()).flat().find((entry) => entry && !entry.internal && entry.family === "IPv4");
+function findNetworkAddress(): string | undefined {
+  return Object.values(os.networkInterfaces()).flat().find((entry) => entry && !entry.internal && entry.family === "IPv4")?.address;
+}
+
+export function networkAddress(): string {
+  const found = findNetworkAddress();
   if (!found) throw new Error("A container test needs a network address on this machine. It does not use the internet.");
-  return found.address;
+  return found;
 }
 
 /** `container` starts it as a container published on 127.0.0.1, with these extra settings. `savedPort` starts it on a port saved in Settings, without HOST or PORT. `trusted` is a certificate added to the trusted servers earlier. */

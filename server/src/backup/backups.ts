@@ -15,6 +15,7 @@ import {
   type BackupSettings,
 } from "../instanceConfig.js";
 import { listEditing } from "../locks.js";
+import { HTTPS_FOLDER_NAME } from "../https/state.js";
 import { TRUSTED_FILE_NAME } from "../https/trusted.js";
 import { META_DIR_NAME, ensureDataRoot, resolveSafePath } from "../paths.js";
 import { atomicWriteText, httpFail, pathExists, resolveAvailablePath } from "../storage.js";
@@ -60,6 +61,8 @@ const LEFT_OUT = new Set([
   "github-token",
   "github-sync.json",
   TRUSTED_FILE_NAME,
+  // The certificate and its private key, in Docker.
+  HTTPS_FOLDER_NAME,
   "github-conflicts.json",
   "git-token",
   "git-sync.json",

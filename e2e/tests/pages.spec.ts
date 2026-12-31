@@ -1,4 +1,4 @@
-import { drawing, expect, test } from "./app.js";
+import { drawing, expect, networkAddress, test } from "./app.js";
 
 /** Every page of the app, and a heading or name it must show. */
 const PAGES: [string, string | RegExp][] = [
@@ -322,17 +322,78 @@ test.describe("in a Docker Compose container", () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
   });
 
-  test("P18 in Docker, the HTTPS card has the same choices with the steps for the host, and Quick setup is not available", async ({ page }) => {
+  test("P18 in Docker, a browser that may not change HTTPS gets the same choices with the steps for the host", async ({ page }) => {
     await page.goto("/settings#https");
     const card = page.locator("#https");
-    await expect(card.getByRole("radio", { name: "Quick setup" })).toBeDisabled();
-    await expect(card.getByText("Not available in Docker")).toBeVisible();
+    await card.getByRole("radio", { name: "Quick setup" }).check();
+    await expect(card.getByText("nerdgram https make <lan-ip> --auto-renew")).toBeVisible();
+    await expect(card.getByRole("button", { name: "Make and turn on" })).toHaveCount(0);
     for (const [choice, key] of [["No browser warnings", "server.key"], ["I already have a certificate", "server.key"], ["Have an authority sign one", "request.key"]] as const) {
       await card.getByRole("radio", { name: choice }).check();
       await expect(card.getByRole("group", { name: choice })).toContainText(`NERDGRAM_TLS_KEY=/certs/${key}`);
     }
     await card.getByRole("button", { name: "Open the guide" }).click();
     await expect(page.getByRole("dialog", { name: "Make a signing request" })).toContainText("request.csr");
+  });
+});
+
+test.describe("HTTPS in a container published on 127.0.0.1", () => {
+  // The certificate signs itself, so a person accepts the warning.
+  test.use({ container: { NERDGRAM_LOOPBACK_PUBLISH: "1", NERDGRAM_INSTALL_HINT: "compose" }, ignoreHTTPSErrors: true });
+
+  test("P22 in Docker, a certificate is made, renewed, and turned off in the browser, and it says how to move to a network address", async ({ page, app }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/settings#https");
+    const card = page.locator("#https");
+    await card.getByRole("radio", { name: "Quick setup" }).check();
+    await card.getByLabel(/Names and addresses/).fill("198.51.100.7");
+    await card.getByLabel("Key size").selectOption("2048");
+    await card.getByRole("button", { name: "Make and turn on" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Turn on HTTPS" }).click();
+    const secure = app.url.replace("http:", "https:");
+    await page.waitForURL(`${secure}/**`);
+    await expect(card.getByTestId("https-status")).toContainText("HTTPS only");
+    await expect(card.getByTestId("https-address-next")).toContainText("198.51.100.7");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+
+    await card.getByTestId("https-address-next").getByRole("link", { name: "Address and port" }).click();
+    const address = page.locator("#host");
+    await address.getByText("Open it to your network", { exact: true }).click();
+    await expect(address.getByText("NERDGRAM_CORS_ORIGINS=https://<lan-ip>")).toBeVisible();
+
+    const fingerprint = async () => ((await (await page.request.get(`${secure}/api/https`)).json()) as { certificate: { fingerprint: string } }).certificate.fingerprint;
+    const first = await fingerprint();
+    await card.getByRole("button", { name: "Renew certificate" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Renew certificate" }).click();
+    await expect.poll(fingerprint).not.toBe(first);
+    await page.goto(`${secure}/settings#https`);
+    await card.getByRole("button", { name: "Turn off HTTPS" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Turn off HTTPS" }).click();
+    await page.waitForURL(`${app.url}/**`);
+    await expect(card.getByTestId("https-status")).toContainText("Off");
+  });
+});
+
+test.describe("HTTPS on this computer's network address, without Docker", () => {
+  test.use({ container: { NERDGRAM_INSTALL: "git" }, ignoreHTTPSErrors: true });
+
+  test("P23 on its own network address, the NerdGram computer can change HTTPS and trusted servers, and tokens stay closed", async ({ page, app }) => {
+    const port = new URL(app.url).port;
+    const address = networkAddress();
+    const here = `${address}:${port}`;
+    await page.goto(`http://${here}/settings#https`);
+    const card = page.locator("#https");
+    await card.getByRole("radio", { name: "Quick setup" }).check();
+    await card.getByLabel("Key size").selectOption("2048");
+    await expect(card.getByLabel(/Names and addresses/)).toHaveValue(address);
+    await card.getByRole("button", { name: "Make and turn on" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Turn on HTTPS" }).click();
+    await page.waitForURL(`https://${here}/**`);
+    await expect(card.getByRole("button", { name: "Turn off HTTPS" })).toBeVisible();
+    await expect(card.getByTestId("https-address-next")).toHaveCount(0);
+    await page.goto(`https://${here}/settings#trusted-servers`);
+    await expect(page.locator("#trusted-servers").getByRole("button", { name: "Add a certificate" })).toBeVisible();
+    expect((await page.request.get(`https://${here}/api/tokens`)).status()).toBe(403);
   });
 });
 

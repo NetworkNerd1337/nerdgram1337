@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import { api } from "../api";
 import { useDateTimeFormat } from "../hooks/useDateTimeFormat";
 import { confirmChoice } from "../lib/confirmChoice";
@@ -7,8 +8,9 @@ import { DEFAULT_KEY_SIZE, isAddress, KEY_SIZES, LOCAL_NAMES, parseGuideNames } 
 import { detectPlatform } from "../lib/shortcut";
 import { certificateCovers, fileToBase64, switchedAddress } from "../lib/httpsSwitch";
 import type { CertificateUpload, HttpsCertificate, HttpsStatus } from "../types";
+import { DockerBrowserAccess } from "./DockerBrowserAccess";
 import { DocsLink } from "./DocsLink";
-import { DockerSteps, HttpsChoice, UploadForm, type HttpsWay, type UploadField, type UploadFormat } from "./HttpsChoices";
+import { DockerManage, DockerQuick, DockerSteps, HttpsChoice, UploadForm, type HttpsWay, type UploadField, type UploadFormat } from "./HttpsChoices";
 import { HttpsGuide, type GuideTopic } from "./HttpsGuide";
 import { EMPTY_DRAFT, readDraft, RequestForm, WaitingRequest, type RequestDraft } from "./HttpsRequest";
 import { RestartHelp } from "./RestartHelp";
@@ -80,6 +82,18 @@ function NamesToAllow({ names }: { names: readonly string[] }) {
       NerdGram does not answer to {names.join(", ")} yet. To use {names.length === 1 ? "it" : "them"}, add{" "}
       {names.length === 1 ? "it" : "each"} to <code>NERDGRAM_ALLOWED_HOSTS</code> and its <code>https://</code> address to{" "}
       <code>NERDGRAM_CORS_ORIGINS</code>, then follow <strong>How to restart NerdGram</strong> under <strong>HTTPS for NerdGram</strong>.
+    </div>
+  );
+}
+
+/** The certificate is ready for an address that NerdGram does not listen on yet. Moving there is the next step. */
+function AddressNext({ addresses, docker = false, inDialog = false }: { addresses: readonly string[]; docker?: boolean; inDialog?: boolean }) {
+  if (addresses.length === 0) return null;
+  return (
+    <div className="https-note" role="note" data-testid="https-address-next">
+      The certificate also covers {addresses.join(", ")}, but NerdGram does not answer there yet. To use {addresses.length === 1 ? "it" : "one of them"}, open{" "}
+      {inDialog ? <strong>Address and port</strong> : <Link to="#host">Address and port</Link>} {inDialog ? "in Settings afterward" : "next"}. HTTPS stays on after the move.
+      {docker ? " From then on, this certificate is managed in a terminal, so choose Renew automatically first if you want it." : ""}
     </div>
   );
 }
@@ -170,11 +184,12 @@ export function HttpsSettings({ goTo = openAddress }: { goTo?: (href: string) =>
   }, []);
 
   const active = status?.active === true;
-  const canChange = status !== null && status.local && !status.docker && !status.disabled && status.source !== "environment";
+  const canChange = status !== null && status.local && !status.disabled && status.source !== "environment";
   const request = status?.request ?? null;
   const showForm = canChange && (replacing || (!active && !request));
-  // A container shows the same choices with the steps to follow on the host.
-  const showDocker = status?.docker === true && !status.disabled && status.source !== "environment";
+  // A browser that may not change a container gets the same choices, with the steps to follow on the host.
+  const dockerByHand = status?.docker === true && !status.local && !status.disabled && status.source !== "environment";
+  const showDocker = dockerByHand && !active;
   // The guide makes one PFX file on Windows, and separate files elsewhere.
   const uploadFormat: UploadFormat = chosenFormat ?? (way === "ca" && onWindows() ? "pfx" : "files");
   const generated = active ? status.generated : null;
@@ -240,6 +255,7 @@ export function HttpsSettings({ goTo = openAddress }: { goTo?: (href: string) =>
             <div className="https-note" role="note">No CA certificate came with it. If your authority also sent a chain or intermediate file, cancel and add it, or some browsers and tools will refuse the connection.</div>
           ) : null}
           <NamesToAllow names={checked.needsAllowing} />
+          <AddressNext addresses={checked.needsAddress} inDialog />
           {active ? null : (
             <ul className="https-points">
               <li>It takes effect at once. NerdGram does not restart.</li>
@@ -400,6 +416,7 @@ export function HttpsSettings({ goTo = openAddress }: { goTo?: (href: string) =>
       ) : null}
       {generated && canChange && !replacing ? <AutoRenew id={`${ids}-renew-help`} checked={generated.autoRenew} disabled={busy} onChange={(enabled) => void changeAutoRenew(enabled)} /> : null}
       {status ? <NamesToAllow names={status.needsAllowing} /> : null}
+      {status ? <AddressNext addresses={status.needsAddress} docker={status.docker && status.local && generated?.autoRenew === false} /> : null}
 
       {request && status ? (
         <WaitingRequest
@@ -420,11 +437,13 @@ export function HttpsSettings({ goTo = openAddress }: { goTo?: (href: string) =>
       {status?.disabled === "development" ? <p>The development server does not use HTTPS.</p> : null}
       {status?.source === "environment" ? <p>The <code>NERDGRAM_TLS_</code> variables name the certificate files. Replace the files in place to renew, and NerdGram uses them within a minute.</p> : null}
       {status && !status.disabled && status.source !== "environment" && !status.docker && !status.local ? (
-        <p>Certificates can only be changed on the NerdGram machine, at <code>localhost</code> or <code>127.0.0.1</code>.</p>
+        <p>Certificates can only be changed on the NerdGram machine. Open NerdGram there by its IP address, such as <code>127.0.0.1</code>, not by a name.</p>
       ) : null}
       {status && !status.disabled && !status.docker && !generated && !canChange ? (
         <div className="modal-actions https-actions is-start">{guideButton("ca", "How to make your own CA")}{status.source === "environment" ? guideButton("request", "How to make a signing request") : null}</div>
       ) : null}
+
+      {dockerByHand && active ? <DockerManage generated={generated} /> : null}
 
       {showForm || showDocker ? (
         <fieldset className="https-choices">
@@ -432,12 +451,12 @@ export function HttpsSettings({ goTo = openAddress }: { goTo?: (href: string) =>
           <HttpsChoice
             group={`${ids}-way`}
             title="Quick setup"
-            hint={showDocker ? "Not available in Docker, where the certificate comes from files on the host." : "NerdGram makes the certificate. Each browser warns the first time, and you accept it."}
+            hint={showDocker ? "One command on the Docker host makes the certificate. Each browser warns the first time, and you accept it." : "NerdGram makes the certificate. Each browser warns the first time, and you accept it."}
             checked={way === "quick"}
-            disabled={busy || showDocker}
+            disabled={busy}
             onChoose={() => setWay("quick")}
           >
-            <div className="https-generate">
+            {showDocker ? <DockerQuick /> : <><div className="https-generate">
               <label htmlFor={`${ids}-names`}>Names and addresses people use to open NerdGram, separated by commas</label>
               <input
                 id={`${ids}-names`}
@@ -462,7 +481,7 @@ export function HttpsSettings({ goTo = openAddress }: { goTo?: (href: string) =>
               <p id={`${ids}-size-help`} className="https-help">{keySize === 8192 ? "Making a key this large can take a minute or more." : "Larger keys are stronger, and every size here works in current browsers."}</p>
               <AutoRenew id={`${ids}-make-renew-help`} checked={autoRenew} disabled={busy} onChange={setChosenRenew} />
             </div>
-            {submit}
+            {submit}</>}
           </HttpsChoice>
           <HttpsChoice
             group={`${ids}-way`}
@@ -517,6 +536,7 @@ export function HttpsSettings({ goTo = openAddress }: { goTo?: (href: string) =>
           )}
         </fieldset>
       ) : null}
+      {showDocker ? <DockerBrowserAccess action="manage HTTPS" /> : null}
 
       {making && !showForm ? <div className="status-banner" role="status">{making}</div> : null}
       {canChange && (active || request) ? (
@@ -535,7 +555,7 @@ export function HttpsSettings({ goTo = openAddress }: { goTo?: (href: string) =>
         </div>
       ) : null}
       {status ? <RestartHelp status={status} /> : null}
-      {guide ? <HttpsGuide topic={guide} docker={status?.docker === true} byVariables={status?.docker === true || status?.source === "environment"} onClose={closeGuide} /> : null}
+      {guide ? <HttpsGuide topic={guide} docker={status?.docker === true && !canChange} byVariables={(status?.docker === true && !canChange) || status?.source === "environment"} onClose={closeGuide} /> : null}
     </SettingsCard>
   );
 }

@@ -328,7 +328,7 @@ describe("a container published on 127.0.0.1 only", () => {
 
     expect((await call("POST", "/api/tokens", JSON.stringify({ name: "x", scope: "read" }))).json.code).toBe("local_only");
     expect((await call("POST", "/api/backups/folders", JSON.stringify({ typed: "/" }))).json.code).toBe("local_only");
-    expect((await call("GET", "/api/https")).json.local).toBe(false);
+    expect((await call("GET", "/api/https")).json.local).toBe(true);
   });
 
   it("still refuses a proxy and another Host or Origin", async () => {

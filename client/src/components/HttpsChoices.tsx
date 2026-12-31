@@ -1,6 +1,9 @@
 import { useId, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { CertificateFile } from "./CertificateFile";
+import { isLoopback } from "../lib/listenAddress";
+import { CommandBlock } from "./CommandBlock";
+import { DockerBrowserAccess } from "./DockerBrowserAccess";
 import { DocsLink } from "./DocsLink";
 
 const CERTIFICATE_FILES = ".pem,.crt,.cer,.der,.p7b,.p7c,.txt";
@@ -100,7 +103,41 @@ export function UploadForm({ fromGuide, format, files, password, disabled, onFor
   );
 }
 
-/** A container reads its certificate from files on the host, so every choice there ends with the same steps. */
+const EXEC = "docker exec nerdgram1337 nerdgram https";
+
+/** The address in the bar is one that people use, when it is not this computer's own. */
+export function DockerQuick() {
+  const here = window.location.hostname.replace(/^\[|\]$/g, "");
+  const name = isLoopback(here) || !/^[a-z0-9.:-]+$/i.test(here) ? "<lan-ip>" : here;
+  return (
+    <div data-testid="https-docker-quick">
+      <p>Run this on the Docker host. HTTPS starts at once, without a new container. Then open NerdGram with <code>https://</code>.</p>
+      <CommandBlock title="Make a certificate and turn on HTTPS" command={`${EXEC} make ${name} --auto-renew`} />
+      <p className="https-help">Put more names and addresses after the first, with spaces between them. Leave out <code>--auto-renew</code> to renew by hand.</p>
+    </div>
+  );
+}
+
+/** What a browser that may not change the certificate can do instead. */
+export function DockerManage({ generated }: { generated: { autoRenew: boolean } | null }) {
+  return (
+    <details className="https-restart" data-testid="https-docker-manage">
+      <summary>Change this certificate</summary>
+      <p>From this address, NerdGram cannot tell the Docker host from other computers. Run one of these on the Docker host. None of them needs a restart.</p>
+      {generated ? (
+        <>
+          <CommandBlock title="Renew it now, for two more years" command={`${EXEC} renew`} />
+          <CommandBlock title={generated.autoRenew ? "Stop renewing it automatically" : "Renew it automatically"} command={`${EXEC} auto-renew ${generated.autoRenew ? "off" : "on"}`} />
+        </>
+      ) : null}
+      <CommandBlock title="Turn off HTTPS and delete the certificate" command={`${EXEC} off${generated ? "" : " --yes"}`} />
+      <DockerBrowserAccess action="change it" />
+      <p><DocsLink href={`${DOCS}#docker`}>HTTPS in Docker</DocsLink></p>
+    </details>
+  );
+}
+
+/** Files on the host, for a browser that may not change the container, so every choice there ends with the same steps. */
 export function DockerSteps({ way, guideButton }: { way: Exclude<HttpsWay, "quick">; guideButton: ReactNode }) {
   const key = way === "authority" ? "request.key" : "server.key";
   return (

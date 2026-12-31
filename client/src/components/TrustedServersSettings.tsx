@@ -210,7 +210,7 @@ export function TrustedServersSettings() {
             <DockerBrowserAccess action="add and remove certificates" />
           </div>
         ) : (
-          <p>Trusted servers can only be changed on the NerdGram machine, at <code>localhost</code> or <code>127.0.0.1</code>.</p>
+          <p>Trusted servers can only be changed on the NerdGram machine. Open NerdGram there by its IP address, such as <code>127.0.0.1</code>, not by a name.</p>
         )
       ) : null}
     </SettingsCard>

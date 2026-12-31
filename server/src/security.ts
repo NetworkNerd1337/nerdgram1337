@@ -160,6 +160,49 @@ export function isLocalOrPublishedRequest(req: Request, loopbackPublish: boolean
   return isLocalRequest(req) || (loopbackPublish && namesThisMachine(req));
 }
 
+/**
+ * True for a browser on this computer that opened NerdGram by the computer's
+ * own network address. The system then connects from the address it connects
+ * to, which no other computer can do and still get an answer. `Host` and
+ * `Origin` have to be that same address and port, so what another program
+ * forwards here under its own address does not pass. Only HTTPS and trusted
+ * servers use this.
+ */
+export function isOwnAddressRequest(req: Request, options: { docker: boolean; extraOrigins: readonly string[] }): boolean {
+  // A container cannot tell its host from the network.
+  if (options.docker) return false;
+  const { remoteAddress, localAddress, localPort } = req.socket ?? {};
+  const own = plainAddress(localAddress);
+  if (!own || !localPort || isLoopbackBindHost(own) || plainAddress(remoteAddress) !== own) return false;
+  if (FORWARDED_HEADERS.some((name) => req.headers[name] !== undefined)) return false;
+  // An allowed origin on another port means that a proxy serves this app, and it may be on this computer.
+  if (options.extraOrigins.some((origin) => usesAnotherPort(origin, localPort))) return false;
+  const here = new URL(`${requestScheme(req)}://${own.includes(":") ? `[${own}]` : own}:${localPort}`);
+  const names = (value: string) => {
+    try {
+      return new URL(value).origin === here.origin;
+    } catch {
+      return false;
+    }
+  };
+  if (!parseHostHeader(req.headers.host ?? "") || !names(`${requestScheme(req)}://${req.headers.host}`)) return false;
+  return req.headers.origin === undefined || names(req.headers.origin);
+}
+
+/** IPv4 without the IPv6 wrapper, and IPv6 in its short form. Null for a link-local zone, which no Host header carries. */
+function plainAddress(address: string | undefined): string | null {
+  const text = address?.toLowerCase().replace(/^::ffff:(?=\d+\.)/, "") ?? "";
+  if (net.isIPv4(text)) return text;
+  return net.isIPv6(text) && !text.includes("%") ? new URL(`http://[${text}]`).hostname.slice(1, -1) : null;
+}
+
+function usesAnotherPort(origin: string, port: number): boolean {
+  const normalized = normalizeOrigin(origin);
+  if (!normalized) return false;
+  const url = new URL(normalized);
+  return Number(url.port || (url.protocol === "https:" ? 443 : 80)) !== port;
+}
+
 /** No forwarding headers, and a Host and Origin that are loopback names. */
 function namesThisMachine(req: Request): boolean {
   if (FORWARDED_HEADERS.some((name) => req.headers[name] !== undefined)) return false;

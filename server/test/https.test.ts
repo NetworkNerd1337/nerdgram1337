@@ -760,17 +760,10 @@ describe("HTTPS server", () => {
         const answer = await call("http", port, method, target, files(), { "X-Forwarded-For": "10.0.0.9" });
         expect(answer.body, target).toMatchObject({ code: "local_only" });
       }
-      const install = process.env.NERDGRAM_INSTALL;
       vi.stubEnv("NERDGRAM_INSTALL_HINT", "compose");
-      process.env.NERDGRAM_INSTALL = "docker";
-      try {
-        expect((await call("http", port, "GET", "/api/https")).body).toMatchObject({ docker: true, dockerStart: "compose" });
-        for (const target of ["/api/https", "/api/https/generate"]) expect((await call("http", port, "POST", target, files())).body).toMatchObject({ code: "https_unavailable" });
-      } finally {
-        if (install === undefined) delete process.env.NERDGRAM_INSTALL;
-        else process.env.NERDGRAM_INSTALL = install;
-        vi.unstubAllEnvs();
-      }
+      vi.stubEnv("NERDGRAM_INSTALL", "docker");
+      expect((await call("http", port, "GET", "/api/https")).body).toMatchObject({ docker: true, dockerStart: "compose" });
+      vi.unstubAllEnvs();
       expect((await call("http", port, "GET", "/api/https")).body).toMatchObject({ docker: false, dockerStart: null });
       process.env.NERDGRAM_INSTANCE_FILE = path.join(process.env.NERDGRAM_DATA_DIR!, "own", "instance.json");
       const inside = await call("http", port, "POST", "/api/https", files());

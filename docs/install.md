@@ -129,7 +129,7 @@ volumes:
 | `NERDGRAM_DATA_DIR` | Where diagrams are stored inside the container. Keep this `/data`, the path the volume is mounted on. |
 | `NERDGRAM_INSTALL` | `docker` tells the app this is a container, so **Update now** prints Docker steps instead of running git. |
 | `NERDGRAM_INSTALL_HINT` | `compose` opens the Compose upgrade steps. The `docker run` example sets `run`. Unset, both sets are shown. |
-| `NERDGRAM_LOOPBACK_PUBLISH` | `1` says the port is published on `127.0.0.1` only, so a browser on this computer can [sign in to Git sync](github-sync.md#sign-in-with-a-browser-in-docker) and [change the trusted servers](https.md#trust-another-server). Remove it before you publish any other address. |
+| `NERDGRAM_LOOPBACK_PUBLISH` | `1` says the port is published on `127.0.0.1` only, so a browser on this computer can [sign in to Git sync](github-sync.md#sign-in-with-a-browser-in-docker) and change [HTTPS](https.md#docker) and the [trusted servers](https.md#trust-another-server). Remove it before you publish any other address. |
 | `NERDGRAM_GITHUB_CLIENT_ID` | Optional GitHub OAuth client id for Git sync. An empty value is unset. |
 | `NERDGRAM_GITHUB_TOKEN` | Optional GitHub token for sync. The token file inside the volume is `/data/.meta/github-token`. An empty value is unset. |
 | `NERDGRAM_GIT_TOKEN` | Optional access token for [another Git server](github-sync.md#another-git-server). An empty value is unset. |
@@ -146,7 +146,7 @@ Keep the published port on one address. Anyone who can open that port can use th
 3. Set `NERDGRAM_CORS_ORIGINS` to `http://<lan-ip>:8787`. This is required for saves from that address. It is not optional when the origin equals the published host: a name added only in `NERDGRAM_ALLOWED_HOSTS` passes the Host check and does not become an allowed origin. A Node install that saves that IP as Host, or that binds `0.0.0.0` and discovers the address, does allow `http://<that-ip>:<port>` without this variable. A DNS name still needs both variables on either install.
 4. Run `docker compose up -d`.
 
-With a certificate, people open `https://<lan-ip>:8787` instead. The `http://` origin in step 3 then counts as its `https://` form. See [HTTPS in Docker](https.md#docker).
+Turn on HTTPS in Settings before you open the port, with `<lan-ip>` in the certificate, and it stays on. With a certificate, people open `https://<lan-ip>:8787` instead. The `http://` origin in step 3 then counts as its `https://` form. See [HTTPS in Docker](https.md#docker).
 
 ```yaml
 ports:
