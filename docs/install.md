@@ -22,7 +22,7 @@ You do not need Node.js, and you do not need to clone this repository, to run th
 
 Mermaid 13 draws SVG in the server process. PNG, and an SVG drawn with a lens, use a headless browser. linux/amd64 uses Puppeteer's chrome-headless-shell, the same shell a Node install downloads. linux/arm64 uses Debian's `chromium` package. Chrome for Testing does not publish a linux-arm64 headless shell, and the shell Puppeteer would download on that architecture is an x86-64 binary that cannot start. The arm64 image sets `PUPPETEER_EXECUTABLE_PATH` to `/usr/lib/chromium/chromium`.
 
-The process inside the container listens on `0.0.0.0` so Docker can publish the port. The image sets `HOST=0.0.0.0`, which wins over the saved Host setting, so the Settings page shows that box as read-only. The log notes that `0.0.0.0` is not loopback. That note is expected.
+The process inside the container listens on `0.0.0.0` so Docker can publish the port. The image sets `HOST=0.0.0.0`, so **Settings**, **Address and port** shows the address and port and the lines that change them. They cannot be edited there. The log notes that `0.0.0.0` is not loopback. That note is expected.
 
 On the host, publish **`127.0.0.1:8787:8787`** to keep the tool port on this machine. Publish **`<lan-ip>:8787:8787`** when another machine on that network should call the API. Publishing `8787:8787` or `0.0.0.0:8787` opens every host interface. The browser `/api` routes have no token, so anyone who can open the published port can use them. The container does not see the host's LAN addresses. Set `NERDGRAM_ALLOWED_HOSTS` to the address callers use, or those requests are **403**. See [Security model](security.md#security-model).
 
@@ -77,7 +77,7 @@ With `NERDGRAM_DATA_DIR=/data` the samples land at `/data/Welcome.mmd`, `/data/N
 
 `templates/` and `reference/` are in the image, not on the volume. With `NERDGRAM_DATA_DIR` set, a syntax-reference sync writes under `/data/.meta/reference` and survives a new container. Templates stay the ones in the image.
 
-The published host port has to equal `PORT` inside the container (the image sets `8787`). The browser sends that port in the `Host` header. To use another port, set `PORT` in the container and publish `127.0.0.1:THAT:THAT`.
+The published host port has to equal `PORT` inside the container (the image sets `8787`). The browser sends that port in the `Host` header. To use another port, set `PORT` in the container and publish `127.0.0.1:THAT:THAT`. **Settings**, **Address and port**, **Change the port** has the lines to copy.
 
 #### Compose
 
@@ -378,7 +378,7 @@ Closing the terminal stops the app too. To start again, `cd` to the same root an
 
 **Unsupported.** A diagram folder in iCloud Drive, Dropbox, OneDrive, Google Drive, or any other cloud-synced or on-demand folder is not supported. Cloud-only placeholder files cannot be downloaded through a Docker bind mount, so reads fail. SMB and NFS shares are supported. Use a local folder or an SMB (Samba or Windows file share) or NFS share. The reason is in [Why cloud-synced folders are unsupported](troubleshooting.md#why-cloud-synced-folders-are-unsupported).
 
-Leave `HOST` unset unless another machine should call the API. Unset, the server listens on `127.0.0.1` and `::1`. The same default is the Host box on the settings page. `PORT` changes the production port (`PORT=8790 npm start`; Command Prompt: `set PORT=8790` then `npm start`; PowerShell: `$env:PORT = "8790"`). During `npm run dev`, leave the API on 8787 and leave the bind on loopback: the dev page proxies to `127.0.0.1:8787`. See [Configuration](configuration.md#configuration) for `HOST`, the saved Host setting, `NODE_ENV`, and `NERDGRAM_DATA_DIR`.
+Leave `HOST` unset unless another machine should call the API. Unset, the server listens on `127.0.0.1` and `::1`. The same default is in **Settings**, **Address and port**, where you can also save another port. `PORT` changes it for one start and wins over the saved one (`PORT=8790 npm start`; Command Prompt: `set PORT=8790` then `npm start`; PowerShell: `$env:PORT = "8790"`). During `npm run dev`, leave `PORT` unset, since the saved port is not used there, and leave the bind on loopback: the dev page proxies to `127.0.0.1:8787`. See [Configuration](configuration.md#configuration) for `HOST`, the saved address and port, `NODE_ENV`, and `NERDGRAM_DATA_DIR`.
 
 A git clone is updated with [Update a git clone](upgrading.md#update-a-git-clone). A ZIP copy is updated with [Update a ZIP copy](upgrading.md#update-a-zip-copy).
 

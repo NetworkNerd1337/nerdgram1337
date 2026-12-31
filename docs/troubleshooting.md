@@ -1,6 +1,6 @@
 # Troubleshooting
 
-If the API port is taken, the server exits and prints the listen error.
+If the API port is taken, the server exits, prints the listen error, and says how to start on another port.
 
 [Back to the documentation index](README.md)
 
@@ -25,13 +25,17 @@ If the API port is taken, the server exits and prints the listen error.
 
 ## Port already in use
 
-If the API port is taken, the server exits and prints:
+If the API port is taken, the server exits and prints this, then how to start on another port:
 
 ```text
 Error: listen EADDRINUSE: address already in use 127.0.0.1:8787
 ```
 
 A previous `npm run dev` or `npm start` is usually still running in another terminal. For `npm start`, run `npm stop` in the project folder. For `npm run dev`, switch to that terminal and press Ctrl+C. Then start the app again. Do not run `npm run dev` and `npm start` at the same time. They both listen on 127.0.0.1 port 8787. A container published on that same host port collides with them too.
+
+To use another port, start once with `PORT`, such as `PORT=8788 npm start` (PowerShell: `$env:PORT = "8788"; npm start`). Then save a port in **Settings**, **Address and port**, and start without `PORT` from then on.
+
+`EADDRNOTAVAIL` means the saved IP address is not on this computer right now, such as after a move to another network. Start once with `HOST=127.0.0.1 npm start` (PowerShell: `$env:HOST = "127.0.0.1"; npm start`), then save an address that works.
 
 If Vite's port is taken, it does not exit. It prints:
 
@@ -72,7 +76,7 @@ This often means the diagram folder is on iCloud Drive, OneDrive, Dropbox, or Go
 
 ## A save returns 403 or 415
 
-**403** means the `Host` or `Origin` is not on the allow-list. **415** means a change was sent without `Content-Type: application/json`. The [curl example](security.md#security-model) has both headers. A Vite port other than 5173 needs `NERDGRAM_CORS_ORIGINS`. On a Node install, the machine's own IP is allowed after you save it as Host and start again, or when the bind is `0.0.0.0` or `::` and that IP was on an interface at startup. A DNS name still needs `NERDGRAM_ALLOWED_HOSTS`. In Docker, the published host address needs `NERDGRAM_ALLOWED_HOSTS` too.
+**403** means the `Host` or `Origin` is not on the allow-list. **415** means a change was sent without `Content-Type: application/json`. The [curl example](security.md#security-model) has both headers. A Vite port other than 5173 needs `NERDGRAM_CORS_ORIGINS`. On a Node install, the machine's own IP is allowed after you save it as the IP address and start again, or when the bind is `0.0.0.0` or `::` and that IP was on an interface at startup. A DNS name still needs `NERDGRAM_ALLOWED_HOSTS`. In Docker, the published host address needs `NERDGRAM_ALLOWED_HOSTS` too.
 
 A browser page that fails the Host check shows [NerdGram blocked this address](#the-browser-says-nerdgram-blocked-this-address). The Docker steps are [Publish on a LAN](install.md#publish-on-a-lan). An MCP call that returns 401, `local_only`, Forbidden host, or Forbidden origin is [Troubleshooting](mcp.md#troubleshooting).
 
@@ -82,7 +86,7 @@ A browser page request (`GET` with `Accept: text/html`) whose `Host` is not allo
 
 ![NerdGram blocked this address, for a Docker install opened at a LAN address](images/forbidden-host.png)
 
-The full Docker steps, including when `NERDGRAM_CORS_ORIGINS` is required for that same address, are [Publish on a LAN](install.md#publish-on-a-lan). On a Node install, save that IP as Host in Settings and restart. A DNS name goes in `NERDGRAM_ALLOWED_HOSTS`, and browser saves from that name also need `NERDGRAM_CORS_ORIGINS`. Opening the port on a network lets anyone who can reach it use the app. There is no login.
+The full Docker steps, including when `NERDGRAM_CORS_ORIGINS` is required for that same address, are [Publish on a LAN](install.md#publish-on-a-lan). On a Node install, save it as the IP address in Settings and restart. A DNS name goes in `NERDGRAM_ALLOWED_HOSTS`, and browser saves from that name also need `NERDGRAM_CORS_ORIGINS`. Opening the port on a network lets anyone who can reach it use the app. There is no login.
 
 ## HTTPS does not work
 

@@ -463,7 +463,7 @@ While Git sync is connected and other computers can open NerdGram, you see:
 
 | NerdGram counts as open when | To close it |
 | --- | --- |
-| **Host** in Settings, or `HOST`, is not a loopback address | Set it to `127.0.0.1`, then restart |
+| The IP address in Settings, or `HOST`, is not a loopback address | Set it to `127.0.0.1`, then restart |
 | `NERDGRAM_ALLOWED_HOSTS` names another address, in Docker or behind a proxy | Remove the value, then restart. In Docker, also publish `127.0.0.1:8787:8787`. |
 
 **Docker cannot always tell.** A container does not see how its port is published. If you publish the port to a network without `NERDGRAM_ALLOWED_HOSTS`, or use host networking, there is no warning. Browsers on other computers are usually refused then, but a program that sends a false `Host` header is not.

@@ -76,11 +76,11 @@ function dockerFix(copy: ForbiddenHostCopy, scheme: string): string {
 function nodeFix(copy: ForbiddenHostCopy, scheme: string): string {
   const settings = `${scheme}://127.0.0.1:${copy.port}/settings#host`;
   if (!copy.name || !copy.origin) {
-    return `<p>Open NerdGram on this machine at ${code(settings)}, save the address as Host, and restart. For a DNS name, set <code>NERDGRAM_ALLOWED_HOSTS</code> to that name.</p>`;
+    return `<p>Open NerdGram on this machine at ${code(settings)}, save the address as the IP address, and restart. For a DNS name, set <code>NERDGRAM_ALLOWED_HOSTS</code> to that name.</p>`;
   }
   const looksLikeIp = copy.name.includes(":") || /^\d{1,3}(\.\d{1,3}){3}$/.test(copy.name);
   if (looksLikeIp) {
-    return `<p>On this machine, open ${code(settings)}, save ${code(copy.name)} as Host, and restart. That also allows ${code(copy.origin)} for saves, so <code>NERDGRAM_CORS_ORIGINS</code> is not required when the browser origin is that address. For a DNS name, set <code>NERDGRAM_ALLOWED_HOSTS</code> to the name and <code>NERDGRAM_CORS_ORIGINS</code> to <code>${scheme}://&lt;name&gt;:${copy.port}</code>.</p>`;
+    return `<p>On this machine, open ${code(settings)}, save ${code(copy.name)} as the IP address, and restart. That also allows ${code(copy.origin)} for saves, so <code>NERDGRAM_CORS_ORIGINS</code> is not required when the browser origin is that address. For a DNS name, set <code>NERDGRAM_ALLOWED_HOSTS</code> to the name and <code>NERDGRAM_CORS_ORIGINS</code> to <code>${scheme}://&lt;name&gt;:${copy.port}</code>.</p>`;
   }
   const lines = [
     `NERDGRAM_ALLOWED_HOSTS=${copy.name}`,
@@ -88,7 +88,7 @@ function nodeFix(copy: ForbiddenHostCopy, scheme: string): string {
   ].join("\n");
   return `<p>This is a DNS name. Set it in the environment, then restart:</p>
 <pre>${escapeHtml(lines)}</pre>
-<p>Saving an IP as Host in Settings (${code(settings)}) also allows that IP as an origin. A DNS name does not, so <code>NERDGRAM_CORS_ORIGINS</code> is required for saves from ${code(copy.origin)}.</p>`;
+<p>Saving an IP address in Settings (${code(settings)}) also allows that IP as an origin. A DNS name does not, so <code>NERDGRAM_CORS_ORIGINS</code> is required for saves from ${code(copy.origin)}.</p>`;
 }
 
 export function renderForbiddenHostPage(input: {

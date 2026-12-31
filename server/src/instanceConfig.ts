@@ -22,6 +22,8 @@ export type InstanceFile = {
   NERDGRAM_DATA_DIR?: string;
   /** Saved Host setting. Absent until a save or a one-time migration from the data folder. */
   listenHost?: string;
+  /** Saved Port setting. PORT, when set, still wins. Checked when it is read. */
+  listenPort?: unknown;
   /** Backup folder and schedule. They belong to this install, not to the library. */
   backup?: BackupSettings;
 };
@@ -222,6 +224,7 @@ function normalizeInstance(parsed: unknown): InstanceFile | null {
   if (hostname) file.hostname = hostname;
   if (dataDir) file.NERDGRAM_DATA_DIR = dataDir;
   if (listenHost) file.listenHost = listenHost;
+  if (record.listenPort != null) file.listenPort = record.listenPort;
   const backup = normalizeBackup(record.backup);
   if (Object.keys(backup).length > 0) file.backup = backup;
   return file;
@@ -464,14 +467,25 @@ export function readInstanceListenHost(): { present: boolean; value: unknown } {
   return { present: true, value: existing.listenHost };
 }
 
+/** The Port field as it is in the file, or undefined when nothing is saved. */
+export function readInstanceListenPort(): unknown {
+  return readInstanceFileSync()?.listenPort;
+}
+
 export async function saveInstanceListenHost(host: string): Promise<void> {
+  await saveInstanceListen({ host });
+}
+
+/** Both in one write, so a restart never sees a new address with the old port. */
+export async function saveInstanceListen(change: { host?: string; port?: number }): Promise<void> {
   const identity = await getInstanceIdentity();
   const file = readInstanceFileSync() ?? { instanceId: identity.instanceId };
   file.instanceId = identity.instanceId;
   file.hostname = identity.hostname;
   if (identity.configuredName) file.instanceName = identity.configuredName;
   else delete file.instanceName;
-  file.listenHost = host;
+  if (change.host !== undefined) file.listenHost = change.host;
+  if (change.port !== undefined) file.listenPort = change.port;
   await writeInstanceFile(file, { snapshot: true });
 }
 

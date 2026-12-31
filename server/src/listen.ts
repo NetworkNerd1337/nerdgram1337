@@ -29,6 +29,8 @@ import {
   readSavedListenHost,
   resolveEffectiveBind,
 } from "./listenHost.js";
+import { MAX_LISTEN_PORT, MIN_LISTEN_PORT, readSavedListenPort, resolveListenPort } from "./listenPort.js";
+import { detectInstallKind } from "./updates/installKind.js";
 import {
   formatExposedBindWarning,
   formatListenUrl,
@@ -107,11 +109,16 @@ function boundUrl(server: Server): string | null {
  * Bind the API. When HOST is unset and no non-default Host setting is saved,
  * listen on 127.0.0.1 and then ::1 on the same port. ::1 is optional: if IPv6
  * loopback is unavailable, IPv4 still serves. Any other failed bind rejects.
- * HOST wins over the saved setting. A non-loopback address logs what that opens.
+ * HOST and PORT win over the saved settings. A non-loopback address logs what that opens.
  */
 export async function startServer(options: StartServerOptions = {}): Promise<Server[]> {
-  const port = options.port ?? Number(process.env.PORT || 8787);
   const mode = options.mode ?? inferRuntimeMode();
+  const savedPort = readSavedListenPort();
+  if (savedPort.invalid) {
+    console.error(`The saved port is not a number from ${MIN_LISTEN_PORT} to ${MAX_LISTEN_PORT}. NerdGram does not use it. Save the port again in Settings.`);
+  }
+  const chosenPort = resolveListenPort({ envPort: process.env.PORT, saved: savedPort, docker: detectInstallKind() === "docker", mode });
+  const port = options.port ?? chosenPort.port;
   const portRef: ListenPort = options.portRef ?? { port };
   ensureDataRoot();
   startHttps({ development: mode === "development" });
@@ -232,6 +239,10 @@ export async function startServer(options: StartServerOptions = {}): Promise<Ser
         savedHost: saved.host,
       }),
     );
+    if (options.port === undefined && chosenPort.source !== "default") {
+      const overridden = chosenPort.source === "env" && savedPort.port !== null && savedPort.port !== port ? ` It overrides the saved port ${savedPort.port}.` : "";
+      console.log(chosenPort.source === "env" ? `Listen port: ${port} (PORT).${overridden}` : `Listen port: ${port} (saved in Settings).`);
+    }
   }
   console.log(`Data directory: ${ensureDataRoot()}`);
   const version = getVersionInfo();

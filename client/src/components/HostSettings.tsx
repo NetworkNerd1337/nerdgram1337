@@ -1,153 +1,193 @@
 import { useEffect, useState } from "react";
-import { api, type ListenHostStatus } from "../api";
+import { api, ApiError, type ListenHostStatus } from "../api";
+import { confirmChoice } from "../lib/confirmChoice";
+import { addressAfterRestart, DEFAULT_PORT, hostAndPort, pendingRestart, readPort } from "../lib/listenAddress";
+import { CommandBlock } from "./CommandBlock";
+import { DockerAddress } from "./DockerAddress";
+import { DocsLink } from "./DocsLink";
 import { SettingsCard } from "./SettingsCard";
 
 function messageOf(err: unknown): string {
   if (err instanceof Error) return err.message;
-  return "Could not save the host";
+  return "Could not save the address and port";
 }
 
-function listeningLabel(hosts: readonly string[]): string {
-  if (hosts.length === 0) return "127.0.0.1 and ::1";
-  return hosts.join(", ");
+/** A variable set where NerdGram starts wins over what is saved here. */
+function Overrides({ status }: { status: ListenHostStatus }) {
+  const set = [
+    ...(status.envOverrides ? [{ name: "HOST", value: status.envHost, what: "IP address" }] : []),
+    ...(status.port.envPort ? [{ name: "PORT", value: status.port.envPort, what: "port" }] : []),
+  ];
+  if (set.length === 0) return null;
+  return (
+    <div className="host-override" role="status" data-testid="address-override">
+      {set.map(({ name, value }, index) => (
+        <span key={name}>{index > 0 ? " and " : null}<code>{name}</code> is set to <code>{value}</code></span>
+      ))}{" "}
+      where NerdGram starts, so the {set.map(({ what }) => what).join(" and ")} saved here {set.length > 1 ? "are" : "is"} not used. To use{" "}
+      {set.length > 1 ? "them, remove the variables" : "it, remove the variable"}, then restart NerdGram.
+    </div>
+  );
+}
+
+function RestartNotice({ status }: { status: ListenHostStatus }) {
+  const pending = pendingRestart(status);
+  if (!pending.host && !pending.port) return null;
+  const next = addressAfterRestart(status, window.location);
+  return (
+    <div className="host-restart-notice address-restart" role="status" data-testid="host-restart-notice">
+      <p><strong>Saved. Restart NerdGram to use it.</strong> Save open work first, then run this in the NerdGram folder:</p>
+      <CommandBlock title="Restart" command="npm restart" />
+      <p>Then open <a href={next}>{next.replace(/\/settings#host$/, "")}</a>. This page may stop working.</p>
+      <p>
+        Update your bookmarks, shortcuts, and MCP clients to the new address. The browser treats it as a new site, so Appearance and other choices
+        it remembers start fresh.
+      </p>
+    </div>
+  );
+}
+
+function NodeAddress({ status, onSaved }: { status: ListenHostStatus; onSaved: (next: ListenHostStatus) => void }) {
+  const [host, setHost] = useState(status.saved);
+  const [port, setPort] = useState(String(status.port.saved));
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const wanted = readPort(port);
+  const badPort = port.trim() !== "" && wanted === null;
+
+  const save = async () => {
+    if (wanted === null) return;
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    const body = { host: host.trim(), port: wanted };
+    try {
+      let next: ListenHostStatus;
+      try {
+        next = await api.saveListenAddress(body);
+      } catch (err) {
+        if (!(err instanceof ApiError) || err.code !== "port_in_use") throw err;
+        const confirmed = await confirmChoice({
+          title: `Port ${wanted} is in use`,
+          message: `Another program on this computer uses port ${wanted} now. NerdGram cannot start on it until that program stops. Save it only if you will stop that program first.`,
+          confirmLabel: "Save anyway",
+        });
+        if (!confirmed) return;
+        next = await api.saveListenAddress({ ...body, allowTaken: true });
+      }
+      setHost(next.saved);
+      setPort(String(next.port.saved));
+      const pending = pendingRestart(next);
+      if (!pending.host && !pending.port) setNotice("Saved.");
+      onSaved(next);
+    } catch (err) {
+      setError(messageOf(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <>
+      <dl className="https-details address-facts">
+        <div>
+          <dt>Listening now</dt>
+          <dd>{status.effectiveHosts.map((address, index) => <span key={address}>{index > 0 ? " and " : null}<code>{hostAndPort(address, status.port.running)}</code></span>)}</dd>
+        </div>
+      </dl>
+      {status.invalid ? <div className="error-banner">The saved IP address is not valid, so NerdGram uses 127.0.0.1. Save a new one.</div> : null}
+      {status.port.invalid ? <div className="error-banner">The saved port is not valid, so NerdGram does not use it. Save a new one.</div> : null}
+      {error ? <div className="error-banner" role="alert">{error}</div> : null}
+      {notice ? <div className="status-banner" role="status">{notice}</div> : null}
+      <Overrides status={status} />
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          void save();
+        }}
+      >
+        <div className="address-fields">
+          <div>
+            <label htmlFor="listen-host">IP address</label>
+            <input
+              id="listen-host"
+              value={host}
+              disabled={busy}
+              onChange={(event) => setHost(event.target.value)}
+              autoComplete="off"
+              spellCheck={false}
+              placeholder="127.0.0.1"
+              aria-describedby="listen-host-help"
+            />
+            <p id="listen-host-help"><code>127.0.0.1</code> is this computer only. <code>0.0.0.0</code> opens it to your network.</p>
+          </div>
+          <div>
+            <label htmlFor="listen-port">Port</label>
+            <input
+              id="listen-port"
+              value={port}
+              disabled={busy}
+              onChange={(event) => setPort(event.target.value)}
+              autoComplete="off"
+              inputMode="numeric"
+              maxLength={5}
+              placeholder={String(DEFAULT_PORT)}
+              aria-invalid={badPort}
+              aria-describedby="listen-port-help"
+            />
+            <p id="listen-port-help" className={badPort ? "address-bad" : undefined}>From 1024 to 65535. The default is {DEFAULT_PORT}.</p>
+          </div>
+        </div>
+        {status.port.development ? <p><code>npm run dev</code> does not use the saved port. It applies to <code>npm start</code>.</p> : null}
+        <div className="modal-actions">
+          <button type="submit" className="btn btn-primary" disabled={busy || host.trim() === "" || wanted === null}>
+            Save address and port
+          </button>
+        </div>
+      </form>
+      <RestartNotice status={status} />
+      <details className="https-restart address-about">
+        <summary>More about addresses</summary>
+        <ul>
+          <li><code>127.0.0.1</code> also answers on <code>localhost</code> and <code>::1</code>.</li>
+          <li>One of this computer&rsquo;s own IP addresses listens there only, so <code>127.0.0.1</code> stops working.</li>
+          <li><code>0.0.0.0</code> is every IPv4 address of this computer, and <code>::</code> is every IPv6 address.</li>
+          <li>NerdGram has no login. Anyone who can reach a network address can read, change, and delete your files.</li>
+          <li>A name such as <code>diagrams.example</code> goes in <code>NERDGRAM_ALLOWED_HOSTS</code>, not here.</li>
+          <li>Both are saved for this install only. Installs that share a diagram folder keep their own.</li>
+        </ul>
+        {status.acceptedHosts.length > 0 ? <p>Other computers can use {status.acceptedHosts.map((name, index) => <span key={name}>{index > 0 ? ", " : null}<code>{name}</code></span>)}.</p> : null}
+        <p><DocsLink href="/docs/docs/configuration.md#address-and-port">Address and port in the guide</DocsLink></p>
+      </details>
+    </>
+  );
 }
 
 export function HostSettings() {
   const [status, setStatus] = useState<ListenHostStatus | null>(null);
-  const [draft, setDraft] = useState("127.0.0.1");
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
-    void api
-      .listenHost()
-      .then((next) => {
-        if (cancelled) return;
-        setStatus(next);
-        setDraft(next.saved);
-      })
-      .catch((err: unknown) => {
+    api.listenHost().then(
+      (next) => {
+        if (!cancelled) setStatus(next);
+      },
+      (err: unknown) => {
         if (!cancelled) setError(messageOf(err));
-      });
+      },
+    );
     return () => {
       cancelled = true;
     };
   }, []);
 
-  const readOnly = status?.readOnly === true;
-  const showRestart = Boolean(status?.persisted && status.saved !== status.running);
-
-  const hostValue = status?.saved || "127.0.0.1";
-  const notLoopback = hostValue !== "127.0.0.1" && hostValue !== "::1" && hostValue !== "localhost";
+  const summary = !status ? "Where NerdGram opens" : status.docker ? "Set in Docker" : hostAndPort(status.running, status.port.running);
   return (
-    <SettingsCard id="host" title="Host" summary={`Host: ${hostValue}`} badge={notLoopback ? "Not loopback" : null}>
-      <p>
-        This address is where NerdGram listens after the next start, and it is the{" "}
-        <code>Host</code> name LAN callers may use. <code>127.0.0.1</code> is the default and
-        keeps today's loopback bind: <code>127.0.0.1</code> and <code>::1</code>. A machine IP
-        listens on that interface only. <code>0.0.0.0</code> listens on every IPv4 interface, and{" "}
-        <code>::</code> listens on every IPv6 interface. Loopback names stay allowed. Names in{" "}
-        <code>NERDGRAM_ALLOWED_HOSTS</code> are merged in. NerdGram does not restart itself.
-      </p>
-      <p>
-        When <code>HOST</code> is set in the environment, it wins over this saved value. Inside
-        Docker the image sets <code>HOST=0.0.0.0</code>, so this box cannot change the bind.
-        Other machines reach the container only through the published port.
-      </p>
-      <p>
-        The saved address belongs to this install. It is stored with the instance name and the
-        Diagram folder, not in the diagram folder, so two installs that share a folder keep
-        their own Host.
-      </p>
-      {status?.invalid ? (
-        <div className="error-banner">
-          The saved host is not a valid address. NerdGram is using the default loopback bind until you save a new value.
-        </div>
-      ) : null}
-      {error ? <div className="error-banner">{error}</div> : null}
-      {notice ? <div className="status-banner">{notice}</div> : null}
-      {status?.envOverrides ? (
-        <div className="host-override" role="status">
-          <code>HOST</code> is set to <code>{status.envHost}</code> and overrides the saved
-          setting. The process listens on {listeningLabel(status.effectiveHosts)}. Unset{" "}
-          <code>HOST</code> and start NerdGram again to use the saved value.
-        </div>
-      ) : null}
-      {status?.docker ? (
-        <p>
-          This install is Docker, so the Host box is read-only. Publish{" "}
-          <code>127.0.0.1:8787:8787</code> to keep the tool port on the host loopback, or publish{" "}
-          <code>&lt;lan-ip&gt;:8787:8787</code> to reach it on that address. The container does
-          not see the host's LAN addresses. Set <code>NERDGRAM_ALLOWED_HOSTS</code> to the
-          address callers put in the URL, or those calls get <strong>403</strong>. Browser
-          changes from another origin also need <code>NERDGRAM_CORS_ORIGINS</code>.
-        </p>
-      ) : null}
-      <label htmlFor="listen-host">Host</label>
-      <input
-        id="listen-host"
-        value={draft}
-        disabled={readOnly || busy || status == null}
-        onChange={(event) => setDraft(event.target.value)}
-        autoComplete="off"
-        spellCheck={false}
-        placeholder="127.0.0.1"
-        aria-describedby="listen-host-help"
-      />
-      <p id="listen-host-help">
-        IPv4, IPv6, <code>0.0.0.0</code>, or <code>::</code>. A hostname is not accepted. Use{" "}
-        <code>NERDGRAM_ALLOWED_HOSTS</code> for a DNS name.
-        {status ? ` Listening now on ${listeningLabel(status.effectiveHosts)}.` : ""}
-        {status && status.acceptedHosts.length > 0
-          ? ` Callers may use ${status.acceptedHosts.join(", ")} in the Host header, with or without the API port.`
-          : ""}
-      </p>
-      {showRestart && status ? (
-        <div className="host-restart-notice" role="status" data-testid="host-restart-notice">
-          Saved host is {status.saved}. Restart NerdGram manually before that address takes
-          effect. NerdGram does not restart itself.
-          {status.envOverrides
-            ? " HOST is set, so a restart still uses HOST until that variable is unset."
-            : ` Until then it keeps listening on ${listeningLabel(status.effectiveHosts)}.`}
-          {!status.envOverrides && status.saved !== "0.0.0.0" && status.saved !== "::"
-            ? ` After the restart, open the app on ${status.saved} and the API port. Loopback will not answer if the bind is that address only.`
-            : ""}
-        </div>
-      ) : null}
-      {readOnly ? null : (
-        <div className="modal-actions">
-          <button
-            type="button"
-            className="btn btn-primary"
-            disabled={busy || status == null || draft.trim().length === 0}
-            onClick={() => {
-              setBusy(true);
-              setError(null);
-              setNotice(null);
-              void api
-                .saveListenHost(draft.trim())
-                .then((next) => {
-                  setStatus(next);
-                  setDraft(next.saved);
-                  const pending = next.persisted && next.saved !== next.running;
-                  setNotice(
-                    pending
-                      ? `Saved ${next.saved}. Start NerdGram again for it to listen there.`
-                      : next.saved === "127.0.0.1"
-                        ? `Saved ${next.saved}. The default loopback bind stays in place.`
-                        : `Saved ${next.saved}. NerdGram is already listening on that address.`,
-                  );
-                })
-                .catch((err: unknown) => setError(messageOf(err)))
-                .finally(() => setBusy(false));
-            }}
-          >
-            Save host
-          </button>
-        </div>
-      )}
+    <SettingsCard id="host" title="Address and port" summary={summary} badge={status?.network ? "Open to a network" : null}>
+      {error ? <div className="error-banner" role="alert">{error}</div> : null}
+      {!status ? null : status.docker ? <DockerAddress status={status} /> : <NodeAddress status={status} onSaved={setStatus} />}
     </SettingsCard>
   );
 }

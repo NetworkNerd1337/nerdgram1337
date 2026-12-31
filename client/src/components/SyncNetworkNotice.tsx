@@ -74,9 +74,11 @@ export function SyncNetworkBrief({ access, place, onDismiss }: { access: Network
 
 function HowToClose({ access, docker }: { access: NetworkAccess; docker: boolean }) {
   if (docker) {
+    // The published port and the port in the container are the same number.
+    const port = window.location.port || "8787";
     return (
       <p>
-        In <code>compose.yaml</code>, publish the port as <code>127.0.0.1:8787:8787</code> and remove the values of{" "}
+        In <code>compose.yaml</code>, publish the port as <code>127.0.0.1:{port}:{port}</code> and remove the values of{" "}
         <code>NERDGRAM_ALLOWED_HOSTS</code> and <code>NERDGRAM_CORS_ORIGINS</code>, also from <code>.env</code>. Then run{" "}
         <code>docker compose up -d</code>.
       </p>
@@ -99,7 +101,7 @@ function HowToClose({ access, docker }: { access: NetworkAccess; docker: boolean
   }
   return (
     <p>
-      Under <Link to="/settings#host">Host</Link>, save <code>127.0.0.1</code>, then restart NerdGram.
+      Under <Link to="/settings#host">Address and port</Link>, save <code>127.0.0.1</code>, then restart NerdGram.
     </p>
   );
 }

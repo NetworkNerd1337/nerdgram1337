@@ -17,6 +17,7 @@ import type { FoundPort, FreePorts } from "./racks/freePorts.js";
 import { gapLabel, gapRoomText, type RackSpace } from "./racks/freeSpace.js";
 import { CONFIG_FORMATS, isConfigFormat } from "./configText.js";
 import { toolExtensionsText, toolKindOfPath, type ToolKind } from "./toolKinds.js";
+import { localListenPort } from "./listenPort.js";
 import { isLoopbackBindHost } from "./security.js";
 import { trimTrailingSlashes } from "./trim.js";
 import { codenameForVersion, formatVersionLabel, sanitizeCodenames } from "./updates/codename.js";
@@ -26,8 +27,8 @@ import { codenameForVersion, formatVersionLabel, sanitizeCodenames } from "./upd
  * of a file that is already on disk, `convert` of a saved export, and
  * `export <target>` of a network document. Those run in this process.
  *
- * When NERDGRAM_URL is unset, the URL is http://127.0.0.1 and PORT, or
- * 8787 when PORT is unset. --url overrides that. NERDGRAM_TOKEN is the
+ * When NERDGRAM_URL is unset, the URL is http://127.0.0.1 and PORT, or the
+ * port saved in Settings, or 8787. --url overrides that. NERDGRAM_TOKEN is the
  * automation token from Settings. Flags win over the environment.
  */
 
@@ -268,7 +269,8 @@ A local .mmd file is rendered and linted in this process. convert reads a
 saved export and writes canonical network JSON in this process. export of a
 registered target reads network JSON in this process. export of a folder
 talks to the server. Anything else uses
-NERDGRAM_URL (default http://127.0.0.1:$PORT, or 8787) and NERDGRAM_TOKEN.
+NERDGRAM_URL and NERDGRAM_TOKEN. The default URL is http://127.0.0.1 and PORT,
+or the port saved in Settings, or 8787.
 --url and --token override those. --server forces render to use a workspace
 path on the API, not a file on this computer.
 
@@ -388,8 +390,9 @@ a company Git server. add shows what the file holds and changes nothing until
 --yes. A dash reads the file from stdin. It is not the certificate of NerdGram
 itself. add and remove accept only a connection from this machine. In Docker,
 run them with docker exec.
-NERDGRAM_URL defaults to http://127.0.0.1 and the PORT environment variable,
-or 8787 when PORT is unset. --url overrides that.
+NERDGRAM_URL defaults to http://127.0.0.1 and the PORT environment variable.
+When PORT is unset, it is the port saved in Settings, or 8787. --url overrides
+that.
 replace prints a preview. --yes applies it and saves each diagram, so the
 previous text is a revision. --dry-run is the default. --folder limits the
 scope. --no-recursive stays in that folder. The diagram body is searched
@@ -397,8 +400,8 @@ unless --front-matter is set. Hidden files, .meta, trash, and templates are
 not changed. --undo restores that replace and skips a file edited since.
 mcp speaks MCP on stdin and stdout and proxies tool calls to /api/v1.
 NERDGRAM_URL overrides the default. When it is unset, the URL is
-http://127.0.0.1 and the PORT environment variable, or 8787 when PORT is
-unset. --url overrides both. NERDGRAM_TOKEN is required for mcp.
+http://127.0.0.1 and the PORT environment variable, or the port saved in
+Settings, or 8787. --url overrides both. NERDGRAM_TOKEN is required for mcp.
 --token overrides it. Do not pass --json. stdout is the protocol.
 doctor reads the data folder on this computer. It exits 0 when the folder is
 fine, 1 for a warning, and 2 when the folder is not writable. It does not
@@ -1060,9 +1063,7 @@ function assertCommandArgs(parsed: Parsed): void {
 
 function configOf(flags: Parsed["flags"], env: NodeJS.ProcessEnv): { base: string; token: string } {
   const explicit = flagString(flags, "url") ?? env.NERDGRAM_URL?.trim();
-  const port = env.PORT?.trim();
-  const fallbackPort = port && /^[0-9]+$/.test(port) ? port : "8787";
-  const base = trimTrailingSlashes(explicit && explicit.length > 0 ? explicit : `http://127.0.0.1:${fallbackPort}`);
+  const base = trimTrailingSlashes(explicit && explicit.length > 0 ? explicit : `http://127.0.0.1:${localListenPort(env)}`);
   const token = flagString(flags, "token") ?? env.NERDGRAM_TOKEN ?? "";
   return { base, token };
 }
@@ -2608,7 +2609,7 @@ async function doctorCommand(io: Io, flags: Parsed["flags"]): Promise<number> {
     return 2;
   }
   if (remote != null && !repair && !restore) {
-    const base = typeof remote === "string" && remote ? remote : (io.env.NERDGRAM_URL?.trim() || "http://127.0.0.1:8787");
+    const base = typeof remote === "string" && remote ? remote : (io.env.NERDGRAM_URL?.trim() || `http://127.0.0.1:${localListenPort(io.env)}`);
     let response: Response;
     try {
       response = await localFetch(new URL("/api/doctor", base.endsWith("/") ? base : `${base}/`));

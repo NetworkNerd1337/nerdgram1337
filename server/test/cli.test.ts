@@ -96,7 +96,7 @@ describe("nerdgram CLI", () => {
     expect(help.stdout).toContain("nerdgram sync login [--client-id <id>]");
     expect(help.stdout).toContain("nerdgram sync connect [--name <repo>|<owner>/<repo>] [--public] [--diagrams-only] [--confirm-non-empty]");
     expect(help.stdout).toContain("nerdgram sync disconnect");
-    expect(help.stdout).toContain("NERDGRAM_URL (default http://127.0.0.1:$PORT, or 8787)");
+    expect(help.stdout).toContain("The default URL is http://127.0.0.1 and PORT,");
     expect(help.stdout).toContain("--url");
 
     const version = await runCli(["--version"]);

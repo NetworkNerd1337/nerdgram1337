@@ -52,7 +52,7 @@ A cable map is a schedule for a cable plant, stored as a `.cablemap.json` file. 
 
 ## Can I use another port or host?
 
-Yes. `PORT` changes the port. Leave `HOST` unset to keep the bind on `127.0.0.1` and `::1`. The Host check still applies: a request whose Host header is not allowed is **403**. The schema `$id` the server returns uses the host and port of that request. The copy in the repository keeps the default port 8787. See [Configuration](configuration.md) and [Security model](security.md).
+Yes. On Node.js, save a port in **Settings**, **Address and port**, or set `PORT`, which wins. In Docker, that card shows the lines to change. Leave `HOST` unset to keep the bind on `127.0.0.1` and `::1`. The Host check still applies: a request whose Host header is not allowed is **403**. The schema `$id` the server returns uses the host and port of that request. The copy in the repository keeps the default port 8787. See [Configuration](configuration.md) and [Security model](security.md).
 
 ## Can I use HTTPS?
 

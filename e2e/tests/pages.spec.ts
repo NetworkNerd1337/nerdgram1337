@@ -200,3 +200,48 @@ test.describe("NerdGram on a network address, without Docker", () => {
     await expect(notice).toBeVisible();
   });
 });
+
+test.describe("with a saved port", () => {
+  test.use({ savedPort: true });
+
+  test("P14 NerdGram starts on the port saved in Settings, and saving another one links to the new address", async ({ page, app }) => {
+    const port = Number(new URL(app.url).port);
+    await page.goto("/settings#host");
+    const card = page.locator("#host");
+    await expect(card.getByLabel("Port", { exact: true })).toHaveValue(String(port));
+    await expect(card).toContainText(`127.0.0.1:${port}`);
+    const save = card.getByRole("button", { name: "Save address and port" });
+    await card.getByLabel("Port", { exact: true }).fill("80");
+    await expect(save).toBeDisabled();
+    await card.getByLabel("Port", { exact: true }).fill(String(port + 100));
+    await save.click();
+    const next = card.getByRole("link", { name: `http://127.0.0.1:${port + 100}` });
+    await expect(next).toHaveAttribute("href", `http://127.0.0.1:${port + 100}/settings#host`);
+    await page.setViewportSize({ width: 390, height: 844 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+    await page.reload();
+    await expect(next).toBeVisible();
+    await card.getByLabel("Port", { exact: true }).fill(String(port));
+    await save.click();
+    await expect(next).toHaveCount(0);
+  });
+});
+
+test.describe("in a Docker Compose container", () => {
+  test.use({ container: { NERDGRAM_INSTALL_HINT: "compose" } });
+
+  test("P15 in Docker, the address and port are information only, with the lines to change them, and they fit a phone", async ({ page, app }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/settings#host");
+    const card = page.locator("#host");
+    await expect(card).toContainText(new URL(app.url).host);
+    await expect(card.getByRole("textbox")).toHaveCount(0);
+    await expect(card.getByRole("button", { name: /Save/ })).toHaveCount(0);
+    await expect(card.getByText("docker compose up -d").first()).toBeHidden();
+    await card.getByText("Change the port", { exact: true }).click();
+    await expect(card.getByText('PORT: "8790"')).toBeVisible();
+    await card.getByText("Open it to your network", { exact: true }).click();
+    await expect(card.getByText("NERDGRAM_LOOPBACK_PUBLISH").first()).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  });
+});

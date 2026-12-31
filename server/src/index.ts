@@ -1,7 +1,9 @@
 import type { Server } from "node:http";
 import { gracefulShutdown, startServer } from "./listen.js";
+import { listenFailureHelp } from "./listenPort.js";
 import { inferRuntimeMode } from "./security.js";
 import { openStopChannel } from "./stopChannel.js";
+import { detectInstallKind } from "./updates/installKind.js";
 
 /** Leave a little room under Docker's default 10s stop timeout. */
 const SHUTDOWN_MS = 8_000;
@@ -44,6 +46,8 @@ startServer({ mode })
     }
   })
   .catch((err: unknown) => {
-    console.error(err);
+    const help = listenFailureHelp(err, { env: process.env, mode, docker: detectInstallKind() === "docker" });
+    // The first line stays the system's own, which is what people search for.
+    console.error(help ? `${String(err)}\n\n${help}\n` : err);
     process.exit(1);
   });

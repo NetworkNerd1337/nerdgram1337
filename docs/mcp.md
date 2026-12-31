@@ -42,7 +42,7 @@ netclaw mcp add --transport http nerdgram http://127.0.0.1:8787/mcp \
 
 ### stdio
 
-`nerdgram mcp` speaks MCP on stdin and stdout. It is a proxy to a NerdGram that is already running. When `NERDGRAM_URL` is unset, the URL is `http://127.0.0.1` and the `PORT` environment variable, or `8787` when `PORT` is unset. `--url` overrides that. `NERDGRAM_TOKEN` is required. `--token` overrides it. stdout is the protocol. Do not pass `--json`.
+`nerdgram mcp` speaks MCP on stdin and stdout. It is a proxy to a NerdGram that is already running. When `NERDGRAM_URL` is unset, the URL is `http://127.0.0.1` and the `PORT` environment variable. When `PORT` is unset, it is the port saved in Settings, or `8787`. `--url` overrides that. `NERDGRAM_TOKEN` is required. `--token` overrides it. stdout is the protocol. Do not pass `--json`.
 
 ```bash
 export NERDGRAM_URL=http://127.0.0.1:8787
@@ -507,7 +507,7 @@ You do not need it for curl, NetClaw's HTTP transport, or a typical MCP client. 
 
 ### 8. A port other than 8787
 
-The image and a normal Node install use `8787`. To use another port, set `PORT` to the same number inside the process and publish that number. `nerdgram` then uses `http://127.0.0.1:<PORT>` when `NERDGRAM_URL` is unset. `--url` overrides `NERDGRAM_URL` and `PORT`.
+The image and a normal Node install use `8787`. On Node.js, save another port in **Settings**, **Address and port**, or set `PORT`. In Docker, set `PORT` and publish the same number. `nerdgram` then uses that port on `127.0.0.1` when `NERDGRAM_URL` is unset. `--url` overrides `NERDGRAM_URL` and `PORT`.
 
 Inside a container whose `PORT` is `8790`:
 
