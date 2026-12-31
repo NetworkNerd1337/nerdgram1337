@@ -32,6 +32,8 @@ describe("HTTPS in Settings", () => {
   const text = () => document.body.textContent ?? "";
   const button = (name: string) => [...document.querySelectorAll("button")].reverse().find((item) => item.textContent?.trim() === name) as HTMLButtonElement | undefined;
   const click = async (element: HTMLElement | undefined) => act(async () => void element!.click());
+  const way = (title: string) => [...document.querySelectorAll<HTMLElement>(".https-choice")].find((item) => item.querySelector("strong")?.textContent === title);
+  const pick = (title: string) => click(way(title)?.querySelector<HTMLInputElement>("input") ?? undefined);
   const settle = () => act(async () => void (await new Promise((resolve) => setTimeout(resolve, 20))));
   const choose = async (label: string, name: string) =>
     act(async () => {
@@ -66,6 +68,8 @@ describe("HTTPS in Settings", () => {
 
   it("needs all three files, shows what the certificate says, and only then turns HTTPS on", async () => {
     await show(off);
+    expect(button("Check and turn on")).toBeUndefined();
+    await pick("I already have a certificate");
     expect(button("Check and turn on")!.disabled).toBe(true);
     await choose("Identity certificate", "server.crt");
     await choose("Private key", "server.key");
@@ -88,8 +92,8 @@ describe("HTTPS in Settings", () => {
 
   it("saves nothing after Cancel, and shows a refusal", async () => {
     await show(off);
-    const pfx = [...document.querySelectorAll<HTMLInputElement>('input[type="radio"]')][1]!;
-    await click(pfx);
+    await pick("I already have a certificate");
+    await click([...document.querySelectorAll<HTMLInputElement>('.https-kind input[type="radio"]')][1]);
     await choose("PFX file", "server.pfx");
     await click(button("Check and turn on"));
     await settle();
@@ -105,6 +109,7 @@ describe("HTTPS in Settings", () => {
   it("warns about a key that some browsers cannot use before it is turned on", async () => {
     calls.checkCertificate.mockResolvedValueOnce({ certificate: { ...certificate, caution: "Chrome cannot open it." }, needsAllowing: [] });
     await show(off);
+    await pick("I already have a certificate");
     for (const name of ["Identity certificate", "Private key", "CA certificate"]) await choose(name, "a.pem");
     await click(button("Check and turn on"));
     await settle();
@@ -130,7 +135,7 @@ describe("HTTPS in Settings", () => {
   it("makes a certificate with no upload, and says that browsers will warn", async () => {
     calls.generateCertificate.mockResolvedValue({ ...on, generated: { keySize: 8192, ...manual } });
     await show({ ...off, suggestedNames: ["10.0.0.5"] });
-    await click([...document.querySelectorAll<HTMLInputElement>('input[type="radio"]')][2]);
+    await pick("Quick setup");
     expect(document.querySelector('input[type="file"]')).toBeNull();
     const names = document.querySelector<HTMLInputElement>(".https-generate input")!;
     expect(names.value).toBe("10.0.0.5");
@@ -209,7 +214,7 @@ describe("HTTPS in Settings", () => {
   it("can turn automatic renewal on while it makes the certificate", async () => {
     calls.generateCertificate.mockResolvedValue(on);
     await show(off);
-    await click([...document.querySelectorAll<HTMLInputElement>('input[type="radio"]')][2]);
+    await pick("Quick setup");
     await click(document.querySelector<HTMLInputElement>(".https-auto-renew input")!);
     await click(button("Make and turn on"));
     await settle();
@@ -227,7 +232,7 @@ describe("HTTPS in Settings", () => {
   it("creates a signing request from the names a person typed, and nothing else", async () => {
     calls.createSigningRequest.mockResolvedValue({ ...off, request });
     await show({ ...off, suggestedNames: ["10.0.0.5", "nerdgram.example"] });
-    await click([...document.querySelectorAll<HTMLInputElement>('input[type="radio"]')][3]);
+    await pick("Have an authority sign one");
     const inputs = [...document.querySelectorAll<HTMLInputElement>('[data-testid="https-request-form"] input')];
     expect(inputs[0]!.value).toBe("nerdgram.example");
     const type = (input: HTMLInputElement, value: string) =>
@@ -272,7 +277,8 @@ describe("HTTPS in Settings", () => {
     calls.deleteSigningRequest.mockResolvedValue(off);
     await show({ ...off, request });
     await click(button("Use another certificate"));
-    expect(document.querySelectorAll('input[type="radio"]')).toHaveLength(3);
+    expect(document.querySelectorAll(".https-choice")).toHaveLength(3);
+    expect(way("Have an authority sign one")).toBeUndefined();
     await click(button("Cancel"));
     await click(button("Delete request"));
     await settle();
@@ -294,11 +300,11 @@ describe("HTTPS in Settings", () => {
     expect(button("Delete request")).toBeDefined();
     await again();
     await show({ ...off, canRequest: false });
-    expect(document.querySelectorAll('input[type="radio"]')).toHaveLength(3);
-    await again();
-    await show({ ...off, docker: true });
-    await click(button("How to get a certificate"));
-    expect(document.querySelector(".https-by-hand")!.textContent).toContain("request.csr");
+    await pick("Have an authority sign one");
+    expect(button("Create signing request")).toBeUndefined();
+    await click(button("Open the guide"));
+    expect(document.querySelector(".https-guide")!.textContent).toContain("request.csr");
+    expect(document.querySelector(".https-guide")!.textContent).toContain("NERDGRAM_TLS_KEY");
   });
 
   const again = async () => {
@@ -311,6 +317,8 @@ describe("HTTPS in Settings", () => {
     const help = () => document.querySelector<HTMLDetailsElement>(".https-restart")!;
     expect(help().open).toBe(false);
     expect(help().textContent).toContain("No restart");
+    // Below the choices, so it is not the first thing a person reads.
+    expect(document.querySelector(".https-choices")!.compareDocumentPosition(help()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     await again();
     await show({ ...on, needsAllowing: ["nerdgram.example", "bad;name"] });
     expect(help().open).toBe(true);
@@ -323,7 +331,8 @@ describe("HTTPS in Settings", () => {
   it("tells each kind of container how to use new settings", async () => {
     const commands = () => [...document.querySelectorAll(".https-restart pre")].map((item) => item.textContent);
     await show({ ...off, docker: true, dockerStart: "compose" });
-    expect(document.querySelector<HTMLDetailsElement>(".https-restart")!.open).toBe(true);
+    expect(document.querySelector<HTMLDetailsElement>(".https-restart")!.open).toBe(false);
+    expect(document.querySelector(".https-restart summary")!.textContent).toBe("How to restart NerdGram");
     expect(document.querySelector(".https-restart")!.textContent).toContain("keeps its old settings");
     expect(commands()).toEqual(["docker compose up -d", "docker compose restart"]);
     await again();
@@ -338,16 +347,66 @@ describe("HTTPS in Settings", () => {
     await show({ ...off, local: false });
     expect(text()).toContain("only be changed on the NerdGram machine");
     expect(document.querySelector('input[type="file"]')).toBeNull();
-    await act(async () => root.unmount());
-    root = createRoot(host);
-    await show({ ...off, docker: true });
-    expect(document.querySelector('[data-testid="https-docker-steps"]')).not.toBeNull();
+    expect(document.querySelector(".https-choices")).toBeNull();
+    expect(button("How to make your own CA")).toBeDefined();
+  });
+
+  it("asks the same question in Docker, with the steps for the host", async () => {
+    await show({ ...off, docker: true, canRequest: false });
+    const steps = () => document.querySelector('[data-testid="https-docker-steps"]')?.textContent;
+    expect(way("Quick setup")!.querySelector("input")!.disabled).toBe(true);
+    expect(way("Quick setup")!.textContent).toContain("Not available in Docker");
+    expect(steps()).toBeUndefined();
+    await pick("No browser warnings");
+    expect(steps()).toContain("trust the CA certificate once");
+    await click(button("Open the guide"));
+    expect(document.querySelector(".https-guide")!.textContent).toContain("NERDGRAM_TLS_CERT");
+    await click(button("Done"));
+    await pick("I already have a certificate");
+    expect(steps()).toContain("NERDGRAM_TLS_KEY=/certs/server.key");
+    await pick("Have an authority sign one");
+    expect(steps()).toContain("NERDGRAM_TLS_KEY=/certs/request.key");
+    await click(button("Open the guide"));
+    expect(document.querySelector(".https-guide")!.textContent).toContain("Mount the folder");
     expect(document.querySelector('input[type="file"]')).toBeNull();
+  });
+
+  it("shows the steps of one choice at a time, and no choices once HTTPS is on", async () => {
+    await show(off);
+    expect(document.querySelector(".https-choice-body")).toBeNull();
+    for (const title of ["Quick setup", "No browser warnings", "I already have a certificate", "Have an authority sign one"]) {
+      await pick(title);
+      expect(document.querySelectorAll(".https-choice-body")).toHaveLength(1);
+      expect(way(title)!.querySelector(".https-choice-body")).not.toBeNull();
+    }
+    await again();
+    await show(on);
+    expect(document.querySelector(".https-choices")).toBeNull();
+    expect(text()).toContain("Lab CA");
+    await click(button("Replace certificate"));
+    expect(document.querySelectorAll(".https-choice")).toHaveLength(4);
+    await pick("I already have a certificate");
+    await click(button("Cancel"));
+    expect(document.querySelector(".https-choices")).toBeNull();
+    // The next time starts with the question again.
+    await click(button("Replace certificate"));
+    expect(document.querySelector(".https-choice-body")).toBeNull();
+  });
+
+  it("keeps the guides when variables name the files", async () => {
+    await show({ ...on, source: "environment" });
+    expect(document.querySelector(".https-choices")).toBeNull();
+    await click(button("How to make a signing request"));
+    expect(document.querySelector(".https-guide")!.textContent).toContain("restart NerdGram");
+    await click(button("Done"));
+    await click(button("How to make your own CA"));
+    expect(document.querySelector(".https-guide")!.textContent).toContain("within a minute");
   });
 
   it("opens a guide with a tab for each system", async () => {
     await show(off);
-    await click(button("How to get a certificate"));
+    await pick("No browser warnings");
+    await click(button("Open the guide"));
     const dialog = () => document.querySelector(".https-guide")!.textContent!;
     await click(button("Windows"));
     expect(dialog()).toContain("New-SelfSignedCertificate");
@@ -366,7 +425,7 @@ describe("HTTPS in Settings", () => {
     expect(dialog()).toContain("rsa:8192");
     await act(async () => void window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", cancelable: true })));
     expect(document.querySelector(".https-guide")).toBeNull();
-    expect(document.activeElement).toBe(button("How to get a certificate"));
+    expect(document.activeElement).toBe(button("Open the guide"));
   });
 });
 

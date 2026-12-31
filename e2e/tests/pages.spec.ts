@@ -126,6 +126,36 @@ test("P16 Settings has four groups, and the links along the top open a card in e
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 });
 
+test("P17 the HTTPS card asks how to set it up and shows the steps of one choice at a time, with the restart help closed below, and it fits a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/settings#https");
+  const card = page.locator("#https");
+  const choices = card.getByRole("group", { name: "How do you want to set up HTTPS?" });
+  await expect(choices.getByRole("radio")).toHaveCount(4);
+  const steps = [
+    ["Quick setup", "Make and turn on"],
+    ["No browser warnings", "Open the guide"],
+    ["I already have a certificate", "Check and turn on"],
+    ["Have an authority sign one", "Create signing request"],
+  ] as const;
+  for (const [choice, action] of steps) {
+    await choices.getByRole("radio", { name: choice }).check();
+    await expect(card.locator(".https-choice-body")).toHaveCount(1);
+    await expect(choices.getByRole("group", { name: choice }).getByRole("button", { name: action })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), choice).toBeLessThanOrEqual(0);
+  }
+  const restart = card.getByText("Do I need to restart NerdGram?");
+  expect((await restart.boundingBox())!.y).toBeGreaterThan((await choices.getByText("Have an authority sign one").boundingBox())!.y);
+  await expect(card.getByText("npm restart")).toBeHidden();
+  await choices.getByRole("radio", { name: "No browser warnings" }).check();
+  await choices.getByRole("button", { name: "Open the guide" }).click();
+  const guide = page.getByRole("dialog", { name: "Make your own CA and certificate" });
+  await expect(guide.getByRole("tab", { name: "macOS" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(guide).toHaveCount(0);
+  await expect(choices.getByRole("button", { name: "Open the guide" })).toBeFocused();
+});
+
 test("P9 an unfinished Git sync setup is named in the sidebar, and its link opens the card that finishes it", async ({ page, app }) => {
   await page.goto("/");
   await expect(page.getByRole("region", { name: "Tools" })).toBeVisible();
@@ -270,5 +300,18 @@ test.describe("in a Docker Compose container", () => {
     await card.getByText("Open it to your network", { exact: true }).click();
     await expect(card.getByText("NERDGRAM_LOOPBACK_PUBLISH").first()).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  });
+
+  test("P18 in Docker, the HTTPS card has the same choices with the steps for the host, and Quick setup is not available", async ({ page }) => {
+    await page.goto("/settings#https");
+    const card = page.locator("#https");
+    await expect(card.getByRole("radio", { name: "Quick setup" })).toBeDisabled();
+    await expect(card.getByText("Not available in Docker")).toBeVisible();
+    for (const [choice, key] of [["No browser warnings", "server.key"], ["I already have a certificate", "server.key"], ["Have an authority sign one", "request.key"]] as const) {
+      await card.getByRole("radio", { name: choice }).check();
+      await expect(card.getByRole("group", { name: choice })).toContainText(`NERDGRAM_TLS_KEY=/certs/${key}`);
+    }
+    await card.getByRole("button", { name: "Open the guide" }).click();
+    await expect(page.getByRole("dialog", { name: "Make a signing request" })).toContainText("request.csr");
   });
 });
