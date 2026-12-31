@@ -24,6 +24,11 @@ function sample(): RackElevationDocument {
 const places = (doc: RackElevationDocument) => doc.ports.map((port) => `${port.rack}/${port.device}/${port.name}`);
 const portWarnings = (doc: RackElevationDocument) => validateRackElevation(doc).filter((item) => item.table === "ports").map((item) => item.message);
 
+/** One device of the front picture, up to the next one. */
+function drawn(doc: RackElevationDocument, id: string): string {
+  return rackElevationSvg(doc).split(`data-device-id="${id}"`)[1]!.split("data-device-id=")[0]!.split("data-rack-id=")[0]!;
+}
+
 describe("port name patterns", () => {
   it.each([
     ["Gi1/0/1-3, Te1/1/1", ["Gi1/0/1", "Gi1/0/2", "Gi1/0/3", "Te1/1/1"]],
@@ -138,6 +143,54 @@ describe("rack elevation ports", () => {
     const found = findInDocument(parseFindQuery("vlan 105")!, { kind: "racks", path: "a.racks.json", name: "Lab", document: doc });
     expect(found?.matches[0]).toMatchObject({ where: "Port sw1 Gi1/0/1", field: "Tagged VLANs", target: { view: "ports", row: "i1" } });
     expect(rackElevationSvg(doc)).toContain("2 ports");
+  });
+
+  it("draws one mark for each recorded port, on any role, by status", () => {
+    let doc = sample();
+    doc.devices.push({ ...blankRow("devices", "d3"), rack: "R01", name: "fw1", position: "12", role: "Firewall" } as never);
+    for (const [name, status] of [["e1", "Active"], ["e2", "free"], ["e3", "Reserved"], ["e4", "Planned"], ["e5", "Failed"], ["e6", "Disabled"], ["e<7>", ""]] as const) {
+      doc = addDevicePorts(doc, { rack: "R01", device: "fw1" }, [name], { status }).document;
+    }
+    const fw = drawn(doc, "d3");
+    expect([...fw.matchAll(/data-port="(\w+)"/g)].map((match) => match[1])).toEqual(["active", "free", "reserved", "reserved", "failed", "other", "other"]);
+    expect(fw).toContain("<title>e4, Planned</title>");
+    expect(fw).toContain("<title>e&lt;7&gt;, no status</title>");
+    expect(fw).toContain("7 ports");
+    const key = rackElevationSvg(doc);
+    for (const label of ["Active", "Free", "Reserved or planned", "Failed", "Other or no status"]) expect(key).toContain(`>${label}</text>`);
+    expect(key).not.toContain(">None recorded</text>");
+  });
+
+  it("draws a faint pattern when no ports are recorded, and says so in the key", () => {
+    const doc = { ...sample(), ports: [] };
+    expect(drawn(doc, "d1")).toContain('data-ports="generic"');
+    expect(rackElevationSvg(doc)).not.toContain("data-port=");
+    expect(rackElevationSvg(doc)).toContain(">None recorded</text>");
+    doc.devices[0]!.role = "Firewall";
+    expect(drawn(doc, "d1")).not.toContain("data-port");
+    // The dashboard card is too small for ports.
+    expect(rackElevationSvg(sample(), { compact: true })).not.toContain("data-port");
+  });
+
+  it.each([1, 5, 24, 48, 50, 200])("keeps %i ports on a 1U device clear of its unit label", (count) => {
+    for (const role of ["Switch", "Patch panel"]) {
+      const doc = addDevicePorts({ ...sample(), ports: [] }, { rack: "R01", device: "sw1" }, expandPortNames(`1-${count}`).names, { status: "Active" }).document;
+      doc.devices[0]!.role = role;
+      const device = drawn(doc, "d1");
+      const label = /<text x="([\d.]+)"[^>]*text-anchor="end">U10</.exec(device);
+      const labelLeft = Number(label![1]) - 3 * 9 * 0.56;
+      const marks = [...device.matchAll(/data-port="active"><rect x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="([\d.]+)"/g)];
+      if (count === 200) {
+        expect(marks).toHaveLength(0);
+        expect(device).toContain(">200 ports</text>");
+        continue;
+      }
+      expect(marks).toHaveLength(count);
+      for (const [, x, , width] of marks) expect(Number(x) + Number(width)).toBeLessThan(labelLeft);
+      expect(new Set(marks.map(([, x, y]) => `${x},${y}`)).size).toBe(count);
+      const tops = marks.map((match) => Number(match[2]));
+      expect(Math.max(...tops) + Number(marks[0]![4]) - Math.min(...tops)).toBeLessThan(19);
+    }
   });
 
   it("ships templates without port warnings", () => {

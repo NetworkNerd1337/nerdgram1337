@@ -136,6 +136,7 @@ Take what the test looks for from the page, by its name or label, as a person wo
 | T12 | Impact view takes several things as one outage and drafts a change runbook. | |
 | T13 | A free port is found and reserved, and a device is placed in a gap that fits. | |
 | T14 | An edit made just as a save finishes stays in the editor. | |
+| T15 | The ports recorded on a device are drawn in the elevation by status. | |
 
 ## Pages and settings
 

@@ -432,3 +432,29 @@ test("T14 an edit made just as a save finishes stays in the editor", async ({ pa
   expect(file.steps.map((step) => step.status)).toEqual(tasks.map(() => "Done"));
   await expect(page).toHaveURL(/Swap%20core\.runbook\.json/);
 });
+
+test("T15 the ports recorded on a device are drawn in the elevation by status", async ({ page, app }) => {
+  const port = (id: string, device: string, name: string, status: string) => ({ id, rack: "R1", device, name, status });
+  await app.api("PUT", "/api/racks/file", {
+    path: "Hall.racks.json",
+    document: {
+      kind: "nerdgram.racks", version: 1, name: "Hall", fields: {}, racks: [{ id: "r1", name: "R1", heightU: "10" }],
+      devices: [
+        { id: "d1", rack: "R1", name: "lab-fw", role: "Firewall", position: "3", heightU: "1" },
+        { id: "d2", rack: "R1", name: "lab-sw", role: "Switch", position: "5", heightU: "1" },
+      ],
+      ports: [port("p1", "lab-fw", "eth1", "Active"), port("p2", "lab-fw", "eth2", "Free"), port("p3", "lab-fw", "eth3", "Failed")],
+    },
+  });
+  await page.goto("/tools/racks/edit/Hall.racks.json");
+  const picture = page.getByRole("img", { name: "Hall rack elevation" });
+  await expect(picture.locator('[data-device-id="d1"] [data-port]')).toHaveCount(3);
+  await expect(picture.locator('[data-port="failed"] title')).toHaveText("eth3, Failed");
+  await expect(picture.locator('[data-device-id="d2"] [data-ports="generic"]')).toBeVisible();
+  await expect(picture).toContainText("None recorded");
+  await page.getByRole("tab", { name: "Ports" }).click();
+  await cell(page, "Status", "Reserved");
+  await saved(page, app, "Hall.racks.json", "Reserved");
+  await page.getByRole("tab", { name: "Elevation" }).click();
+  await expect(picture.locator('[data-port="reserved"] title')).toHaveText("eth1, Reserved");
+});
