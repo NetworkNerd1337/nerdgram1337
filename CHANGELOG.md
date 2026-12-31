@@ -32,6 +32,7 @@ _No unreleased items._
 - **Fixed:** In **Settings**, **Git sync**, the link on the **Confirm on GitHub** card opens in a new tab, so the verification code stays in view. The new OAuth app page and the repository link open in a new tab too. (#1088)
 - **Fixed:** **Pull** in Git sync sends the changes that are still waiting. Before, a pull after a refused or failed push cleared the error and said that both sides match, although nothing was sent. **Waiting to send** now says **Yes** until the first push finishes, and a first sync that stops on an error is tried again without a restart. (#1092)
 - **Fixed:** Git sync works on macOS and Windows when a file or folder name differs from the repository only in capitals. Before, every pull stopped and the computer never sent its own files. The name now takes the repository's spelling, and different contents are a conflict to settle. See [Everyday use](docs/github-sync.md#everyday-use). (#1093)
+- **Fixed:** The server uses `ws` 8.23.4, which fixes two high-severity denial-of-service advisories (GHSA-8862-65x6-997w and GHSA-25qv-j4h4-x525). NerdGram1337 uses `ws` only to talk to the Chromium it starts itself. (#1114)
 
 ## 3.5.8 "Lodestar" - 2026-12-30
 
