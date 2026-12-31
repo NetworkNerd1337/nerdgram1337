@@ -517,8 +517,8 @@ describe("Docker GitHub sync settings", () => {
     const header = document.querySelector(".reference-top-left");
     expect(header?.querySelector("h1")?.textContent).toBe("Settings");
     expect(header?.querySelector("svg, img")).toBeNull();
-    expect(header?.textContent).not.toContain("Appearance, date and time");
-    expect(document.querySelector(".page-intro")?.textContent).toContain("Appearance, date and time format");
+    expect(header?.textContent).not.toContain("How NerdGram looks");
+    expect(document.querySelector(".page-intro")?.textContent).toContain("How NerdGram looks");
     const fold = [...document.querySelectorAll(".settings-nav .tree-fold-button")].map((button) => button.textContent);
     expect(fold).toEqual(["Expand all", "Collapse all"]);
     await act(async () => {
@@ -529,30 +529,48 @@ describe("Docker GitHub sync settings", () => {
     expect(cards.every((card) => !card.classList.contains("is-collapsed"))).toBe(true);
   });
 
+  it("puts the cards in four groups, and the links along the top in the same groups and order", async () => {
+    await render(<SettingsPage />);
+    const groups = [...document.querySelectorAll(".settings-group")].map((group) => ({
+      title: group.querySelector("h2")?.textContent,
+      cards: [...group.querySelectorAll(".settings-card")].map((card) => [card.id, card.querySelector(".settings-card-title")?.textContent]),
+    }));
+    expect(groups.map((group) => group.title)).toEqual(["Look and feel", "Files and sync", "Network and security", "This app"]);
+    expect(groups.flatMap((group) => group.cards)).toHaveLength(document.querySelectorAll(".settings-card").length);
+    const links = [...document.querySelectorAll(".settings-nav-group")].map((group) => ({
+      title: group.querySelector(".settings-nav-group-label")?.textContent,
+      cards: [...group.querySelectorAll("a")].map((link) => [link.getAttribute("href")?.slice(1), link.getAttribute("aria-label")]),
+    }));
+    // Some cards are mocked away in this file. The browser test P16 compares all of them.
+    const shown = links.map((group) => ({ ...group, cards: group.cards.filter(([id]) => document.getElementById(id ?? "")) }));
+    expect(shown).toEqual(groups);
+    expect(links[2]?.cards.slice(1, 3)).toEqual([["https", "HTTPS for NerdGram"], ["trusted-servers", "Servers NerdGram trusts"]]);
+  });
+
   it("uses short jump labels with the full card title as the accessible name", async () => {
     await render(<SettingsPage />);
     const links = [...document.querySelectorAll<HTMLAnchorElement>(".settings-nav-links a")];
     expect(links.map((link) => link.textContent?.trim())).toEqual([
-      "Data",
       "Look",
       "Dates",
       "Presets",
+      "Data",
+      "Folder",
+      "Backups",
+      "Sync",
       "Address",
       "HTTPS",
       "Trusted",
-      "Folder",
-      "Name",
       "Tokens",
+      "Name",
       "Checks",
       "Bookmarks",
       "Shortcut",
       "Updates",
-      "Backups",
-      "Sync",
     ]);
-    expect(links[0]?.getAttribute("aria-label")).toBe("Data folder");
-    expect(links[0]?.getAttribute("title")).toBe("Data folder");
-    expect(links.at(-1)?.getAttribute("aria-label")).toBe("Git sync");
+    expect(links[0]?.getAttribute("aria-label")).toBe("Appearance");
+    expect(links[0]?.getAttribute("title")).toBe("Appearance");
+    expect(links.at(-1)?.getAttribute("aria-label")).toBe("App updates");
     expect([...document.querySelectorAll("button")].some((button) => button.textContent === "Expand all")).toBe(true);
     expect([...document.querySelectorAll("button")].some((button) => button.textContent === "Collapse all")).toBe(true);
     const css = readFileSync(resolve("src/index.css"), "utf8");

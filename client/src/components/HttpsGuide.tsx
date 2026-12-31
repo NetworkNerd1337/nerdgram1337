@@ -167,7 +167,7 @@ export function HttpsGuide({ docker = false, byHand = docker, onClose }: { docke
               </Step>
               <Step title={docker ? "Give the files to the container" : "Upload them in Settings, HTTPS"}>
                 {docker ? (
-                  <p>Mount the folder, set the variables, then replace the container. Stop and start is not enough. The HTTPS card has the commands. <DocsLink href="/docs/docs/https.md#docker">HTTPS in Docker</DocsLink></p>
+                  <p>Mount the folder, set the variables, then replace the container. Stop and start is not enough. <strong>HTTPS for NerdGram</strong> has the commands. <DocsLink href="/docs/docs/https.md#docker">HTTPS in Docker</DocsLink></p>
                 ) : (
                   <p>Under What do you have, pick <strong>{windows ? "One PFX file with both" : "A certificate and a private key"}</strong>.{windows ? " Then type the password you chose." : ""} HTTPS starts at once, without a restart.</p>
                 )}

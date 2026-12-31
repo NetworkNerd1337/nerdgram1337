@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useLocation } from "react-router-dom";
 import { ApiError, api } from "../api";
 import { HeaderActions } from "../components/HeaderActions";
@@ -41,24 +41,67 @@ import { useDateTimeFormat } from "../hooks/useDateTimeFormat";
 
 const DOCS = "/docs/docs/github-sync.md";
 
-const SETTINGS_LINKS = [
-  ["data-folder", "Data", "Data folder"],
-  ["appearance", "Look", "Appearance"],
-  ["date-time", "Dates", "Date and time"],
-  ["style-presets", "Presets", "Style presets"],
-  ["host", "Address", "Address and port"],
-  ["https", "HTTPS", "HTTPS"],
-  ["trusted-servers", "Trusted", "Trusted servers"],
-  ["diagram-folder", "Folder", "Diagram folder"],
-  ["instance", "Name", "Instance name"],
-  ["tokens", "Tokens", "Automation tokens"],
-  ["diagram-checks", "Checks", "Diagram checks"],
-  ["bookmarks", "Bookmarks", "Bookmarks"],
-  ["shortcut", "Shortcut", "Shortcut"],
-  ["app-updates", "Updates", "App updates"],
-  ["backups", "Backups", "Backups"],
-  ["github-sync", "Sync", "Git sync"],
+/** The groups on the page, and the same groups in the links along the top: card id, short label, card title. */
+const SETTINGS_GROUPS = [
+  {
+    id: "look",
+    title: "Look and feel",
+    links: [
+      ["appearance", "Look", "Appearance"],
+      ["date-time", "Dates", "Date and time format"],
+      ["style-presets", "Presets", "Style presets"],
+    ],
+  },
+  {
+    id: "files",
+    title: "Files and sync",
+    links: [
+      ["data-folder", "Data", "Data folder"],
+      ["diagram-folder", "Folder", "Diagram folder"],
+      ["backups", "Backups", "Backups"],
+      ["github-sync", "Sync", "Git sync"],
+    ],
+  },
+  {
+    id: "network",
+    title: "Network and security",
+    links: [
+      ["host", "Address", "Address and port"],
+      ["https", "HTTPS", "HTTPS for NerdGram"],
+      ["trusted-servers", "Trusted", "Servers NerdGram trusts"],
+      ["tokens", "Tokens", "Automation tokens"],
+    ],
+  },
+  {
+    id: "app",
+    title: "This app",
+    links: [
+      ["instance", "Name", "Instance name"],
+      ["diagram-checks", "Checks", "Diagram checks"],
+      ["bookmarks", "Bookmarks", "Bookmarks"],
+      ["shortcut", "Shortcut", "Shortcut"],
+      ["app-updates", "Updates", "App updates"],
+    ],
+  },
 ] as const;
+
+type SettingsGroupId = (typeof SETTINGS_GROUPS)[number]["id"];
+
+function settingsCardIds(): string[] {
+  return SETTINGS_GROUPS.flatMap((group) => group.links.map(([id]) => id));
+}
+
+function SettingsGroup({ id, children }: { id: SettingsGroupId; children: ReactNode }) {
+  const headingId = `settings-group-${id}`;
+  return (
+    <section className="settings-group" aria-labelledby={headingId}>
+      <h2 className="settings-group-heading" id={headingId}>
+        {SETTINGS_GROUPS.find((group) => group.id === id)?.title}
+      </h2>
+      {children}
+    </section>
+  );
+}
 
 function syncCli(docker: boolean, args: string): string {
   const command = `nerdgram ${args}`;
@@ -67,7 +110,7 @@ function syncCli(docker: boolean, args: string): string {
 
 function SettingsAnchorBar() {
   const cards = useSettingsCards();
-  const ids = SETTINGS_LINKS.map(([id]) => id);
+  const ids = settingsCardIds();
   const strip = useRef<HTMLDivElement>(null);
   const current = cards?.spyId ?? null;
 
@@ -93,24 +136,31 @@ function SettingsAnchorBar() {
         </button>
       </div>
       <div className="settings-nav-links" ref={strip}>
-        {SETTINGS_LINKS.map(([id, label, title]) => (
-          <a
-            key={id}
-            href={`#${id}`}
-            aria-label={title}
-            title={title}
-            aria-current={cards?.spyId === id ? "true" : undefined}
-            onClick={(event) => {
-              event.preventDefault();
-              cards?.focus(id);
-              window.history.replaceState(null, "", `#${id}`);
-            }}
-            onFocus={(event) => {
-              event.currentTarget.scrollIntoView({ block: "nearest", inline: "nearest" });
-            }}
-          >
-            {label}
-          </a>
+        {SETTINGS_GROUPS.map((group) => (
+          <div key={group.id} className="settings-nav-group" role="group" aria-labelledby={`settings-nav-${group.id}`}>
+            <span className="settings-nav-group-label" id={`settings-nav-${group.id}`}>{group.title}</span>
+            <div className="settings-nav-group-links">
+                {group.links.map(([id, label, title]) => (
+                  <a
+                    key={id}
+                    href={`#${id}`}
+                    aria-label={title}
+                    title={title}
+                    aria-current={cards?.spyId === id ? "true" : undefined}
+                    onClick={(event) => {
+                      event.preventDefault();
+                      cards?.focus(id);
+                      window.history.replaceState(null, "", `#${id}`);
+                    }}
+                    onFocus={(event) => {
+                      event.currentTarget.scrollIntoView({ block: "nearest", inline: "nearest" });
+                    }}
+                  >
+                    {label}
+                  </a>
+                ))}
+            </div>
+          </div>
         ))}
       </div>
     </nav>
@@ -148,7 +198,7 @@ function ServerStart({
   const open = status.repo?.private === false;
   return (
     <section className="sync-card" id={SYNC_FINISH_ID} tabIndex={-1} aria-labelledby="sync-finish-heading" data-testid="git-server-start">
-      <h2 id="sync-finish-heading">Start syncing</h2>
+      <h3 id="sync-finish-heading">Start syncing</h3>
       <p>
         Signed in to <strong>{status.place}</strong>.{" "}
         {status.tokenSource === "env"
@@ -500,7 +550,7 @@ export function SettingsPage() {
   const syncCopy = status ? githubSyncStatusCopy(status) : null;
 
   return (
-    <SettingsCardsProvider ids={SETTINGS_LINKS.map(([id]) => id)} initialHash={hash}>
+    <SettingsCardsProvider ids={settingsCardIds()} initialHash={hash}>
     <WorkspaceShell docs="settings" width={sidebar} sidebar={<WorkspaceSidebar />}>
     <div className="reference-layout settings-screen">
       <header className="reference-top">
@@ -510,32 +560,22 @@ export function SettingsPage() {
         <HeaderActions className="reference-top-actions header-actions" docs="settings" backToDashboard />
       </header>
       <p className="page-intro">
-        Appearance, date and time format, style presets, the address and port, HTTPS, trusted servers, the diagram folder, the instance name, automation tokens, diagram checks, bookmarks, a desktop or Home Screen shortcut, app updates, backups, and Git sync.
+        How NerdGram looks, where your files are kept and copied, who can connect, and this app itself. Select a card to open it.
       </p>
       <SettingsAnchorBar />
 
       <main className="sync-page">
+        <SettingsGroup id="look">
         <SettingsColumns>
-        <DataFolderSettings />
         <AppearanceSettings />
         <DateTimeFormatSettings />
         <StylePresetsSettings />
-        <HostSettings />
-        <HttpsSettings />
-        <TrustedServersSettings />
+        </SettingsColumns>
+        </SettingsGroup>
+        <SettingsGroup id="files">
+        <SettingsColumns>
+        <DataFolderSettings />
         <DiagramFolderSettings githubSync={status?.enabled === true} />
-        <InstanceSettings />
-        <TokenSettings />
-        <LintSettings />
-        <BookmarkManager />
-        <ShortcutSettings />
-        <SettingsCard id="app-updates" title="App updates" summary="Checks GitHub for a newer stable release.">
-          <p>
-            Version checks are separate from Git sync. The sync token is not used. The server
-            asks the public GitHub releases API whether a newer stable version of NerdGram exists.
-          </p>
-          <UpdateSettingsFields />
-        </SettingsCard>
         </SettingsColumns>
         <BackupSettings localPeer={localPeer} docker={docker} />
         <SettingsCard id="github-sync" title="Git sync" summary={syncCopy?.label ?? "Optional copy of the library in a private repository."} badge={status?.enabled && status.network ? "Open to a network" : null}>
@@ -668,7 +708,7 @@ export function SettingsPage() {
 
         {status?.device && syncLocal === true ? (
           <section className="sync-card">
-            <h2>Confirm on {place}</h2>
+            <h3>Confirm on {place}</h3>
             <p>
               Open <DocsLink href={status.device.verificationUri}>{status.device.verificationUri}</DocsLink> and
               enter this code. NerdGram never sends the code to the page as a token.
@@ -695,7 +735,7 @@ export function SettingsPage() {
 
         {status?.tokenSource && !status.enabled && !onServer && !(choosing && where === "git") ? (
           <section className="sync-card" id={SYNC_FINISH_ID} tabIndex={-1} aria-labelledby="sync-finish-heading">
-            <h2 id="sync-finish-heading">Choose the repository</h2>
+            <h3 id="sync-finish-heading">Choose the repository</h3>
             <p>
               {status.login ? `Signed in as ${status.login}. ` : ""}
               {status.tokenSource === "env"
@@ -794,7 +834,7 @@ export function SettingsPage() {
 
         {status?.enabled && status.documents === null ? (
           <section className="sync-card" data-testid="sync-documents-ask">
-            <h2>Back up your other documents too?</h2>
+            <h3>Back up your other documents too?</h3>
             <p>
               Git sync can now copy cable maps, circuit inventories, change runbooks, rack elevations, and IP and
               VLAN plans.{" "}
@@ -816,7 +856,7 @@ export function SettingsPage() {
 
         {status?.enabled ? (
           <section className="sync-card">
-            <h2>Status</h2>
+            <h3>Status</h3>
             <dl className="sync-grid">
               <div>
                 <dt>Account</dt>
@@ -970,11 +1010,11 @@ export function SettingsPage() {
 
         {status && status.conflicts.length > 0 ? (
           <section className="sync-card" id={SYNC_CONFLICTS_ID} tabIndex={-1} aria-labelledby="sync-conflicts-heading">
-            <h2 id="sync-conflicts-heading">Conflicts</h2>
+            <h3 id="sync-conflicts-heading">Conflicts</h3>
             <p>{status.autoPull ? "Automatic pull is paused, and starts again after the last choice. " : ""}Nothing is overwritten until you choose. An open editor is left as it is.</p>
             {status.conflicts.map((conflict) => (
               <article key={conflict.path} className="sync-conflict">
-                <h3>{conflict.path}</h3>
+                <h4>{conflict.path}</h4>
                 <p>
                   {syncConflictText(conflict, place)}
                 </p>
@@ -1024,6 +1064,30 @@ export function SettingsPage() {
             ))}
           </section>
         ) : null}
+        </SettingsGroup>
+        <SettingsGroup id="network">
+        <SettingsColumns>
+        <HostSettings />
+        <HttpsSettings />
+        <TrustedServersSettings />
+        <TokenSettings />
+        </SettingsColumns>
+        </SettingsGroup>
+        <SettingsGroup id="app">
+        <SettingsColumns>
+        <InstanceSettings />
+        <LintSettings />
+        <BookmarkManager />
+        <ShortcutSettings />
+        <SettingsCard id="app-updates" title="App updates" summary="Checks GitHub for a newer stable release.">
+          <p>
+            Version checks are separate from Git sync. The sync token is not used. The server
+            asks the public GitHub releases API whether a newer stable version of NerdGram exists.
+          </p>
+          <UpdateSettingsFields />
+        </SettingsCard>
+        </SettingsColumns>
+        </SettingsGroup>
       </main>
 
       {disconnectOpen ? (

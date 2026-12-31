@@ -79,7 +79,7 @@ function NamesToAllow({ names }: { names: readonly string[] }) {
     <div className="https-note" role="note">
       NerdGram does not answer to {names.join(", ")} yet. To use {names.length === 1 ? "it" : "them"}, add{" "}
       {names.length === 1 ? "it" : "each"} to <code>NERDGRAM_ALLOWED_HOSTS</code> and its <code>https://</code> address to{" "}
-      <code>NERDGRAM_CORS_ORIGINS</code>, then follow <strong>How to restart NerdGram</strong> in the HTTPS card.
+      <code>NERDGRAM_CORS_ORIGINS</code>, then follow <strong>How to restart NerdGram</strong> under <strong>HTTPS for NerdGram</strong>.
     </div>
   );
 }
@@ -325,7 +325,7 @@ export function HttpsSettings({ goTo = openAddress }: { goTo?: (href: string) =>
   return (
     <SettingsCard
       id="https"
-      title="HTTPS"
+      title="HTTPS for NerdGram"
       summary={active && copy ? copy.label : "Encrypt the web UI, the API, and MCP with your certificate."}
       badge={status?.certificate?.expired ? "Expired" : status?.certificate?.expiresSoon && !renewsItself(status) ? "Expires soon" : null}
     >
@@ -463,7 +463,7 @@ export function HttpsSettings({ goTo = openAddress }: { goTo?: (href: string) =>
           </div>
           <p className="https-help">
             These files are for NerdGram's own certificate. To trust another server, such as a company Git server, use{" "}
-            <Link to="#trusted-servers">Trusted servers</Link>.
+            <Link to="#trusted-servers">Servers NerdGram trusts</Link>.
           </p>
           <label htmlFor={`${ids}-password`}>{kind === "pfx" ? "PFX password" : "Private key password, if it has one"}</label>
           <input id={`${ids}-password`} type="password" autoComplete="off" value={password} disabled={busy} onChange={(event) => setPassword(event.target.value)} />

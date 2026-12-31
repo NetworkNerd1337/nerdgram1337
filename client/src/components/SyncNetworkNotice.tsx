@@ -129,29 +129,29 @@ export function SyncNetworkNotice({ access, place, docker }: { access: NetworkAc
     <div className="sync-network" id={SYNC_NETWORK_ID} ref={notice} tabIndex={-1} role="group" aria-labelledby="sync-network-heading" data-testid="sync-network">
       <WarningIcon />
       <div className="sync-network-text">
-        <h3 id="sync-network-heading">NerdGram is open to a network, and Git sync is on</h3>
+        <h4 id="sync-network-heading">NerdGram is open to a network, and Git sync is on</h4>
         <p>
           It can be opened at <Addresses access={access} />. NerdGram has no login, so this applies to anyone who can reach it there.
         </p>
         <div className="sync-network-lists">
           <div>
-            <h4>They can</h4>
+            <h5>They can</h5>
             <ul>
               <li>Change, rename, or delete files. Git sync sends that to {place}, and other computers pull it.</li>
               <li>Pull, turn <strong>Pull automatically</strong> on or off, and choose which copy to keep in a conflict.</li>
             </ul>
           </div>
           <div>
-            <h4>They cannot</h4>
+            <h5>They cannot</h5>
             <ul>
               <li>Sign in, disconnect, or change to a different repository.</li>
               <li>See the sign-in token.</li>
             </ul>
           </div>
         </div>
-        <h4>To open it on this computer only</h4>
+        <h5>To open it on this computer only</h5>
         <HowToClose access={access} docker={docker} />
-        <h4>To keep it open</h4>
+        <h5>To keep it open</h5>
         <p>
           Use a network you trust, and limit the port with a firewall. Git sync keeps running until you disconnect it.{" "}
           <DocsLink href={GUIDE}>Git sync on a network</DocsLink>

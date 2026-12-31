@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { api } from "../api";
 import { useDateTimeFormat } from "../hooks/useDateTimeFormat";
 import { confirmChoice } from "../lib/confirmChoice";
@@ -125,7 +126,7 @@ export function TrustedServersSettings() {
   return (
     <SettingsCard
       id="trusted-servers"
-      title="Trusted servers"
+      title="Servers NerdGram trusts"
       summary={certificates.length > 0 ? countText(certificates.length) : "Certificates of servers that NerdGram connects to."}
       badge={expired ? "Expired" : null}
     >
@@ -133,7 +134,7 @@ export function TrustedServersSettings() {
         NerdGram checks the certificate of each server it connects to, such as a Git server. Public certificates work
         already. Add one here for a server with a private or self-signed certificate. <DocsLink href={DOCS}>About trusted servers</DocsLink>
       </p>
-      <p className="https-help">This is not the certificate of NerdGram itself. That one is in the HTTPS card.</p>
+      <p className="https-help">This is not the certificate of NerdGram itself. That one is under <Link to="#https">HTTPS for NerdGram</Link>.</p>
       {error ? <div className="error-banner" role="alert">{error}</div> : null}
       {notice ? <div className="status-banner" role="status">{notice}</div> : null}
       {status?.problem ? <div className="error-banner" role="alert">{status.problem}</div> : null}

@@ -38,6 +38,14 @@ function writeStored(value: Record<string, boolean>) {
   }
 }
 
+/** On a narrow window the app bar is stuck to the top of the page, so the links stick under it. */
+function writeBarSizes(bar: HTMLElement): void {
+  const appBar = document.querySelector<HTMLElement>(".narrow-app-bar")?.offsetHeight ?? 0;
+  const root = document.documentElement.style;
+  root.setProperty("--settings-nav-top", `${appBar}px`);
+  root.setProperty("--settings-nav-height", `${appBar + Math.ceil(bar.getBoundingClientRect().height) + 8}px`);
+}
+
 export function SettingsCardsProvider({
   ids,
   initialHash = "",
@@ -70,9 +78,8 @@ export function SettingsCardsProvider({
     const bar = document.querySelector(".settings-nav");
     const header = document.getElementById(id)?.querySelector(".settings-card-heading");
     if (!(header instanceof HTMLElement)) return false;
-    const barHeight = bar instanceof HTMLElement ? bar.getBoundingClientRect().height : 0;
     const barBottom = bar instanceof HTMLElement ? bar.getBoundingClientRect().bottom : 0;
-    document.documentElement.style.setProperty("--settings-nav-height", `${Math.ceil(barHeight) + 8}px`);
+    if (bar instanceof HTMLElement) writeBarSizes(bar);
     const scrolling = document.scrollingElement ?? document.documentElement;
     const scrollTop = window.scrollY || scrolling.scrollTop;
     const maxScroll = Math.max(0, scrolling.scrollHeight - window.innerHeight);
@@ -175,13 +182,12 @@ export function SettingsCardsProvider({
   useEffect(() => {
     const bar = document.querySelector(".settings-nav");
     if (!(bar instanceof HTMLElement) || typeof ResizeObserver === "undefined") return;
-    const apply = () => {
-      const height = Math.ceil(bar.getBoundingClientRect().height) + 8;
-      document.documentElement.style.setProperty("--settings-nav-height", `${height}px`);
-    };
+    const apply = () => writeBarSizes(bar);
     apply();
     const observer = new ResizeObserver(apply);
     observer.observe(bar);
+    const appBar = document.querySelector(".narrow-app-bar");
+    if (appBar) observer.observe(appBar);
     return () => observer.disconnect();
   }, []);
 
@@ -303,7 +309,7 @@ export function SettingsCard({
       onDrop={onDrop}
       onClick={() => cards?.activate(id)}
     >
-      <h2 className="settings-card-heading">
+      <h3 className="settings-card-heading">
         <button
           type="button"
           className="settings-card-toggle"
@@ -325,7 +331,7 @@ export function SettingsCard({
           {badge ? <span className="settings-card-badge">{badge}</span> : null}
           <span className="settings-card-summary">{summary}</span>
         </button>
-      </h2>
+      </h3>
       <div id={panelId} hidden={!open}>
         {children}
       </div>

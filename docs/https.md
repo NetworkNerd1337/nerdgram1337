@@ -44,11 +44,11 @@ Settings has two cards for certificates. They work in opposite directions.
 
 | You want to | Where | What to add |
 | --- | --- | --- |
-| Have browsers, scripts, and MCP clients connect to NerdGram over HTTPS | **HTTPS** | NerdGram's own certificate, its private key, and the CA that signed it |
-| Have NerdGram connect to another server that has a private or self-signed certificate | **Trusted servers** | The other server's certificate, or the CA that signed it. Never a private key |
+| Have browsers, scripts, and MCP clients connect to NerdGram over HTTPS | **HTTPS for NerdGram** | NerdGram's own certificate, its private key, and the CA that signed it |
+| Have NerdGram connect to another server that has a private or self-signed certificate | **Servers NerdGram trusts** | The other server's certificate, or the CA that signed it. Never a private key |
 | Have a browser or another program stop warning about NerdGram | On that device, not in NerdGram | The CA from the first row, or the certificate from **Download the certificate** |
 
-**The CA certificate box in the HTTPS card is only for NerdGram's own certificate.** A CA added there does not make NerdGram trust other servers. When one company CA signed both, add it in both cards.
+**The CA certificate box under HTTPS for NerdGram is only for NerdGram's own certificate.** A CA added there does not make NerdGram trust other servers. When one company CA signed both, add it in both cards.
 
 For the last row, see [Trust the CA on each device](#trust-the-ca-on-each-device) for browsers and [Clients](#clients) for programs. A program that connects to NerdGram, such as a monitoring tool, decides for itself what it trusts.
 
@@ -90,9 +90,9 @@ Connections use TLS 1.2 or 1.3. The browser and NerdGram agree on the cipher, fr
 
 ## Turn it on in Settings
 
-![The HTTPS card in Settings, with a box for the identity certificate, the private key, and the CA certificate.](images/https-settings.png)
+![The HTTPS for NerdGram card in Settings, with a box for the identity certificate, the private key, and the CA certificate.](images/https-settings.png)
 
-1. On the NerdGram machine, open NerdGram at `localhost` or `127.0.0.1`, then **Settings**, **HTTPS**. Another computer can see the status there, but not change it.
+1. On the NerdGram machine, open NerdGram at `localhost` or `127.0.0.1`, then **Settings**, **HTTPS for NerdGram**. Another computer can see the status there, but not change it.
 2. Choose the identity certificate, the private key, and the CA certificate. Or choose **One PFX file with both**, and type its password.
 3. Select **Check and turn on**. NerdGram checks the files, then shows who the certificate is for, which names it covers, and when it ends. Nothing has changed yet.
 4. Confirm. HTTPS starts at once, without a restart, and the page moves to `https://`.
@@ -107,9 +107,9 @@ NerdGram keeps its copy in the `https` folder beside its own settings file, read
 
 NerdGram can make a self-signed certificate, with nothing to upload and no commands to run.
 
-![The HTTPS card with Let NerdGram make one selected, a box for names and addresses, a key size, and Renew automatically.](images/https-generate.png)
+![The HTTPS for NerdGram card with Let NerdGram make one selected, a box for names and addresses, a key size, and Renew automatically.](images/https-generate.png)
 
-1. On the NerdGram machine, open **Settings**, **HTTPS**, and choose **Nothing. Let NerdGram make one**.
+1. On the NerdGram machine, open **Settings**, **HTTPS for NerdGram**, and choose **Nothing. Let NerdGram make one**.
 2. Type the names and addresses people use to open NerdGram. Leave the box empty for this machine only. `localhost`, `127.0.0.1`, and `::1` are always included.
 3. Choose the key size. RSA 4096 is the default. 8192 can take a minute or more to make.
 4. To have NerdGram renew it for you, select **Renew automatically**. It is off unless you choose it. See [Automatic renewal](#automatic-renewal).
@@ -131,9 +131,9 @@ In Docker, make the certificate on the host. See [Docker](#docker).
 
 A public authority, or your company's CA, signs a certificate from a **certificate signing request** (CSR). NerdGram can make the request, keep its private key, and install the certificate that comes back.
 
-![The HTTPS card with a signing request that waits for its certificate, buttons to download, copy, and delete it, and boxes for the signed certificate and the CA chain.](images/https-request.png)
+![The HTTPS for NerdGram card with a signing request that waits for its certificate, buttons to download, copy, and delete it, and boxes for the signed certificate and the CA chain.](images/https-request.png)
 
-1. On the NerdGram machine, open **Settings**, **HTTPS**, and choose **Nothing yet. Create a signing request (CSR)**. When HTTPS is already on, select **Replace certificate** first.
+1. On the NerdGram machine, open **Settings**, **HTTPS for NerdGram**, and choose **Nothing yet. Create a signing request (CSR)**. When HTTPS is already on, select **Replace certificate** first.
 2. Type the names and addresses people use to open NerdGram. Nothing is added for you. Public authorities refuse `localhost`, private addresses such as `192.168.1.10`, and internal names. A company CA may accept them.
 3. Choose the key size. RSA 4096 is the default. Many public authorities refuse 8192. Fill in the organization, city, state, and country only when your authority asks for them.
 4. Select **Create signing request**. Then select **Download CSR**, or **Copy CSR**, and give it to your authority. It holds no secret.
@@ -196,7 +196,7 @@ Send `request.csr` to the authority, and keep `request.key`. Use the certificate
 
 If your company issues certificates, send it a [signing request](#have-an-authority-sign-one). Or ask for a server certificate for this machine, its private key, and the CA certificate, and go to [Turn it on in Settings](#turn-it-on-in-settings).
 
-Otherwise the operating system can make one. Select **How to get a certificate** in the HTTPS card. The guide puts your own names and the key size in the command, and has a button to copy it.
+Otherwise the operating system can make one. Select **How to get a certificate** under **HTTPS for NerdGram**. The guide puts your own names and the key size in the command, and has a button to copy it.
 
 ![The certificate guide, with tabs for macOS, Windows, and Linux, and numbered steps.](images/https-guide.png)
 
@@ -247,7 +247,7 @@ echo "Done. The files are in ~/nerdgram-https"
 ```
 
 3. The files are in the `nerdgram-https` folder in your home folder. `open ~/nerdgram-https` shows it on macOS, and `xdg-open ~/nerdgram-https` on Linux.
-4. In the HTTPS card, choose **A certificate and a private key**, and add the files.
+4. Under **HTTPS for NerdGram**, choose **A certificate and a private key**, and add the files.
 
 | File | Where it goes |
 | --- | --- |
@@ -279,7 +279,7 @@ Write-Host "Done. The files are in $dir"
 ```
 
 3. The files are in the `nerdgram-https` folder in your user folder. `explorer "$HOME\nerdgram-https"` shows it.
-4. In the HTTPS card, choose **One PFX file with both**, add the files, and type the password you chose.
+4. Under **HTTPS for NerdGram**, choose **One PFX file with both**, add the files, and type the password you chose.
 
 | File | Where it goes |
 | --- | --- |
@@ -330,9 +330,9 @@ Chrome and Firefox on Linux keep their own list. Import the CA certificate in th
 
 ## Use a DNS name
 
-NerdGram answers only to addresses it knows, over HTTP and HTTPS alike. `localhost` and the machine's own addresses are known when Host lets NerdGram use them. A DNS name in the certificate is not known by itself. The HTTPS card lists the ones that are missing.
+NerdGram answers only to addresses it knows, over HTTP and HTTPS alike. `localhost` and the machine's own addresses are known when Host lets NerdGram use them. A DNS name in the certificate is not known by itself. The **HTTPS for NerdGram** card lists the ones that are missing.
 
-Add the name to `NERDGRAM_ALLOWED_HOSTS`, and its `https://` address to `NERDGRAM_CORS_ORIGINS`. Then [restart NerdGram](#restart-nerdgram). The HTTPS card has these lines filled in with your names.
+Add the name to `NERDGRAM_ALLOWED_HOSTS`, and its `https://` address to `NERDGRAM_CORS_ORIGINS`. Then [restart NerdGram](#restart-nerdgram). The **HTTPS for NerdGram** card has these lines filled in with your names.
 
 ```bash
 NERDGRAM_ALLOWED_HOSTS=nerdgram.example \
@@ -399,7 +399,7 @@ The certificate names the address people use for the host, not the container. Th
 
 ## Restart NerdGram
 
-Most certificate changes need no restart. The HTTPS card says so under **Do I need to restart NerdGram?**, with commands for the way this NerdGram runs. It opens by itself when a restart is needed.
+Most certificate changes need no restart. The **HTTPS for NerdGram** card says so under **Do I need to restart NerdGram?**, with commands for the way this NerdGram runs. It opens by itself when a restart is needed.
 
 | What changed | Node | Docker |
 | --- | --- | --- |
@@ -462,7 +462,7 @@ An expired certificate keeps serving, and browsers show a warning. NerdGram neve
 
 ### Automatic renewal
 
-**Renew automatically** is a checkbox in **Settings**, **HTTPS**, for a certificate that NerdGram made. It is off by default. Choose it when you make the certificate, or at any time later on the NerdGram machine.
+**Renew automatically** is a checkbox in **Settings**, **HTTPS for NerdGram**, for a certificate that NerdGram made. It is off by default. Choose it when you make the certificate, or at any time later on the NerdGram machine.
 
 With it on, NerdGram makes the next certificate 10 days before the current one ends. It keeps the names and key size, lasts two more years, and starts working without a restart. The card shows the renewal date. If NerdGram was not running that day, it renews when it starts.
 
@@ -510,9 +510,9 @@ If you give NerdGram a certificate that a CA signed, it says which CA to add ins
 
 ### Add it in Settings
 
-![The Trusted servers card with one certificate authority and one server, each with a Remove button.](images/trusted-servers.png)
+![The Servers NerdGram trusts card with one certificate authority and one server, each with a Remove button.](images/trusted-servers.png)
 
-1. On the NerdGram machine, open NerdGram at `localhost` or `127.0.0.1`, then **Settings**, **Trusted servers**.
+1. On the NerdGram machine, open NerdGram at `localhost` or `127.0.0.1`, then **Settings**, **Servers NerdGram trusts**.
 2. Select **Add a certificate**, or drop the file on it. Nothing has changed yet.
 3. Compare the SHA-256 fingerprint with the one you were given. If they differ, cancel.
 4. Select **Trust**. It works at once, without a restart.
@@ -620,7 +620,7 @@ The `POST`, `PUT`, and `DELETE` routes work only on the NerdGram machine. Anothe
 
 ## When something is wrong
 
-**NerdGram does not trust another server.** Git sync says `NerdGram does not trust the certificate of` the server, or an update check names TLS inspection. Add the certificate in [Trusted servers](#trust-another-server), not in the HTTPS card. To see who signed it, run this and read the `issuer` line:
+**NerdGram does not trust another server.** Git sync says `NerdGram does not trust the certificate of` the server, or an update check names TLS inspection. Add the certificate in [Servers NerdGram trusts](#trust-another-server), not under **HTTPS for NerdGram**. To see who signed it, run this and read the `issuer` line:
 
 ```bash
 openssl s_client -connect git.example.com:443 -servername git.example.com </dev/null | openssl x509 -noout -subject -issuer -fingerprint -sha256
