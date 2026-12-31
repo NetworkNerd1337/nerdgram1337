@@ -41,6 +41,8 @@ That check starts with the socket address, so a different case or a trailing sla
 
 The container cannot check how its port is published. If the setting stays on while the port is open to a network, another computer can send a false `Host: 127.0.0.1` header, sign the library in to its own Git server, or disconnect yours. Remove the setting before you publish any other address. Another container that can reach this one on a Docker network is in the same position.
 
+While Git sync is connected and other computers can open NerdGram, the sidebar and **Settings** say so. Git sync keeps running. What counts as open, and what a container cannot detect, is in [When NerdGram is open to a network](github-sync.md#when-nerdgram-is-open-to-a-network).
+
 In Docker, that program is `docker exec nerdgram1337 nerdgram token` or `nerdgram sync login`. A token on `/api/v1` and `/mcp` does not stop someone who can reach the browser routes, and it does not stop software that is already running as you on this computer.
 
 The ways to share the library, with Git sync first, are in [Team use](team-use.md).

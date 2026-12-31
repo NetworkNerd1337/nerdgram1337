@@ -452,6 +452,22 @@ A browser on another computer can do the following. So can any browser when Nerd
 
 It cannot sign in, change the Client ID or the commit name, choose a public or different repository, or disconnect. Those answer **403** with code `local_only`. Use the command line on the NerdGram machine.
 
+### When NerdGram is open to a network
+
+Git sync keeps running when you restart NerdGram on a network address. NerdGram has no login, so anyone who can open that address can change your files, and Git sync sends those changes to the repository. Other computers then pull them. To undo a change, use **Trash**, version history, or the repository's history.
+
+While Git sync is connected and other computers can open NerdGram, you see:
+
+- **In the sidebar:** the **Git sync** card is highlighted, names the address, and links to the notice. **×** hides the highlight in that browser until the address changes.
+- **In Settings:** the **Git sync** card says what people there can and cannot do, and how to close it. This notice stays.
+
+| NerdGram counts as open when | To close it |
+| --- | --- |
+| **Host** in Settings, or `HOST`, is not a loopback address | Set it to `127.0.0.1`, then restart |
+| `NERDGRAM_ALLOWED_HOSTS` names another address, in Docker or behind a proxy | Remove the value, then restart. In Docker, also publish `127.0.0.1:8787:8787`. |
+
+**Docker cannot always tell.** A container does not see how its port is published. If you publish the port to a network without `NERDGRAM_ALLOWED_HOSTS`, or use host networking, there is no warning. Browsers on other computers are usually refused then, but a program that sends a false `Host` header is not.
+
 ## Disconnect
 
 Select **Disconnect** in Settings, or run `nerdgram sync disconnect`.

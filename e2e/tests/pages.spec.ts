@@ -166,3 +166,37 @@ test.describe("a container that does not say how it is published", () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
   });
 });
+
+test.describe("NerdGram on a network address, without Docker", () => {
+  // The same start as a container, bound to this machine's network address, but not one.
+  test.use({ container: { NERDGRAM_INSTALL: "git" } });
+
+  test("P13 Git sync on a network address highlights the sidebar card, and its link opens the notice in Settings, which fits a phone", async ({ page, app }) => {
+    await page.goto("/");
+    const card = page.getByRole("region", { name: "Git sync" });
+    await expect(page.getByRole("region", { name: "Tools" })).toBeVisible();
+    await expect(card).toHaveCount(0);
+    // A connection written after the start, so nothing here contacts GitHub.
+    await app.write(".meta/github-sync.json", JSON.stringify({ version: 1, enabled: true, login: "casey", owner: "casey", repo: "network", private: true, documents: true }));
+    await page.reload();
+    await expect(card).toContainText("Open to a network");
+    await card.getByRole("link", { name: "See what this allows" }).click();
+    const notice = page.getByRole("group", { name: "NerdGram is open to a network, and Git sync is on" });
+    await expect(notice).toBeFocused();
+    await expect(notice.getByRole("heading").first()).toBeInViewport();
+    await expect(notice).toContainText("HOST");
+    await page.setViewportSize({ width: 390, height: 844 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+    await page.setViewportSize({ width: 1280, height: 800 });
+
+    // Dismissing hides the highlight in the sidebar. The notice in Settings stays.
+    await page.goto("/");
+    await card.getByRole("button", { name: "Dismiss until the address changes" }).click();
+    await expect(card).not.toContainText("Open to a network");
+    await page.reload();
+    await expect(card.getByRole("button", { name: "Pull now" })).toBeVisible();
+    await expect(card).not.toContainText("Open to a network");
+    await page.goto("/settings#github-sync");
+    await expect(notice).toBeVisible();
+  });
+});

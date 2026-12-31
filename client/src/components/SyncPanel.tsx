@@ -1,10 +1,12 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api";
 import { useSyncSummary } from "../hooks/useSyncSummary";
 import { announceLibraryChange } from "../lib/libraryChange";
+import { clearSyncNetworkDismissal } from "../lib/syncNetwork";
 import { publishSyncStatus, SYNC_FINISH_PATH, syncPanelState } from "../lib/syncSummary";
 import type { SyncStatus } from "../types";
+import { SyncNetworkBrief, useSyncNetworkNotice } from "./SyncNetworkNotice";
 import { ToggleSwitch } from "./ToggleSwitch";
 
 /** Signed in, but nothing is copied yet. It has no close button: it goes away when the setup is finished or disconnected. */
@@ -42,6 +44,11 @@ export function SyncPanel() {
   const summary = useSyncSummary();
   const [busy, setBusy] = useState<"pull" | "auto" | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
+  const network = useSyncNetworkNotice(summary?.network ?? null);
+  const closed = summary !== null && !summary.network;
+  useEffect(() => {
+    if (closed) clearSyncNetworkDismissal();
+  }, [closed]);
   if (summary && !summary.enabled && summary.unfinished) return <SyncUnfinished place={summary.place} />;
   if (!summary?.enabled) return null;
 
@@ -64,11 +71,12 @@ export function SyncPanel() {
   const text = busy ? `Checking ${summary.place}…` : (failure ?? state.text);
   const tone = busy ? "wait" : failure ? "warn" : state.tone;
   return (
-    <section className="sync-panel" aria-labelledby="sync-panel-heading" data-testid="sync-panel">
+    <section className="sync-panel" aria-labelledby="sync-panel-heading" data-testid="sync-panel" data-network={network.show || undefined}>
       <h2 id="sync-panel-heading" className="sidebar-section-title">
         Git sync
       </h2>
       <div className="sync-panel-body">
+        {summary.network && network.show ? <SyncNetworkBrief access={summary.network} place={summary.place} onDismiss={network.dismiss} /> : null}
         <p className="sync-panel-state" data-tone={tone} role="status">
           <span className="sync-panel-dot" aria-hidden="true" />
           {state.to && !busy && !failure ? <Link to={state.to}>{text}</Link> : <span>{text}</span>}
