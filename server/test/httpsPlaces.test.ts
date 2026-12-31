@@ -95,10 +95,17 @@ describe("where HTTPS and trusted servers can be changed", () => {
     await closeServers(servers);
     return start(host);
   };
+  // The certificate signs itself, so trusting it checks that it names the address too.
+  const trusted = () => {
+    const mounted = process.env.NERDGRAM_TLS_CERT;
+    if (mounted) return fs.readFileSync(mounted);
+    const saved = JSON.parse(fs.readFileSync(savedCertificateFile(), "utf8")) as { certificate: string };
+    return Buffer.from(saved.certificate, "base64");
+  };
   const call = (scheme: "http" | "https", host: string, port: number, method: string, target: string, body?: unknown, extra: { from?: string; headers?: Record<string, string> } = {}) =>
     new Promise<{ status: number; body: Record<string, unknown> }>((resolve, reject) => {
       const req = (scheme === "https" ? https : http).request(
-        { host, port, method, path: target, agent: false, rejectUnauthorized: false, localAddress: extra.from, headers: { "Content-Type": "application/json", ...extra.headers } },
+        { host, port, method, path: target, agent: false, ca: scheme === "https" ? trusted() : undefined, localAddress: extra.from, headers: { "Content-Type": "application/json", ...extra.headers } },
         (res) => {
           let text = "";
           res.on("data", (part) => (text += String(part)));
@@ -185,7 +192,7 @@ describe("where HTTPS and trusted servers can be changed", () => {
     it("leaves the choice to mounted files when they are set", async () => {
       container();
       const port = await start("0.0.0.0");
-      await published("http", port, "POST", "/api/https/generate", { keySize: 2048 });
+      await published("http", port, "POST", "/api/https/generate", { names: [lan()], keySize: 2048 });
       const saved = JSON.parse(fs.readFileSync(savedCertificateFile(), "utf8")) as { certificate: string; key: string };
       for (const name of ["certificate", "key"] as const) fs.writeFileSync(path.join(home, name), Buffer.from(saved[name], "base64"));
       vi.stubEnv("NERDGRAM_TLS_CERT", path.join(home, "certificate"));
@@ -220,7 +227,7 @@ describe("where HTTPS and trusted servers can be changed", () => {
 
       // One that NerdGram did not make is not deleted without a yes.
       const saved = JSON.parse(fs.readFileSync(savedCertificateFile(), "utf8")) as { certificate: string; key: string };
-      expect((await published("https", port, "POST", "/api/https", { certificate: saved.certificate, key: saved.key, ca: saved.certificate })).status).toBe(200);
+      expect((await call("https", "127.0.0.1", port, "POST", "/api/https", { certificate: saved.certificate, key: saved.key, ca: saved.certificate })).status).toBe(200);
       for (const command of ["off", "make"]) {
         expect(await run(command)).not.toBe(0);
         expect(err).toContain("--yes");
