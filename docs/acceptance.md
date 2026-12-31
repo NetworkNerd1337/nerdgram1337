@@ -161,6 +161,8 @@ Take what the test looks for from the page, by its name or label, as a person wo
 | P17 | The HTTPS card asks how to set it up and shows the steps of one choice at a time, with the restart help closed below, and it fits a phone. | |
 | P18 | In Docker, the HTTPS card has the same choices with the steps for the host, and Quick setup is not available. | |
 | P19 | Settings opened from a link to a card lets you move on to another card, and the same link still works again. | |
+| P20 | The trusted servers card adds and removes a certificate in the browser for a container published on `127.0.0.1`. | |
+| P21 | Without that setting, the trusted servers card gives the commands to add and to remove each certificate, and it fits a phone. | |
 
 ## See also
 

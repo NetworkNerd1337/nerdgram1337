@@ -335,3 +335,50 @@ test.describe("in a Docker Compose container", () => {
     await expect(page.getByRole("dialog", { name: "Make a signing request" })).toContainText("request.csr");
   });
 });
+
+/** A made-up authority that signs nothing. It ends in 2126. */
+const LAB_CA = `-----BEGIN CERTIFICATE-----
+MIIBeTCCAR+gAwIBAgIUPZn2JeVCkGZcSi/uVpUj+vckYVwwCgYIKoZIzj0EAwIw
+ETEPMA0GA1UEAwwGTGFiIENBMCAXDTI2MTIzMTEyMDQwNVoYDzIxMjYxMjA3MTIw
+NDA1WjARMQ8wDQYDVQQDDAZMYWIgQ0EwWTATBgcqhkjOPQIBBggqhkjOPQMBBwNC
+AATZym9KlMdssXC+pDkbMWG9vUrDDroxkhe+4kEvznc8NDOmv7i5D+VZ26fU0ENh
+isnRyemkzqHNC/NWwYJeaGMbo1MwUTAdBgNVHQ4EFgQUiDRPL+/puPXzsE0JZ83L
+nnmj1cYwHwYDVR0jBBgwFoAUiDRPL+/puPXzsE0JZ83Lnnmj1cYwDwYDVR0TAQH/
+BAUwAwEB/zAKBggqhkjOPQQDAgNIADBFAiEAl7+2eQ4a/jKSpShOhOkm71ojPMyJ
+hoySwbSmfRQasnICIBSVDwJOcI74nsI/H3ZT8VOcOoMsqJii0IzbAMvVYHUO
+-----END CERTIFICATE-----
+`;
+
+test.describe("trusted servers in a container published on 127.0.0.1", () => {
+  test.use({ container: { NERDGRAM_LOOPBACK_PUBLISH: "1" } });
+
+  test("P20 the trusted servers card adds and removes a certificate in the browser for a container published on 127.0.0.1", async ({ page }) => {
+    await page.goto("/settings#trusted-servers");
+    const card = page.locator("#trusted-servers");
+    await expect(card.getByTestId("trusted-empty")).toContainText("you can remove them at any time");
+    await expect(card.getByTestId("trusted-docker-steps")).toHaveCount(0);
+    await card.getByLabel("Add a certificate").setInputFiles({ name: "lab-ca.pem", mimeType: "application/x-pem-file", buffer: Buffer.from(LAB_CA) });
+    await page.getByRole("dialog", { name: "Trust this certificate?" }).getByRole("button", { name: "Trust" }).click();
+    await expect(card.getByTestId("trusted-row")).toContainText("Lab CA");
+    await page.reload();
+    await card.getByRole("button", { name: "Remove Lab CA" }).click();
+    await page.getByRole("dialog", { name: "Remove this certificate?" }).getByRole("button", { name: "Remove" }).click();
+    await expect(card.getByRole("status")).toContainText("Lab CA is no longer trusted");
+    await expect(card.getByTestId("trusted-row")).toHaveCount(0);
+  });
+});
+
+test.describe("trusted servers in a container that does not say how it is published", () => {
+  test.use({ container: {}, trustedCertificate: LAB_CA });
+
+  test("P21 without that setting, the trusted servers card gives the commands to add and to remove each certificate, and it fits a phone", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/settings#trusted-servers");
+    const card = page.locator("#trusted-servers");
+    await expect(card.getByTestId("trusted-docker-steps")).toContainText("NERDGRAM_LOOPBACK_PUBLISH");
+    await expect(card.getByRole("button", { name: "Remove Lab CA" })).toHaveCount(0);
+    await card.getByText("Remove Lab CA", { exact: true }).click();
+    await expect(card.getByText(/nerdgram trust remove [0-9a-f]{64}$/)).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  });
+});

@@ -53,7 +53,7 @@ import {
   createMutationGuard,
   inferRuntimeMode,
   isLocalRequest,
-  isLocalSyncRequest,
+  isLocalOrPublishedRequest,
   isLoopbackPublish,
   parseCsv,
   requireLocalPeer,
@@ -264,8 +264,8 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
   const mode = options.mode ?? inferRuntimeMode();
   const bindHosts = options.bindHosts ?? resolveBindHosts(process.env.HOST);
   const extraHosts = options.allowedHosts ?? parseCsv(process.env.NERDGRAM_ALLOWED_HOSTS);
-  const syncLocal = (req: express.Request) =>
-    isLocalSyncRequest(
+  const localOrPublished = (req: express.Request) =>
+    isLocalOrPublishedRequest(
       req,
       isLoopbackPublish({
         setting: process.env.NERDGRAM_LOOPBACK_PUBLISH,
@@ -531,11 +531,11 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
     }
   });
 
-  const trustedAnswer = (req: express.Request) => ({ ...trustedStatus(), local: isLocalRequest(req), docker: detectInstallKind() === "docker" });
+  const trustedAnswer = (req: express.Request) => ({ ...trustedStatus(), local: localOrPublished(req), docker: detectInstallKind() === "docker" });
   const localTrust = (req: express.Request, res: express.Response): boolean => {
-    if (isLocalRequest(req)) return true;
+    if (localOrPublished(req)) return true;
     res.status(403).json({
-      error: "Trusted servers can only be changed on the NerdGram machine. In Docker, run docker exec -i nerdgram1337 nerdgram trust add - < certificate.pem to see the certificate, then add --yes to trust it.",
+      error: "Trusted servers can only be changed on the NerdGram machine. In Docker, run docker exec -i nerdgram1337 nerdgram trust add - < certificate.pem to see the certificate, then add --yes to trust it. A container published only on 127.0.0.1 can set NERDGRAM_LOOPBACK_PUBLISH=1 to change them there with a browser.",
       code: "local_only",
     });
     return false;
@@ -758,7 +758,7 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
     res.json({
       ...getVersionInfo(),
       isLocalPeer: isLocalRequest(req),
-      isSyncLocal: syncLocal(req),
+      isSyncLocal: localOrPublished(req),
     });
   });
 
@@ -2577,7 +2577,7 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
   app.get("/api/sync/status", async (req, res) => {
     try {
       const status = await sync.getSyncStatus();
-      if (!syncLocal(req) && status.device) {
+      if (!localOrPublished(req) && status.device) {
         status.device = {
           verificationUri: status.device.verificationUri,
           expiresAt: status.device.expiresAt,
@@ -2590,7 +2590,7 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
     }
   });
 
-  app.post("/api/sync/client-id", requireLocalPeer("github", syncLocal), async (req, res) => {
+  app.post("/api/sync/client-id", requireLocalPeer("github", localOrPublished), async (req, res) => {
     try {
       if (typeof req.body?.clientId !== "string") {
         res.status(400).json({ error: "clientId is required", code: "invalid" });
@@ -2602,7 +2602,7 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
     }
   });
 
-  app.post("/api/sync/device/start", requireLocalPeer("github", syncLocal), async (_req, res) => {
+  app.post("/api/sync/device/start", requireLocalPeer("github", localOrPublished), async (_req, res) => {
     try {
       res.json(await sync.startDeviceFlow());
     } catch (err) {
@@ -2610,7 +2610,7 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
     }
   });
 
-  app.post("/api/sync/server", requireLocalPeer("github", syncLocal), async (req, res) => {
+  app.post("/api/sync/server", requireLocalPeer("github", localOrPublished), async (req, res) => {
     try {
       const body = (req.body ?? {}) as Record<string, unknown>;
       for (const key of ["url", "branch", "username", "token", "clientId", "commitName", "commitEmail"]) {
@@ -2643,7 +2643,7 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
     }
   });
 
-  app.post("/api/sync/author", requireLocalPeer("github", syncLocal), async (req, res) => {
+  app.post("/api/sync/author", requireLocalPeer("github", localOrPublished), async (req, res) => {
     try {
       const { name, email } = (req.body ?? {}) as { name?: unknown; email?: unknown };
       if ((name !== undefined && typeof name !== "string") || (email !== undefined && typeof email !== "string")) {
@@ -2680,7 +2680,7 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
           private: typeof req.body?.private === "boolean" ? req.body.private : undefined,
           confirmNonEmpty: req.body?.confirmNonEmpty === true,
           documents: req.body?.documents !== false,
-          local: syncLocal(req),
+          local: localOrPublished(req),
         }),
       );
     } catch (err) {
@@ -2694,7 +2694,7 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
         res.status(400).json({ error: "include must be a boolean", code: "invalid" });
         return;
       }
-      res.json(await sync.setDocuments(req.body.include, syncLocal(req)));
+      res.json(await sync.setDocuments(req.body.include, localOrPublished(req)));
     } catch (err) {
       sendError(res, err);
     }
@@ -2775,7 +2775,7 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
     }
   });
 
-  app.post("/api/sync/disable", requireLocalPeer("github", syncLocal), async (req, res) => {
+  app.post("/api/sync/disable", requireLocalPeer("github", localOrPublished), async (req, res) => {
     try {
       if (req.body?.confirm != null && typeof req.body.confirm !== "boolean") {
         res.status(400).json({ error: "confirm must be a boolean", code: "invalid" });

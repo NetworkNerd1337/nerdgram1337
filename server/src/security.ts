@@ -152,10 +152,11 @@ export function isLoopbackPublish(input: { setting: string | undefined; docker: 
 }
 
 /**
- * `isLocalRequest` for the Git sync sign-in steps, which also accept a browser
- * that reached a loopback publish. Nothing else that is local only uses this.
+ * `isLocalRequest` for the Git sync sign-in steps and the trusted servers, which
+ * also accept a browser that reached a loopback publish. Nothing else that is
+ * local only uses this.
  */
-export function isLocalSyncRequest(req: Request, loopbackPublish: boolean): boolean {
+export function isLocalOrPublishedRequest(req: Request, loopbackPublish: boolean): boolean {
   return isLocalRequest(req) || (loopbackPublish && namesThisMachine(req));
 }
 

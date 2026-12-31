@@ -312,7 +312,7 @@ describe("a container published on 127.0.0.1 only", () => {
 
   const saveId = JSON.stringify({ clientId: "Iv1.abcdefgh" });
 
-  it("opens the Git sync steps to that browser, and nothing else", async () => {
+  it("opens the Git sync steps and the trusted servers to that browser, and nothing else", async () => {
     const call = await start();
     const version = await call("GET", "/api/version");
     expect([version.json.isSyncLocal, version.json.isLocalPeer]).toEqual([true, false]);
@@ -321,10 +321,14 @@ describe("a container published on 127.0.0.1 only", () => {
     expect((await call("POST", "/api/sync/connect", JSON.stringify({ private: false }))).json.code).toBe("not_connected");
     expect((await call("POST", "/api/sync/disable", JSON.stringify({ confirm: true }))).json.code).not.toBe("local_only");
 
+    // Past the local check too: this certificate is not in the list, and the file holds none.
+    expect((await call("GET", "/api/trusted-servers")).json).toMatchObject({ local: true, docker: true });
+    expect((await call("DELETE", "/api/trusted-servers/00")).json.code).toBe("not_found");
+    expect((await call("POST", "/api/trusted-servers", JSON.stringify({ certificate: "" }))).json.code).toBe("invalid");
+
     expect((await call("POST", "/api/tokens", JSON.stringify({ name: "x", scope: "read" }))).json.code).toBe("local_only");
     expect((await call("POST", "/api/backups/folders", JSON.stringify({ typed: "/" }))).json.code).toBe("local_only");
     expect((await call("GET", "/api/https")).json.local).toBe(false);
-    expect((await call("GET", "/api/trusted-servers")).json.local).toBe(false);
   });
 
   it("still refuses a proxy and another Host or Origin", async () => {
@@ -332,6 +336,7 @@ describe("a container published on 127.0.0.1 only", () => {
     for (const headers of [{ "X-Forwarded-For": "10.0.0.9" }, { Via: "proxy" }, { Host: `${lanAddress()}:8788` }, { Origin: "http://evil.example" }] as Record<string, string>[]) {
       const denied = await call("POST", "/api/sync/client-id", saveId, headers);
       expect(denied.status, JSON.stringify(headers)).toBe(403);
+      expect((await call("DELETE", "/api/trusted-servers/00", "", headers)).status, JSON.stringify(headers)).toBe(403);
     }
   });
 
@@ -344,5 +349,7 @@ describe("a container published on 127.0.0.1 only", () => {
     const call = await start(env);
     expect((await call("GET", "/api/version")).json.isSyncLocal).toBe(false);
     expect((await call("POST", "/api/sync/client-id", saveId)).json.code).toBe("local_only");
+    expect((await call("GET", "/api/trusted-servers")).json.local).toBe(false);
+    expect((await call("DELETE", "/api/trusted-servers/00")).json.code).toBe("local_only");
   });
 });

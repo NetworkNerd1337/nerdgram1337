@@ -51,8 +51,8 @@ services:
       # Show upgrade steps knows to open the Compose commands.
       NERDGRAM_INSTALL_HINT: compose
       # The port above is published on 127.0.0.1 only, so a browser on this
-      # computer can sign in to Git sync in Settings. The container cannot check
-      # that. Remove this line before you publish any other address.
+      # computer can sign in to Git sync and change the trusted servers in
+      # Settings. The container cannot check that. Remove this line before you publish any other address.
       # NERDGRAM_ALLOWED_HOSTS turns it off too.
       NERDGRAM_LOOPBACK_PUBLISH: "1"
       # Optional. An empty value is treated as unset.
