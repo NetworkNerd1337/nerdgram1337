@@ -32,6 +32,7 @@ import { SettingsColumns } from "../components/SettingsColumns";
 import type { SyncStatus } from "../types";
 import { confirmChoice } from "../lib/confirmChoice";
 import { publishSyncStatus, SYNC_CONFLICTS_ID, SYNC_FINISH_ID, syncWaitingText } from "../lib/syncSummary";
+import { SyncNetworkNotice } from "../components/SyncNetworkNotice";
 import { SyncShareCallout } from "../components/SyncShareGuide";
 import { ToggleSwitch } from "../components/ToggleSwitch";
 import { SYNC_DOCUMENTS_LABEL, SYNC_DOCUMENTS_NOTE, githubSyncStatusCopy, syncConflictText, syncRepoName } from "../lib/githubSyncStatus";
@@ -537,7 +538,8 @@ export function SettingsPage() {
         </SettingsCard>
         </SettingsColumns>
         <BackupSettings localPeer={localPeer} docker={docker} />
-        <SettingsCard id="github-sync" title="Git sync" summary={syncCopy?.label ?? "Optional copy of the library in a private repository."}>
+        <SettingsCard id="github-sync" title="Git sync" summary={syncCopy?.label ?? "Optional copy of the library in a private repository."} badge={status?.enabled && status.network ? "Open to a network" : null}>
+          {status?.enabled && status.network ? <SyncNetworkNotice access={status.network} place={place} docker={docker} /> : null}
           <p>
             Git sync keeps a copy of your library in a repository you own, on GitHub or on another Git
             server. You keep editing the files on this computer.

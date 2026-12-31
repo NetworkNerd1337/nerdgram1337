@@ -8,6 +8,7 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 
 - **Upgrade:** In Docker published on `127.0.0.1`, add `NERDGRAM_LOOPBACK_PUBLISH: "1"` under `environment` in your own `compose.yaml` to sign in to Git sync in the browser. Leave it out when other computers can open the port. See [Sign in with a browser in Docker](docs/github-sync.md#sign-in-with-a-browser-in-docker). (#1117)
 - **Added:** Git sync sign-in works in **Settings** for Docker published on `127.0.0.1`, as it does with Node.js. `compose.yaml` and the `docker run` commands turn it on with `NERDGRAM_LOOPBACK_PUBLISH`. It is off when `NERDGRAM_ALLOWED_HOSTS` is set, and it covers Git sync only. Without it, **Settings** says how to add it. (#1117)
+- **Added:** A warning when Git sync is on and other computers can open NerdGram, such as after a restart on a network address. The **Git sync** card in the sidebar is highlighted and names the address. Its link opens a notice in **Settings** that says what people there can do and how to close it. Git sync keeps running. See [When NerdGram is open to a network](docs/github-sync.md#when-nerdgram-is-open-to-a-network). (#1119)
 - **Fixed:** Deleting the only tool document in a Git sync repository on GitHub moves it to **Trash** on your computer at the next pull. Before, sync paused with a conflict. When several disappear at once, NerdGram still asks. (#1116)
 
 ## 3.5.9 "Lodestar" - 2026-12-31

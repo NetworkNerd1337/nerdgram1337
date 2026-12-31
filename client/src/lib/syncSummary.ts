@@ -14,6 +14,10 @@ export const SYNC_CONFLICTS_PATH = `/settings#${SYNC_CONFLICTS_ID}`;
 export const SYNC_FINISH_ID = "sync-finish";
 export const SYNC_FINISH_PATH = `/settings#${SYNC_FINISH_ID}`;
 
+/** The notice in the Git sync card that says NerdGram is open to a network. */
+export const SYNC_NETWORK_ID = "sync-network";
+export const SYNC_NETWORK_PATH = `/settings#${SYNC_NETWORK_ID}`;
+
 let current: SyncSummary | null = null;
 let timer = 0;
 let request = 0;
@@ -42,6 +46,7 @@ export function publishSyncStatus(status: SyncStatus): void {
     conflicts: status.conflicts.length,
     waiting: status.waiting ?? [],
     openElsewhere: status.openElsewhere,
+    network: status.network ?? null,
     error: status.error ? { code: status.error.code, message: status.error.message } : null,
     lastSyncAt: status.lastSyncAt,
     lastPullAt: status.lastPullAt ?? null,

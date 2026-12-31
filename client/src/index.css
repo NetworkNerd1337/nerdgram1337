@@ -14482,6 +14482,119 @@ button.ipplan-map-cell:focus-visible {
   color: inherit;
 }
 
+/* Git sync while other computers can open NerdGram: the card in the sidebar, and the notice in Settings. */
+.sync-panel[data-network] .sync-panel-body {
+  box-shadow: 0 0 0 1px var(--checks-warn);
+}
+.sync-panel-network {
+  display: grid;
+  gap: 0.5rem;
+  margin: -0.75rem -0.75rem 0;
+  padding: 0.75rem;
+  border-bottom: 1px solid var(--banner-warn-line);
+  border-radius: 12px 12px 0 0;
+  background: var(--banner-warn-bg);
+  color: var(--banner-warn-ink);
+  font-size: 0.85rem;
+  line-height: 1.4;
+}
+.sync-panel-network-head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.sync-panel-network-head strong {
+  flex: 1;
+  min-width: 0;
+}
+.sync-panel-network .banner-dismiss {
+  margin: 0;
+  border-color: var(--banner-warn-line);
+  color: var(--banner-warn-ink);
+}
+.sync-panel-network svg,
+.sync-network > svg {
+  flex: none;
+  width: 1.15rem;
+  height: 1.15rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.sync-panel-network p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.sync-panel-network a {
+  width: fit-content;
+  color: inherit;
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+.sync-network {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.9rem;
+  margin: 0.75rem 0 1.25rem;
+  padding: 1rem 1.1rem 1.1rem;
+  border: 1px solid var(--checks-warn);
+  border-radius: 12px;
+  background: var(--banner-warn-bg);
+  color: var(--banner-warn-ink);
+}
+.sync-network > svg {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+.sync-network:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.sync-network h3,
+.sync-network h4,
+.sync-card .sync-network p,
+.sync-network ul {
+  margin: 0;
+  color: inherit;
+}
+.sync-network h3 {
+  font-size: 1rem;
+  line-height: 1.5rem;
+}
+.sync-network h4 {
+  margin-top: 1rem;
+  font-size: 0.88rem;
+}
+.sync-card .sync-network p,
+.sync-network ul {
+  margin-top: 0.35rem;
+  font-size: 0.88rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.sync-network ul {
+  display: grid;
+  gap: 0.35rem;
+  padding-left: 1.1rem;
+}
+.sync-card .sync-network code {
+  color: inherit;
+}
+.sync-card .sync-network a {
+  color: inherit;
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+.sync-network-lists {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  column-gap: 1.5rem;
+}
+
 .sync-auto-pull {
   margin: 1.1rem 0 1.25rem;
 }

@@ -11,6 +11,7 @@ import { assertWriteAllowed } from "../locks.js";
 import { ensureDataRoot, getDataRoot, getMetaPath, resolveSafePath } from "../paths.js";
 import { dropThumbnail } from "../thumbnails.js";
 import { atomicWriteText, hashContent, httpFail, insertSuffix, resolveAvailablePath, pathExists } from "../storage.js";
+import type { NetworkAccess } from "../networkAccess.js";
 import { isLoopbackBindHost, remoteSyncConnectError } from "../security.js";
 import { assertCommitEmail, assertCommitName, commitAuthor, type CommitAuthor } from "./author.js";
 import type { SyncConfig } from "./configStore.js";
@@ -127,6 +128,8 @@ export type SyncStatus = {
   /** Whether to warn when a teammate has a file open. It does nothing while `autoPull` is off. */
   openWarnings: boolean;
   openElsewhere: OpenElsewhere;
+  /** Set while other computers can open this NerdGram. Null when only this one can. */
+  network: NetworkAccess | null;
   /** Open files an automatic pull is waiting for. They have no edits here, so they are not conflicts. */
   waiting: string[];
   lastSyncAt: string | null;
@@ -162,6 +165,8 @@ export type SyncSummary = {
   conflicts: number;
   waiting: string[];
   openElsewhere: OpenElsewhere;
+  /** Set while other computers can open this NerdGram. Null when only this one can. */
+  network: NetworkAccess | null;
   error: { code: string; message: string } | null;
   lastSyncAt: string | null;
   lastPullAt: string | null;
@@ -227,6 +232,7 @@ type DeviceSession = {
 let device: DeviceSession | null = null;
 let devicePoll: { resolve: () => void; timer: NodeJS.Timeout } | null = null;
 let memoryError: Failure | null = null;
+let network: NetworkAccess | null = null;
 /** Open files the last automatic pull waited for. */
 let waitingFor: string[] = [];
 /** The token whose account was already looked up, so a refusal is not repeated on every sync. */
@@ -252,6 +258,11 @@ function waitForDevicePoll(ms: number): Promise<void> {
 
 function cancelDevicePoll(): void {
   devicePoll?.resolve();
+}
+
+/** Decided once, when the server starts. */
+export function setNetworkAccess(next: NetworkAccess | null): void {
+  network = next;
 }
 
 /** Stop timers and wait for the sync already running. Used on SIGTERM. */
@@ -374,6 +385,7 @@ export async function getSyncSummary(): Promise<SyncSummary> {
     conflicts: config.enabled ? ((await loadConflicts())?.conflicts.length ?? 0) : 0,
     waiting: waitingFor,
     openElsewhere: openElsewhere(config),
+    network,
     error: error ? { code: error.code, message: error.message } : null,
     lastSyncAt: config.lastSyncAt,
     lastPullAt: config.lastPullAt,
@@ -1584,6 +1596,7 @@ async function publicStatus(): Promise<SyncStatus> {
     autoPull: config.autoPull,
     openWarnings: config.openWarnings,
     openElsewhere: openElsewhere(config),
+    network,
     waiting: waitingFor,
     lastSyncAt: config.lastSyncAt,
     lastPullAt: config.lastPullAt,

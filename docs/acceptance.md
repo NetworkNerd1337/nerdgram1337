@@ -154,6 +154,7 @@ Take what the test looks for from the page, by its name or label, as a person wo
 | P10 | The Git sync card where a repository is chosen has a guide for sharing one with a teammate, and it fits a phone. | |
 | P11 | Git sync sign-in works in the browser for a container published on `127.0.0.1`. | |
 | P12 | Without that setting, Settings says how to allow Git sync sign-in, and it fits a phone. | |
+| P13 | While Git sync is on and NerdGram listens on a network address, the sidebar card is highlighted, and its link opens the notice in Settings. | |
 
 ## See also
 

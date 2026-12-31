@@ -336,6 +336,13 @@ export type SyncOpenElsewhere = {
   files: { path: string; people: string[]; you: boolean }[];
 };
 
+/** How other computers can open this NerdGram. */
+export type NetworkAccess = {
+  /** Empty when it listens everywhere and no address was found. */
+  addresses: string[];
+  source: "host-setting" | "host-env" | "allowed-hosts";
+};
+
 /** The small answer the sidebar, the dashboard, and the editors ask for. */
 export type SyncSummary = {
   enabled: boolean;
@@ -348,6 +355,8 @@ export type SyncSummary = {
   conflicts: number;
   waiting: string[];
   openElsewhere?: SyncOpenElsewhere;
+  /** Set while other computers can open this NerdGram. */
+  network?: NetworkAccess | null;
   error: { code: string; message: string } | null;
   lastSyncAt: string | null;
   lastPullAt: string | null;
@@ -385,6 +394,8 @@ export type SyncStatus = {
   /** Whether to warn when a teammate has a file open. It does nothing while `autoPull` is off. */
   openWarnings?: boolean;
   openElsewhere?: SyncOpenElsewhere;
+  /** Set while other computers can open this NerdGram. */
+  network?: NetworkAccess | null;
   /** Open files an automatic pull is waiting for. */
   waiting?: string[];
   /** When a pull last changed files here. */

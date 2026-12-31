@@ -61,6 +61,7 @@ import {
   type RuntimeMode,
   isLoopbackBindHost,
 } from "./security.js";
+import { networkAccess } from "./networkAccess.js";
 import { readListPage } from "./pageQuery.js";
 import * as search from "./search.js";
 import { applyReplace, previewReplace, undoReplace } from "./replace.js";
@@ -272,6 +273,14 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
         allowedHosts: parseCsv(process.env.NERDGRAM_ALLOWED_HOSTS),
       }),
     );
+  sync.setNetworkAccess(
+    networkAccess({
+      bindHosts,
+      envHost: process.env.HOST,
+      allowedHosts: parseCsv(process.env.NERDGRAM_ALLOWED_HOSTS),
+      docker: detectInstallKind() === "docker",
+    }),
+  );
   const extraOrigins = options.allowedOrigins ?? parseCsv(process.env.NERDGRAM_CORS_ORIGINS);
   const originHosts = [
     ...(options.allowedOriginHosts ?? []),
