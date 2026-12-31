@@ -1,6 +1,7 @@
 import express from "express";
 import { rateLimit } from "express-rate-limit";
 import fs from "node:fs";
+import net from "node:net";
 import path from "node:path";
 import { apiErrorHandler, httpError, sendError } from "./httpError.js";
 import * as store from "./fsStore.js";
@@ -53,6 +54,7 @@ import {
   createMutationGuard,
   inferRuntimeMode,
   isLocalRequest,
+  isOwnAddressRequest,
   isLocalSyncRequest,
   isLoopbackPublish,
   parseCsv,
@@ -101,6 +103,7 @@ import { mountAutomationApi } from "./v1.js";
 import { createRateLimiter, defaultRenderRate, type RateLimit } from "./renderDiagram.js";
 import {
   describeListenHost,
+  listNonLoopbackInterfaceAddresses,
   loopbackOriginHosts,
   parseListenHostInput,
   readSavedListenHost,
@@ -274,6 +277,9 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
         allowedHosts: parseCsv(process.env.NERDGRAM_ALLOWED_HOSTS),
       }),
     );
+  /** HTTPS and trusted servers can also be changed from this computer's own network address. */
+  const networkLocal = (req: express.Request) =>
+    syncLocal(req) || isOwnAddressRequest(req, { docker: detectInstallKind() === "docker", extraOrigins });
   const network = networkAccess({
     bindHosts,
     envHost: process.env.HOST,
@@ -392,25 +398,37 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
       return !hosts.has(name) || !origins.has(new URL(`https://${host}:${getPort()}`).origin);
     });
   };
+  /**
+   * The same names, by what lets NerdGram answer to them. An address of this
+   * computer is chosen in Address and port. A container cannot see which
+   * addresses its host has, so there it is every address.
+   */
+  const waitingNames = (names: readonly string[]): { needsAllowing: string[]; needsAddress: string[] } => {
+    const waiting = namesToAllow(names);
+    const docker = detectInstallKind() === "docker";
+    const own = new Set(docker ? [] : listNonLoopbackInterfaceAddresses());
+    const byAddress = (name: string) => (docker ? net.isIP(name) !== 0 : own.has(name));
+    return { needsAllowing: waiting.filter((name) => !byAddress(name)), needsAddress: waiting.filter(byAddress) };
+  };
   const httpsAnswer = (req: express.Request) => {
     const status = httpsStatus();
     return {
       ...status,
-      request: requestStatus(isLocalRequest(req)),
+      request: requestStatus(networkLocal(req)),
       canRequest: folderIsPrivate(),
-      local: isLocalRequest(req),
+      local: networkLocal(req),
       docker: detectInstallKind() === "docker",
       dockerStart: detectInstallKind() === "docker" ? readDockerRunFacts().start : null,
-      needsAllowing: status.certificate ? namesToAllow(status.certificate.names) : [],
-      // Only a browser on this machine can use them.
-      suggestedNames: isLocalRequest(req)
-        ? [...buildAllowedHostnames(bindHosts, extraHosts)].filter((name) => !isLoopbackBindHost(name) && !isWildcardBind(name))
+      ...waitingNames(status.certificate?.names ?? []),
+      // Only a browser on this machine can use them. A container's own addresses are of no use outside it.
+      suggestedNames: networkLocal(req)
+        ? [...buildAllowedHostnames(bindHosts, detectInstallKind() === "docker" ? parseCsv(process.env.NERDGRAM_ALLOWED_HOSTS) : extraHosts)].filter((name) => !isLoopbackBindHost(name) && !isWildcardBind(name))
         : [],
     };
   };
   const localOnly = (req: express.Request, res: express.Response): boolean => {
-    if (isLocalRequest(req)) return true;
-    res.status(403).json({ error: "HTTPS can only be changed on the NerdGram machine.", code: "local_only" });
+    if (networkLocal(req)) return true;
+    res.status(403).json({ error: detectInstallKind() === "docker" ? "HTTPS can only be changed on the computer that runs Docker, at 127.0.0.1, or with docker exec nerdgram1337 nerdgram https." : "HTTPS can only be changed on the NerdGram machine. Open it there by its IP address.", code: "local_only" });
     return false;
   };
 
@@ -420,7 +438,7 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
 
   /** The saved result of the last check. Reading it does not start one, unless it is 12 hours old. */
   app.get("/api/https/expiry", (req, res) => {
-    res.json({ ...httpsExpiry(), local: isLocalRequest(req) });
+    res.json({ ...httpsExpiry(), local: networkLocal(req) });
   });
 
   /** What every browser is already shown, as a file, for a device that should trust it. */
@@ -498,11 +516,11 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
       const upload = readCertificateUpload(req.body);
       if ((req.body as Record<string, unknown>).request === true) {
         const checked = previewFromRequest(upload);
-        res.json({ ...checked, needsAllowing: namesToAllow(checked.certificate.names) });
+        res.json({ ...checked, ...waitingNames(checked.certificate.names) });
         return;
       }
       const certificate = previewCertificate(upload);
-      res.json({ certificate, needsAllowing: namesToAllow(certificate.names) });
+      res.json({ certificate, ...waitingNames(certificate.names) });
     } catch (err) {
       sendError(res, err);
     }
@@ -531,9 +549,9 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
     }
   });
 
-  const trustedAnswer = (req: express.Request) => ({ ...trustedStatus(), local: isLocalRequest(req), docker: detectInstallKind() === "docker" });
+  const trustedAnswer = (req: express.Request) => ({ ...trustedStatus(), local: networkLocal(req), docker: detectInstallKind() === "docker" });
   const localTrust = (req: express.Request, res: express.Response): boolean => {
-    if (isLocalRequest(req)) return true;
+    if (networkLocal(req)) return true;
     res.status(403).json({
       error: "Trusted servers can only be changed on the NerdGram machine. In Docker, run docker exec -i nerdgram1337 nerdgram trust add - < certificate.pem to see the certificate, then add --yes to trust it.",
       code: "local_only",

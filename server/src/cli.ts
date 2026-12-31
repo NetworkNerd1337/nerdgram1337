@@ -56,6 +56,7 @@ const BOOL_FLAGS = new Set([
   "no-update-links",
   "dry-run",
   "yes",
+  "auto-renew",
   "suggested",
   "replace",
   "match-case",
@@ -125,6 +126,7 @@ const COMMAND_FLAGS: Record<string, readonly string[]> = {
   sync: ["client-id", "name", "public", "confirm-non-empty", "diagrams-only", "keep", "username", "branch", "sign-in", "allow-http", "commit-name", "commit-email"],
   backup: ["folder", "every", "keep", "in-place", "yes"],
   trust: ["yes"],
+  https: ["auto-renew", "key-size", "yes"],
   site: ["output", "no-originals", "with-data", "suggested"],
   doctor: ["repair", "restore", "url"],
   mcp: [],
@@ -165,6 +167,7 @@ const MAX_POSITIONALS: Record<string, number> = {
   sync: 2,
   backup: 2,
   trust: 2,
+  https: 51,
   site: 4,
   doctor: 0,
   mcp: 0,
@@ -223,6 +226,11 @@ Usage
   nerdgram trust list
   nerdgram trust add <file|-> [--yes]
   nerdgram trust remove <fingerprint>
+  nerdgram https status
+  nerdgram https make [name|address …] [--key-size 2048|3072|4096|8192] [--auto-renew] [--yes]
+  nerdgram https renew
+  nerdgram https auto-renew on|off
+  nerdgram https off [--yes]
   nerdgram repair-links [--dry-run] [--apply]
   nerdgram generate --path Diagram.mmd --data data.csv
   nerdgram generate --path Diagram.mmd --data neighbors.lldp --format lldp --local-device edge-sw
@@ -390,6 +398,12 @@ a company Git server. add shows what the file holds and changes nothing until
 --yes. A dash reads the file from stdin. It is not the certificate of NerdGram
 itself. add and remove accept only a connection from this machine. In Docker,
 run them with docker exec.
+https is the certificate of NerdGram itself. make creates a self-signed one for
+the names and addresses you give, and turns HTTPS on at once. renew keeps the
+names and key size. off deletes the certificate and its key, and goes back to
+plain HTTP. Both ask for --yes before they delete a certificate that NerdGram
+did not make. Settings can also upload one. All but status accept only a
+connection from this machine. In Docker, run them with docker exec.
 NERDGRAM_URL defaults to http://127.0.0.1 and the PORT environment variable.
 When PORT is unset, it is the port saved in Settings, or 8787. --url overrides
 that.
@@ -831,6 +845,74 @@ async function backupCommand(parsed: Parsed, io: Io): Promise<number> {
     return 0;
   }
   throw new CliError("Usage: nerdgram backup status|now|set|restore. Run nerdgram help for the options.");
+}
+
+type HttpsAnswer = {
+  active: boolean;
+  source: "environment" | "settings" | null;
+  certificate: { subject: string; issuer: string; names: string[]; validTo: string; fingerprint: string; selfSigned: boolean; expired: boolean } | null;
+  generated: { autoRenew: boolean; renewsAt: string } | null;
+  renewalProblem: string | null;
+  autoRenewProblem: string | null;
+};
+
+function httpsText(status: HttpsAnswer): string {
+  const { certificate, generated } = status;
+  if (!status.active || !certificate) return "HTTPS is off. NerdGram uses plain HTTP.";
+  return [
+    "HTTPS is on. Plain HTTP is refused.",
+    `  Issued to:   ${certificate.subject}`,
+    `  Issued by:   ${certificate.selfSigned ? "itself (self-signed)" : certificate.issuer}`,
+    `  Works for:   ${certificate.names.join(", ")}`,
+    `  ${certificate.expired ? "Expired:    " : "Valid until:"} ${certificate.validTo.slice(0, 10)}`,
+    ...(generated ? [`  Renewal:     ${generated.autoRenew ? `automatic, on ${generated.renewsAt.slice(0, 10)}` : "by hand, with nerdgram https renew"}`] : []),
+    ...(status.source === "environment" ? ["  Set by:      the NERDGRAM_TLS_ variables"] : []),
+    `  SHA-256:     ${certificate.fingerprint}`,
+    ...[status.renewalProblem, status.autoRenewProblem].flatMap((problem) => (problem ? [`  Problem:     ${problem}`] : [])),
+  ].join("\n");
+}
+
+async function httpsCommand(parsed: Parsed, io: Io): Promise<number> {
+  const [sub, ...rest] = parsed.positionals;
+  const { base } = configOf(parsed.flags, io.env);
+  const autoRenew = parsed.flags.get("auto-renew") === true;
+  const keySize = flagString(parsed.flags, "key-size");
+  if (sub !== "make" && (autoRenew || keySize !== undefined)) throw new CliError("--auto-renew and --key-size are only for nerdgram https make.");
+  const show = (status: HttpsAnswer, before = "") => {
+    writeOut(io, isJson(parsed.flags), status, `${before}${httpsText(status)}\n`);
+    return status.renewalProblem || status.autoRenewProblem ? 1 : 0;
+  };
+  const call = async (method: string, path: string, body?: Record<string, unknown>) => (await callApi(base, "", method, path, body)).json as HttpsAnswer;
+  /** NerdGram can make its own again. Anyone else's key would be gone. */
+  const mayReplace = async () => {
+    if (parsed.flags.get("yes") === true) return;
+    const now = await call("GET", "/api/https");
+    if (now.source === "settings" && !now.generated) {
+      throw new CliError(`This deletes the certificate for ${now.certificate?.subject} and its private key. NerdGram did not make it and cannot bring it back. Run it again with --yes to go on.`);
+    }
+  };
+  if (sub === "make") {
+    if (keySize !== undefined && !/^\d+$/.test(keySize)) throw new CliError("--key-size has to be 2048, 3072, 4096, or 8192.");
+    const names = rest.flatMap((item) => item.split(",")).map((item) => item.trim()).filter(Boolean);
+    await mayReplace();
+    return show(await call("POST", "/api/https/generate", { names, autoRenew, ...(keySize === undefined ? {} : { keySize: Number(keySize) }) }));
+  }
+  if (sub === "auto-renew" && rest.length === 1 && (rest[0] === "on" || rest[0] === "off")) {
+    return show(await call("PUT", "/api/https/auto-renew", { enabled: rest[0] === "on" }));
+  }
+  if (rest.length === 0) {
+    if (sub === "status") return show(await call("GET", "/api/https"));
+    if (sub === "renew") {
+      const now = await call("GET", "/api/https");
+      if (!now.generated) throw new CliError("NerdGram did not make this certificate, so it cannot renew it. Replace it in Settings, or replace its files.");
+      return show(await call("POST", "/api/https/generate", {}), "Renewed. Browsers ask about the new certificate once.\n");
+    }
+    if (sub === "off") {
+      await mayReplace();
+      return show(await call("DELETE", "/api/https"));
+    }
+  }
+  throw new CliError("Usage: nerdgram https status|make|renew|auto-renew on|off|off. Run nerdgram help for the options.");
 }
 
 type TrustedItem = { subject: string; issuer: string; fingerprint: string; validTo: string; expired: boolean; authority: boolean };
@@ -2860,6 +2942,8 @@ export async function main(argv: string[], io: Partial<Io> = {}): Promise<number
         return await syncCommand(parsed, streams);
       case "backup":
         return await backupCommand(parsed, streams);
+      case "https":
+        return await httpsCommand(parsed, streams);
       case "trust":
         return await trustCommand(parsed, streams);
       case "doctor":

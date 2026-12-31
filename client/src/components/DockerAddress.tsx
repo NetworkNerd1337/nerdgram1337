@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { Link } from "react-router-dom";
 import type { ListenHostStatus } from "../api";
 import { changePortLines, examplePort, openNetworkLines, type DockerLines } from "../lib/listenAddress";
 import { CommandBlock } from "./CommandBlock";
@@ -72,6 +73,12 @@ export function DockerAddress({ status }: { status: ListenHostStatus }) {
             <strong>To open it on this computer only,</strong> publish the port as <code>127.0.0.1:{port}:{port}</code>, remove the values of{" "}
             <code>NERDGRAM_ALLOWED_HOSTS</code> and <code>NERDGRAM_CORS_ORIGINS</code>, also from <code>.env</code>, then replace the container as below.
             To use another address, change all of these:
+          </p>
+        ) : null}
+        {protocol === "https:" ? (
+          <p>
+            HTTPS stays on. The certificate has to list the new address, or browsers warn about it. Check <strong>Works for</strong> under{" "}
+            <Link to="#https">HTTPS for NerdGram</Link> before you go on. On a network address, the certificate is managed in a terminal.
           </p>
         ) : null}
         <p>Use this computer&rsquo;s network address in place of <code>&lt;lan-ip&gt;</code>.</p>

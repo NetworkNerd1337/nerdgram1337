@@ -68,10 +68,10 @@ export function RestartHelp({ status }: { status: HttpsStatus }) {
   return (
     // A new key opens it when a restart becomes necessary, and otherwise leaves it as the reader set it.
     <details key={String(needed)} className="https-restart" open={needed}>
-      <summary>{needed || (docker && !status.active) ? "How to restart NerdGram" : "Do I need to restart NerdGram?"}</summary>
+      <summary>{needed || (docker && !status.local && !status.active) ? "How to restart NerdGram" : "Do I need to restart NerdGram?"}</summary>
       <dl className="https-details">
-        {docker ? null : <div><dt>No restart</dt><dd>Turning HTTPS on or off here, and making, renewing, or replacing a certificate</dd></div>}
-        {docker || status.source === "environment" ? <div><dt>No restart</dt><dd>Replacing certificate files under the same names. NerdGram reads them within a minute</dd></div> : null}
+        {docker && !status.local ? null : <div><dt>No restart</dt><dd>Turning HTTPS on or off here, and making, renewing, or replacing a certificate</dd></div>}
+        {status.source === "environment" || (docker && !status.local) ? <div><dt>No restart</dt><dd>Replacing certificate files under the same names. NerdGram reads them within a minute</dd></div> : null}
         <div><dt>{docker ? "New container" : "Restart"}</dt><dd>Adding or changing a <code>NERDGRAM_</code> variable{docker ? ", a mounted folder, or a port" : ", or the address and port"}</dd></div>
       </dl>
       {docker ? (

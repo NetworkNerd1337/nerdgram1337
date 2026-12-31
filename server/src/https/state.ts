@@ -46,6 +46,7 @@ export type HttpsExpiry = {
 /** `content` is what was read, kept to notice a change. */
 type Active = { source: HttpsSource; loaded: LoadedCertificate; content: string; keySize: KeySize | null; autoRenew: boolean };
 
+export const HTTPS_FOLDER_NAME = "https";
 const RENEWAL_CHECK_MS = 60_000;
 /** Long enough for a failed renewal to be noticed and fixed before the certificate ends. */
 export const AUTO_RENEW_DAYS = 10;
@@ -80,13 +81,20 @@ export function httpsScheme(): "http" | "https" {
   return active ? "https" : "http";
 }
 
+/** A container keeps its own settings outside the volume, where a new container would lose the certificate. */
+function onVolume(): boolean {
+  return detectInstallKind() === "docker" && !process.env.NERDGRAM_INSTANCE_FILE?.trim();
+}
+
 /**
  * The certificate from Settings is one file beside this install's instance
- * file, never in the diagram folder. One file means a crash cannot leave a new
- * certificate with an old key.
+ * file, never among the diagrams. In a container it is under `.meta` on the
+ * volume, which Git sync and backups leave out. One file means a crash cannot
+ * leave a new certificate with an old key.
  */
 export function savedCertificateFile(): string {
-  return path.join(path.dirname(instanceFilePath()), "https", "certificate.json");
+  if (onVolume()) return path.join(getDataRoot(), ".meta", HTTPS_FOLDER_NAME, "certificate.json");
+  return path.join(path.dirname(instanceFilePath()), HTTPS_FOLDER_NAME, "certificate.json");
 }
 
 function env(name: string): string | null {
@@ -321,9 +329,6 @@ export function assertSettingsMayChange(): void {
   if (active?.source === "environment") {
     throw httpFail(409, "NERDGRAM_TLS_ variables set the certificate. Change it there.", "https_unavailable");
   }
-  if (detectInstallKind() === "docker") {
-    throw httpFail(409, "In Docker, mount the certificate files and set the NERDGRAM_TLS_ variables.", "https_unavailable");
-  }
 }
 
 /** Links are followed, so a linked settings folder cannot hide that it is in the library. */
@@ -352,9 +357,9 @@ export function previewCertificate(material: CertificateMaterial): CertificateIn
   return checked(material).info;
 }
 
-/** False when the settings folder is in the library, where a private key would be shared. */
+/** False when a Node.js install keeps its settings folder in the library, where a private key would be shared. */
 export function folderIsPrivate(): boolean {
-  return !insideLibrary(path.dirname(path.dirname(savedCertificateFile())));
+  return onVolume() || !insideLibrary(path.dirname(path.dirname(savedCertificateFile())));
 }
 
 export function assertFolderIsPrivate(): void {

@@ -21,7 +21,7 @@ const certificate = {
   subject: "nerdgram.example", issuer: "Lab CA", names: ["nerdgram.example", "10.0.0.5"], validFrom: "2026-01-01T12:00:00.000Z",
   validTo: "2028-01-01T12:00:00.000Z", selfSigned: false, fingerprint: "AA", caution: null, expired: false, expiresSoon: false, daysLeft: 400,
 };
-const off: HttpsStatus = { active: false, source: null, certificate: null, generated: null, renewalProblem: null, autoRenewProblem: null, disabled: null, local: true, docker: false, dockerStart: null, needsAllowing: [], suggestedNames: [], request: null, canRequest: true };
+const off: HttpsStatus = { active: false, source: null, certificate: null, generated: null, renewalProblem: null, autoRenewProblem: null, disabled: null, local: true, docker: false, dockerStart: null, needsAllowing: [], needsAddress: [], suggestedNames: [], request: null, canRequest: true };
 const manual = { autoRenew: false, renewsAt: "2027-12-22T12:00:00.000Z" };
 const on: HttpsStatus = { ...off, active: true, source: "settings", certificate };
 
@@ -55,7 +55,7 @@ describe("HTTPS in Settings", () => {
   beforeEach(() => {
     host = document.body.appendChild(document.createElement("div"));
     root = createRoot(host);
-    calls.checkCertificate.mockResolvedValue({ certificate, needsAllowing: ["nerdgram.example"] });
+    calls.checkCertificate.mockResolvedValue({ certificate, needsAllowing: ["nerdgram.example"], needsAddress: ["10.0.0.5"] });
     calls.saveCertificate.mockResolvedValue(on);
     calls.removeCertificate.mockResolvedValue(off);
   });
@@ -107,7 +107,7 @@ describe("HTTPS in Settings", () => {
   });
 
   it("warns about a key that some browsers cannot use before it is turned on", async () => {
-    calls.checkCertificate.mockResolvedValueOnce({ certificate: { ...certificate, caution: "Chrome cannot open it." }, needsAllowing: [] });
+    calls.checkCertificate.mockResolvedValueOnce({ certificate: { ...certificate, caution: "Chrome cannot open it." }, needsAllowing: [], needsAddress: [] });
     await show(off);
     await pick("I already have a certificate");
     for (const name of ["Identity certificate", "Private key", "CA certificate"]) await choose(name, "a.pem");
@@ -254,7 +254,7 @@ describe("HTTPS in Settings", () => {
   });
 
   it("installs the signed certificate without a key, and says what the authority left out", async () => {
-    calls.checkCertificate.mockResolvedValueOnce({ certificate, needsAllowing: [], missingNames: ["b.example"], chainMissing: true });
+    calls.checkCertificate.mockResolvedValueOnce({ certificate, needsAllowing: [], needsAddress: [], missingNames: ["b.example"], chainMissing: true });
     await show({ ...off, request });
     expect(panel()!.querySelector('a[href="/api/https/request"]')).not.toBeNull();
     expect(document.querySelector('input[aria-label="Private key"]')).toBeNull();
@@ -330,16 +330,16 @@ describe("HTTPS in Settings", () => {
 
   it("tells each kind of container how to use new settings", async () => {
     const commands = () => [...document.querySelectorAll(".https-restart pre")].map((item) => item.textContent);
-    await show({ ...off, docker: true, dockerStart: "compose" });
+    await show({ ...off, docker: true, local: false, dockerStart: "compose" });
     expect(document.querySelector<HTMLDetailsElement>(".https-restart")!.open).toBe(false);
     expect(document.querySelector(".https-restart summary")!.textContent).toBe("How to restart NerdGram");
     expect(document.querySelector(".https-restart")!.textContent).toContain("keeps its old settings");
     expect(commands()).toEqual(["docker compose up -d", "docker compose restart"]);
     await again();
-    await show({ ...off, docker: true, dockerStart: "podman" });
+    await show({ ...off, docker: true, local: false, dockerStart: "podman" });
     expect(commands()).toEqual(["podman stop nerdgram1337 && podman rm nerdgram1337", "podman restart nerdgram1337"]);
     await again();
-    await show({ ...off, docker: true, dockerStart: "unknown" });
+    await show({ ...off, docker: true, local: false, dockerStart: "unknown" });
     expect(commands()).toHaveLength(4);
   });
 
@@ -351,11 +351,56 @@ describe("HTTPS in Settings", () => {
     expect(button("How to make your own CA")).toBeDefined();
   });
 
-  it("asks the same question in Docker, with the steps for the host", async () => {
-    await show({ ...off, docker: true, canRequest: false });
+  it("works in a container for a browser on its host as it does without one", async () => {
+    await show({ ...off, docker: true, dockerStart: "compose" });
+    expect(document.querySelector(".https-restart summary")!.textContent).toBe("Do I need to restart NerdGram?");
+    await pick("Quick setup");
+    expect(button("Make and turn on")).toBeDefined();
+    await pick("I already have a certificate");
+    expect(document.querySelectorAll('input[type="file"]').length).toBeGreaterThan(0);
+    await pick("No browser warnings");
+    await click(button("Open the guide"));
+    expect(document.querySelector(".https-guide")!.textContent).not.toContain("NERDGRAM_TLS_CERT");
+    await click(button("Done"));
+    await pick("Have an authority sign one");
+    expect(button("Create signing request")).toBeDefined();
+    expect(document.querySelector('[data-testid="https-docker-steps"]')).toBeNull();
+  });
+
+  it("gives the commands to a browser that may not change a container's certificate", async () => {
+    const commands = () => [...document.querySelectorAll('[data-testid="https-docker-manage"] pre')].map((item) => item.textContent);
+    const far = { ...on, docker: true, local: false, dockerStart: "run" as const };
+    await show({ ...far, generated: { keySize: 4096, ...manual } });
+    expect(document.querySelector(".https-choices")).toBeNull();
+    expect(button("Turn off HTTPS")).toBeUndefined();
+    expect(commands()).toEqual(["renew", "auto-renew on", "off"].map((item) => `docker exec nerdgram1337 nerdgram https ${item}`));
+    await again();
+    await show(far);
+    expect(commands()).toEqual(["docker exec nerdgram1337 nerdgram https off --yes"]);
+    await again();
+    await show({ ...far, source: "environment" });
+    expect(commands()).toEqual([]);
+  });
+
+  it("points to Address and port when the certificate covers an address that is not used yet", async () => {
+    const next = () => document.querySelector('[data-testid="https-address-next"]');
+    await show({ ...on, needsAddress: ["10.0.0.5"] });
+    expect(next()!.textContent).toContain("10.0.0.5");
+    expect(next()!.querySelector("a")!.getAttribute("href")).toContain("#host");
+    expect(next()!.textContent).not.toContain("terminal");
+    // Nothing to set in a terminal, so the restart help stays closed.
+    expect(document.querySelector<HTMLDetailsElement>(".https-restart")!.open).toBe(false);
+    await again();
+    await show({ ...on, docker: true, generated: { keySize: 4096, ...manual }, needsAddress: ["10.0.0.5"] });
+    expect(next()!.textContent).toContain("choose Renew automatically first");
+  });
+
+  it("asks the same question in Docker for any other browser, with the steps for the host", async () => {
+    await show({ ...off, docker: true, local: false, canRequest: true });
     const steps = () => document.querySelector('[data-testid="https-docker-steps"]')?.textContent;
-    expect(way("Quick setup")!.querySelector("input")!.disabled).toBe(true);
-    expect(way("Quick setup")!.textContent).toContain("Not available in Docker");
+    await pick("Quick setup");
+    expect(way("Quick setup")!.textContent).toContain("docker exec nerdgram1337 nerdgram https make <lan-ip> --auto-renew");
+    expect(button("Make and turn on")).toBeUndefined();
     expect(steps()).toBeUndefined();
     await pick("No browser warnings");
     expect(steps()).toContain("trust the CA certificate once");
