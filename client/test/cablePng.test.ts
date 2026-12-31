@@ -1,8 +1,9 @@
 /**
  * @vitest-environment happy-dom
  */
-import { describe, expect, it } from "vitest";
-import { gridSvg, inlineExportColors, labelsAsSvgText, pdfColumnGroups, rackSvg } from "../src/cable/download";
+import { describe, expect, it, vi } from "vitest";
+import { gridSvg, inlineExportColors, labelsAsSvgText, paintRowsPdf, pdfColumnGroups, rackSvg } from "../src/cable/download";
+import { plainFontWeights } from "../src/lib/pdfFontWeight";
 import { emptyCableMap } from "../../server/src/cableMap/model.ts";
 import { connectionMermaid } from "../../server/src/cableMap/views.ts";
 import { svgPages, svgRasterSize, svgWithPixelSize } from "../src/cable/svgSize";
@@ -92,5 +93,40 @@ describe("cable map png size", () => {
     expect(indexes.map((index) => rows[0]?.[index])).toEqual(["Cable ID", "Source building", "Source room", "Connector", "Cable ID", "Jacket"]);
     expect(groups.length).toBeGreaterThan(1);
     expect(groups[1]?.[0]).toBe(0);
+  });
+
+  it("keeps every column once and repeats the naming column within the page width", () => {
+    const labels = Array.from({ length: 9 }, (_, index) => `C${index}`);
+    const rows = [labels, labels.map(() => "x")];
+    expect(pdfColumnGroups(rows, 200, 2)).toEqual([[0, 1, 2, 3], [2, 4, 5, 6], [2, 7, 8]]);
+    expect(pdfColumnGroups(rows, 400, undefined, 100)).toEqual([[0, 1, 2, 3], [4, 5, 6, 7], [8]]);
+  });
+
+  it("starts the first PDF row below a header that wraps, and splits no header word", async () => {
+    const { jsPDF } = await import("jspdf");
+    const pdf = new jsPDF({ unit: "pt", format: "letter", orientation: "landscape" });
+    const drawn: { lines: string[]; y: number }[] = [];
+    const text = pdf.text.bind(pdf);
+    vi.spyOn(pdf, "text").mockImplementation(((value: string | string[], x: number, y: number) => {
+      drawn.push({ lines: Array.isArray(value) ? value : [value], y });
+      return text(value, x, y);
+    }) as typeof pdf.text);
+    const header = ["Name", "Manufacturer", "Management address", ...Array.from({ length: 11 }, (_, index) => `Column ${index}`)];
+    paintRowsPdf(pdf, [header, header.map(() => "cell")], { title: "Lab", emptyText: "", repeatColumn: 0 });
+    const wrapped = drawn.find((item) => item.lines[0] === "Management")!;
+    expect(wrapped.lines).toEqual(["Management", "address"]);
+    expect(drawn.some((item) => item.lines.join() === "Manufacturer")).toBe(true);
+    const row = drawn.find((item) => item.lines[0] === "cell")!;
+    expect(row.y).toBeGreaterThan(wrapped.y + 9 + 7);
+  });
+
+  it("rounds font weights the PDF library does not have", () => {
+    const svg = new DOMParser().parseFromString(
+      '<svg xmlns="http://www.w3.org/2000/svg"><style>.a{font-weight: 500}</style><text font-weight="600">A</text><text style="fill:red;font-weight:300">B</text><text font-weight="bold">C</text></svg>',
+      "image/svg+xml",
+    ).documentElement as unknown as SVGSVGElement;
+    plainFontWeights(svg);
+    expect([...svg.querySelectorAll("text")].map((item) => item.getAttribute("font-weight") ?? item.getAttribute("style"))).toEqual(["bold", "fill:red;font-weight:normal", "bold"]);
+    expect(svg.querySelector("style")?.textContent).toBe(".a{font-weight: normal}");
   });
 });

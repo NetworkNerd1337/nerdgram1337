@@ -8,6 +8,7 @@ import {
   type FiberSvgOptions,
 } from "../../../server/src/cableMap/fiber.ts";
 import type { CableMapDocument } from "../../../server/src/cableMap/model.ts";
+import { plainFontWeights } from "../lib/pdfFontWeight";
 import type { jsPDF as JsPdf } from "jspdf";
 import type { PrintSheetSection } from "../components/PrintSheet";
 import {
@@ -132,6 +133,7 @@ export async function paintFiberPdf(pdf: JsPdf, doc: CableMapDocument, kind: Fib
       const width = Number(element.getAttribute("width")) || 800;
       const height = Number(element.getAttribute("height")) || 600;
       const scale = Math.min((pageWidth - margin * 2) / width, (pageHeight - margin * 2) / height, 1.2);
+      plainFontWeights(element);
       await svg2pdf(element, pdf, { x: margin, y: margin, width: width * scale, height: height * scale });
     }
   } finally {

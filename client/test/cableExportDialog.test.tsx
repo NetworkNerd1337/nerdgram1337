@@ -139,9 +139,9 @@ describe("cable export dialog", () => {
     expect(document.querySelector(".modal")).toBeNull();
     expect(host.textContent).toContain('Saved "RackA.mmd" to the Sites folder.');
     expect(host.textContent).toContain("The cable map was not changed.");
-    const link = host.querySelector<HTMLAnchorElement>(".editor-banner-actions a.btn-primary");
+    const link = host.querySelector<HTMLAnchorElement>(".status-banner a");
     expect(link?.textContent).toContain("Open diagram");
-    expect(link?.getAttribute("href")).toBe("/tools/cables/edit/Sites/RackA.mmd");
+    expect(link?.getAttribute("href")).toBe("/edit/Sites/RackA.mmd");
   });
 
   it("shows a clash inline for a taken name in the chosen folder and clears when switching folders", async () => {
@@ -212,7 +212,7 @@ describe("cable export dialog", () => {
     });
     expect(host.textContent).toContain("Open diagram");
     await act(async () => {
-      host.querySelector(".editor-banner-actions button.btn-ghost")?.click();
+      host.querySelector(".status-banner .banner-dismiss")?.click();
     });
     expect(host.querySelector(".editor-banner")).toBeNull();
   });

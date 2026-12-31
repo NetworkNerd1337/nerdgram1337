@@ -22,6 +22,7 @@ import {
 } from "../cable/download";
 import { sanitizeSvg } from "../cable/sanitizeSvg";
 import { svgWithPixelSize } from "../cable/svgSize";
+import { plainFontWeights } from "../lib/pdfFontWeight";
 import type { jsPDF as JsPdf } from "jspdf";
 import type { PrintSheetSection } from "../components/PrintSheet";
 
@@ -141,6 +142,12 @@ const TABLE_EMPTY: Record<RackTable, string> = {
   pdus: "No PDUs yet.",
 };
 
+/** Where the column that names a row sits among the visible ones, for pages that continue a wide table. */
+function nameColumnAt(doc: RackElevationDocument, table: RackTable): number {
+  const { columns, nameColumn } = RACK_TABLE_SPECS[table];
+  return columns.filter((column) => !doc.hiddenColumns[table].includes(column.id)).findIndex((column) => column.id === nameColumn);
+}
+
 /** The PDF: an elevation page per row, the site record, then the Racks, Devices, Ports, and Power tables. */
 export async function downloadRacksPdf(doc: RackElevationDocument, view: ElevationView, stem = doc.name): Promise<void> {
   (await racksPdf(doc, view)).save(racksExportName(stem, "pdf"));
@@ -173,6 +180,7 @@ export async function racksPdf(doc: RackElevationDocument, view: ElevationView):
       const height = Number(element.getAttribute("height")) || 600;
       // Fit the row on the page and keep its shape.
       const scale = Math.min((pageWidth - margin * 2) / width, (pageHeight - margin * 2) / height, 1.2);
+      plainFontWeights(element);
       await svg2pdf(element, pdf, { x: margin, y: margin, width: width * scale, height: height * scale });
     }
   } finally {
@@ -186,6 +194,7 @@ export async function racksPdf(doc: RackElevationDocument, view: ElevationView):
       emptyText: TABLE_EMPTY[table],
       tableHeading: RACK_TABLE_SPECS[table].label,
       continued: true,
+      repeatColumn: nameColumnAt(doc, table),
       ...(index === 0 ? { record, recordEmptyText: "No site fields are filled in." } : {}),
     });
   });

@@ -26,6 +26,11 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 - **Fixed:** **Sync now** and **Git sync status** in **Commands** open the **Git sync** card. Before, they opened the top of **Settings**, and **Sync now** did nothing when Git sync was off. (#1137)
 - **Fixed:** Site packages are named with the other documents in **Settings**, **Bookmarks**, **Who's editing**, and the tag dialog. (#1138)
 - **Fixed:** A new, empty data folder gets only the samples that ship with NerdGram. Before, an install from source also copied the diagrams you had made in its default folder. (#1139)
+- **Changed:** Export and Share file names keep the spaces and letters of the document name, such as `Core Site.png`, for every kind of document. Before, diagram exports and shared HTML used underscores. A transparent PNG of a diagram ends in `-transparent`. (#1151)
+- **Fixed:** In a PDF of a wide table, each page of further columns starts with the column that names the row, headers no longer run into the first row, and header words are not split. (#1140)
+- **Fixed:** Rack elevation, fiber, and diagram PDFs draw semi-bold text in the same font as the rest, not in Times. (#1141)
+- **Fixed:** The cable map **Hierarchy** lists a cable at both ends, so rooms that are only a destination show. **Trace a cable** names each port once, and the message after **Export**, **Mermaid** is at the top of the page, with a link that opens the new diagram. Before, the link failed. (#1142)
+- **Fixed:** A `nerdgram` command that cannot find a local file says which one in a sentence. (#1151)
 
 ## 3.5.9 "Lodestar" - 2026-12-31
 

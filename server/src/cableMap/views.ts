@@ -121,7 +121,11 @@ export function connectionFastSvg(doc: CableMapDocument): string {
   return parts.join("");
 }
 
-/** Building, room, rack, panel, and port, as the Hierarchy view draws them. */
+/**
+ * Building, room, rack, panel, and port, as the Hierarchy view draws them. A
+ * cable is listed at both of its ends, so a place that is only a destination
+ * shows too.
+ */
 export function hierarchyTree(doc: CableMapDocument): HierarchyItem {
   const root: HierarchyItem = { id: "h", label: hierarchyLabel(doc.name) || "Cable plant", children: [] };
   const child = (parent: HierarchyItem, label: string): HierarchyItem => {
@@ -132,19 +136,24 @@ export function hierarchyTree(doc: CableMapDocument): HierarchyItem {
     return item;
   };
   for (const run of doc.runs) {
-    const building = child(root, hierarchyLabel(run.source.building || run.destination.building || "") || "Site");
-    const room = child(building, hierarchyLabel(run.source.room || run.destination.room || "") || "Room");
-    const rack = child(room, hierarchyLabel(run.source.rack || run.destination.rack || "") || "Rack");
-    const panel = child(rack, hierarchyLabel(run.source.panel || run.destination.panel || run.destination.outlet || "") || "Panel");
-    const port = hierarchyLabel(run.source.port || run.destination.port || run.destination.outlet || "") || "port";
-    panel.children.push({ id: `${panel.id}/${panel.children.length}`, label: `${port} — ${hierarchyLabel(run.label || run.id)}`, children: [] });
+    const filled = [run.source, run.destination].filter((end) => endpointText(end));
+    for (const end of filled.length > 0 ? filled : [run.source]) {
+      const other = end === run.source ? run.destination : run.source;
+      const building = child(root, hierarchyLabel(end.building || other.building) || "Site");
+      const room = child(building, hierarchyLabel(end.room) || "Room");
+      const rack = child(room, hierarchyLabel(end.rack) || "Rack");
+      const panel = child(rack, hierarchyLabel(end.panel || end.outlet) || "Panel");
+      const port = hierarchyLabel(end.port || end.outlet) || "port";
+      panel.children.push({ id: `${panel.id}/${panel.children.length}`, label: `${port} — ${hierarchyLabel(run.label || run.id)}`, children: [] });
+    }
   }
   if (root.children.length === 0) root.children.push({ id: "h/empty", label: "No cable runs yet", children: [] });
   return root;
 }
 
 function place(run: CableRun, side: "source" | "destination"): string {
-  const end = side === "source" ? run.source : run.destination;
+  // The detail beside the place names the outlet, or else the port.
+  const end = side === "source" ? { ...run.source, port: "" } : { ...run.destination, port: run.destination.outlet ? run.destination.port : "", outlet: "" };
   return endpointText(end) || (side === "source" ? "Source" : "Destination");
 }
 
@@ -282,15 +291,12 @@ export function cablePreviewSvg(doc: CableMapDocument): string {
 }
 
 export function hierarchySvg(doc: CableMapDocument): string {
-  const lines: { level: number; text: string }[] = [{ level: 1, text: doc.name || "Cable plant" }];
-  for (const run of doc.runs) {
-    lines.push({ level: 2, text: run.source.building || run.destination.building || "Site" });
-    lines.push({ level: 3, text: run.source.room || run.destination.room || "Room" });
-    lines.push({ level: 4, text: run.source.rack || run.destination.rack || "Rack" });
-    lines.push({ level: 5, text: run.source.panel || run.destination.panel || run.destination.outlet || "Panel" });
-    lines.push({ level: 6, text: `${run.source.port || run.destination.port || "port"} — ${run.label || run.id}` });
-  }
-  if (doc.runs.length === 0) lines.push({ level: 2, text: "No cable runs yet" });
+  const lines: { level: number; text: string }[] = [];
+  const add = (item: HierarchyItem, level: number): void => {
+    lines.push({ level, text: item.label });
+    for (const child of item.children) add(child, level + 1);
+  };
+  add(hierarchyTree(doc), 1);
   const height = Math.max(160, 28 + lines.length * 22);
   const parts = [
     `<svg xmlns="http://www.w3.org/2000/svg" width="960" height="${height}" viewBox="0 0 960 ${height}">`,

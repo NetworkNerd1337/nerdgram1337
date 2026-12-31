@@ -65,7 +65,7 @@ describe("export with Use current lens", () => {
   it("dims SVG, names the lens in its description, and in the file name the caller gives", async () => {
     await exportDiagram(diagram(), "Core (WAN lens)", "svg", { dim, caption });
     const text = await saved[0]!.blob.text();
-    expect(saved[0]!.name).toBe("Core_WAN_lens_.svg");
+    expect(saved[0]!.name).toBe("Core (WAN lens).svg");
     expect(text).toContain(`id="flowchart-br1-1" opacity="${DIM_OPACITY}"`);
     expect(text).not.toMatch(/id="flowchart-core-0"[^>]*opacity/);
     expect(text).toContain(`<desc data-nerdgram-lens="">${caption}</desc>`);

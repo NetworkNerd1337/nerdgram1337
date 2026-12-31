@@ -2961,7 +2961,7 @@ export async function main(argv: string[], io: Partial<Io> = {}): Promise<number
         throw usageError(`Unknown command ${parsed.command}. Run nerdgram --help.`);
     }
   } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
+    const message = missingFileMessage(err) ?? (err instanceof Error ? err.message : String(err));
     const code = failureCode(err);
     const usage = err instanceof CliError && err.usage;
     if (isJson(parsed.flags)) {
@@ -2972,6 +2972,14 @@ export async function main(argv: string[], io: Partial<Io> = {}): Promise<number
     } else streams.stderr(`${message}\n`);
     return usage ? 2 : 1;
   }
+}
+
+/** A sentence for a file that is not there, in place of Node's ENOENT text and its full path. */
+function missingFileMessage(err: unknown): string | null {
+  const { code, path: file, syscall } = (err ?? {}) as NodeJS.ErrnoException;
+  if (code !== "ENOENT" || syscall !== "open" || !file) return null;
+  const relative = path.relative(process.cwd(), path.resolve(file));
+  return `Could not find ${relative && !relative.startsWith("..") ? relative : file} on this computer. The command looks for a local path, not one in the library.`;
 }
 
 function commandHelp(command: string): string {
