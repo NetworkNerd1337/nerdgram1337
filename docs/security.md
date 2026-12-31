@@ -37,6 +37,10 @@ That check starts with the socket address, so a different case or a trailing sla
 
 `GET /api/sync/status` and the shorter `GET /api/sync/summary` stay readable. Neither one includes the access token. A browser on another machine can pull and turn automatic pull and open file warnings on or off, as it can save a diagram. `GET /api/sync/status` does not include the access token. A remote caller does not receive the device user code. A program on this machine that connects to `127.0.0.1` can still create a token.
 
+**Docker published on `127.0.0.1`.** Docker passes each request on from its own address, so the socket address cannot show that the browser is on this computer. `NERDGRAM_LOOPBACK_PUBLISH=1` says that the port is published on the host's loopback only, and `compose.yaml` sets it. The Git sync steps then also accept a request whose `Host` and `Origin` are loopback names and that has no forwarding header. `isSyncLocal` in `GET /api/version` is the answer for those steps. Tokens, HTTPS, trusted servers, and backup folders do not use it, and stay closed to a browser in Docker. It is ignored outside a container and when `NERDGRAM_ALLOWED_HOSTS` is set.
+
+The container cannot check how its port is published. If the setting stays on while the port is open to a network, another computer can send a false `Host: 127.0.0.1` header, sign the library in to its own Git server, or disconnect yours. Remove the setting before you publish any other address. Another container that can reach this one on a Docker network is in the same position.
+
 In Docker, that program is `docker exec nerdgram1337 nerdgram token` or `nerdgram sync login`. A token on `/api/v1` and `/mcp` does not stop someone who can reach the browser routes, and it does not stop software that is already running as you on this computer.
 
 The ways to share the library, with Git sync first, are in [Team use](team-use.md).

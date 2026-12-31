@@ -50,6 +50,7 @@ docker run -d \
   -e NERDGRAM_DATA_DIR=/data \
   -e NERDGRAM_INSTALL=docker \
   -e NERDGRAM_INSTALL_HINT=run \
+  -e NERDGRAM_LOOPBACK_PUBLISH=1 \
   -v nerdgram-data:/data \
   ghcr.io/networknerd1337/nerdgram1337:latest
 ```
@@ -101,6 +102,7 @@ services:
       NERDGRAM_DATA_DIR: /data
       NERDGRAM_INSTALL: docker
       NERDGRAM_INSTALL_HINT: compose
+      NERDGRAM_LOOPBACK_PUBLISH: "1"
       NERDGRAM_GITHUB_CLIENT_ID: ${NERDGRAM_GITHUB_CLIENT_ID:-}
       NERDGRAM_GITHUB_TOKEN: ${NERDGRAM_GITHUB_TOKEN:-}
       NERDGRAM_GIT_TOKEN: ${NERDGRAM_GIT_TOKEN:-}
@@ -127,6 +129,7 @@ volumes:
 | `NERDGRAM_DATA_DIR` | Where diagrams are stored inside the container. Keep this `/data`, the path the volume is mounted on. |
 | `NERDGRAM_INSTALL` | `docker` tells the app this is a container, so **Update now** prints Docker steps instead of running git. |
 | `NERDGRAM_INSTALL_HINT` | `compose` opens the Compose upgrade steps. The `docker run` example sets `run`. Unset, both sets are shown. |
+| `NERDGRAM_LOOPBACK_PUBLISH` | `1` says the port is published on `127.0.0.1` only, so a browser on this computer can [sign in to Git sync](github-sync.md#sign-in-with-a-browser-in-docker). Remove it before you publish any other address. |
 | `NERDGRAM_GITHUB_CLIENT_ID` | Optional GitHub OAuth client id for Git sync. An empty value is unset. |
 | `NERDGRAM_GITHUB_TOKEN` | Optional GitHub token for sync. The token file inside the volume is `/data/.meta/github-token`. An empty value is unset. |
 | `NERDGRAM_GIT_TOKEN` | Optional access token for [another Git server](github-sync.md#another-git-server). An empty value is unset. |
@@ -138,7 +141,7 @@ volumes:
 
 Keep the published port on one address. Anyone who can open that port can use the app. There is no login. That is [Mode A](team-use.md#mode-a-one-instance-on-the-lan): one instance, several browsers.
 
-1. Publish `<lan-ip>:8787:8787`. Do not publish `8787:8787` or `0.0.0.0:8787`.
+1. Remove `NERDGRAM_LOOPBACK_PUBLISH`. It is only for a port on `127.0.0.1`. Then publish `<lan-ip>:8787:8787`. Do not publish `8787:8787` or `0.0.0.0:8787`.
 2. Set `NERDGRAM_ALLOWED_HOSTS` to that same IP. The container cannot see the host's network addresses, so a request whose `Host` is the LAN IP is **403** until this is set. A browser page request then shows a short HTML page naming that host. `/api`, MCP, and any request that does not ask for HTML still get `{"error":"Forbidden host"}`.
 3. Set `NERDGRAM_CORS_ORIGINS` to `http://<lan-ip>:8787`. This is required for saves from that address. It is not optional when the origin equals the published host: a name added only in `NERDGRAM_ALLOWED_HOSTS` passes the Host check and does not become an allowed origin. A Node install that saves that IP as Host, or that binds `0.0.0.0` and discovers the address, does allow `http://<that-ip>:<port>` without this variable. A DNS name still needs both variables on either install.
 4. Run `docker compose up -d`.

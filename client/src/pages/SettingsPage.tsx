@@ -193,6 +193,18 @@ function ServerStart({
   );
 }
 
+/** A container published on 127.0.0.1 can allow the browser, but only the person who started it can say so. */
+function DockerSignInHere() {
+  return (
+    <p>
+      To sign in on this page instead, the container&apos;s port must be published on <code>127.0.0.1</code> only. Add{" "}
+      <code>NERDGRAM_LOOPBACK_PUBLISH: &quot;1&quot;</code> under <code>environment</code> in <code>compose.yaml</code>, run{" "}
+      <code>docker compose up -d</code>, and open NerdGram at <code>127.0.0.1</code>. Do not add it when other computers
+      can reach that port. It has no effect while <code>NERDGRAM_ALLOWED_HOSTS</code> is set.
+    </p>
+  );
+}
+
 function RemoteSyncSteps({ docker, docs, other }: { docker: boolean; docs: string; other: boolean }) {
   const login = syncCli(docker, "sync login --client-id <Client ID>");
   const connect = syncCli(docker, "sync connect --name <repo>");
@@ -206,6 +218,7 @@ function RemoteSyncSteps({ docker, docs, other }: { docker: boolean; docs: strin
     return (
       <div data-testid={docker ? "docker-sync-note" : "remote-sync-note"}>
         <p>Sign-in and tokens can only be changed on the NerdGram machine.</p>
+        {docker ? <DockerSignInHere /> : null}
         <ul className="sync-steps">
           <li>
             See the state: <code>{status}</code>
@@ -223,6 +236,7 @@ function RemoteSyncSteps({ docker, docs, other }: { docker: boolean; docs: strin
   return (
     <div data-testid={docker ? "docker-sync-note" : "remote-sync-note"}>
       <p>GitHub sign-in and tokens can only be changed on the NerdGram machine.</p>
+      {docker ? <DockerSignInHere /> : null}
       <ol className="sync-steps">
         <li>
           Create a GitHub OAuth app. Open{" "}
@@ -302,6 +316,8 @@ export function SettingsPage() {
   const [where, setWhere] = useState<"github" | "git">("github");
   const [docker, setDocker] = useState(false);
   const [localPeer, setLocalPeer] = useState<boolean | null>(null);
+  // Git sync has its own answer, because a container published on 127.0.0.1 can allow it.
+  const [syncLocal, setSyncLocal] = useState<boolean | null>(null);
 
   useCommandHost({
     route: "other",
@@ -332,8 +348,12 @@ export function SettingsPage() {
       .then((version) => {
         setDocker(version.installKind === "docker");
         setLocalPeer(version.isLocalPeer === true);
+        setSyncLocal(version.isSyncLocal === true);
       })
-      .catch(() => setLocalPeer(false));
+      .catch(() => {
+        setLocalPeer(false);
+        setSyncLocal(false);
+      });
     void api.syncStatus().then(
       (next) => {
         setStatus(next);
@@ -387,10 +407,10 @@ export function SettingsPage() {
   const place = status?.place ?? "GitHub";
   const onServer = status?.provider === "git";
   /** Not connected yet, so either kind of server can still be chosen here. */
-  const choosing = status !== null && localPeer === true && !status.enabled && !onServer && !status.device;
+  const choosing = status !== null && syncLocal === true && !status.enabled && !onServer && !status.device;
 
   // A name with an owner is a repository that exists already. It is never created.
-  const usesExisting = repoName.includes("/") || (localPeer === false && Boolean(status?.repo?.name));
+  const usesExisting = repoName.includes("/") || (syncLocal === false && Boolean(status?.repo?.name));
   const startSync = async (input: Parameters<typeof api.connectGithub>[0]) => {
     const next = await api.connectGithub(input);
     const there = next.place ?? place;
@@ -536,7 +556,7 @@ export function SettingsPage() {
             </li>
             <li>Bookmarks, Trash, history, and the sign-in token are never uploaded.</li>
           </ul>
-          {localPeer === false ? <RemoteSyncSteps docker={docker} docs={docs} other={onServer} /> : null}
+          {syncLocal === false ? <RemoteSyncSteps docker={docker} docs={docs} other={onServer} /> : null}
           {syncCopy && syncCopy.state !== "setup" ? (
             <p className="sync-status" data-state={syncCopy.state} data-testid="github-sync-status">
               <span className="sync-status-label">{syncCopy.label}</span>
@@ -572,7 +592,7 @@ export function SettingsPage() {
           ) : (
             <p>No client secret is needed. NerdGram does not ship one, and this page does not ask for one.</p>
           )}
-          {localPeer === true && where === "github" && !onServer && !status?.tokenSource && !status?.device ? (
+          {syncLocal === true && where === "github" && !onServer && !status?.tokenSource && !status?.device ? (
             <>
               <ol className="sync-steps">
                 <li>
@@ -644,7 +664,7 @@ export function SettingsPage() {
         {error ? <div className="error-banner">{error}</div> : null}
         {notice ? <div className="status-banner">{notice}</div> : null}
 
-        {status?.device && localPeer === true ? (
+        {status?.device && syncLocal === true ? (
           <section className="sync-card">
             <h2>Confirm on {place}</h2>
             <p>
@@ -659,7 +679,7 @@ export function SettingsPage() {
           <ServerStart
             status={status}
             server={status.server}
-            local={localPeer === true}
+            local={syncLocal === true}
             busy={busy}
             includeDocuments={includeDocuments}
             setIncludeDocuments={setIncludeDocuments}
@@ -681,15 +701,15 @@ export function SettingsPage() {
                 : "The access token is stored in the library and is not shown here."}
               {status.commitAuthor ? ` Commits will carry ${authorText(status.commitAuthor)}.` : ""}
             </p>
-            {localPeer === false && status.repo?.name ? null : <SyncShareCallout />}
+            {syncLocal === false && status.repo?.name ? null : <SyncShareCallout />}
             <label htmlFor="github-repo-name">Repository name</label>
             <input
               id="github-repo-name"
-              value={localPeer === false && status.repo?.name ? syncRepoName(status.repo) : repoName}
+              value={syncLocal === false && status.repo?.name ? syncRepoName(status.repo) : repoName}
               aria-describedby="github-repo-help"
               onChange={(event) => setRepoName(event.target.value)}
               spellCheck={false}
-              disabled={localPeer === false && Boolean(status.repo?.name)}
+              disabled={syncLocal === false && Boolean(status.repo?.name)}
             />
             <p id="github-repo-help">
               {usesExisting ? (
@@ -705,13 +725,13 @@ export function SettingsPage() {
             <label className="sync-check">
               <input
                 type="checkbox"
-                checked={localPeer === false ? true : isPrivate}
-                disabled={localPeer === false}
+                checked={syncLocal === false ? true : isPrivate}
+                disabled={syncLocal === false}
                 onChange={(event) => setIsPrivate(event.target.checked)}
               />
               Private repository
             </label>
-            {localPeer === false ? (
+            {syncLocal === false ? (
               <p>From another machine this stays private. A different repository is chosen on the NerdGram machine.</p>
             ) : null}
             <label className="sync-check">
@@ -726,7 +746,7 @@ export function SettingsPage() {
             {includeDocuments ? (
               <p>
                 {SYNC_DOCUMENTS_NOTE}
-                {localPeer !== false && !isPrivate ? " Anyone can read a public repository." : ""}
+                {syncLocal !== false && !isPrivate ? " Anyone can read a public repository." : ""}
               </p>
             ) : null}
             {needsConfirm ? (
@@ -741,7 +761,7 @@ export function SettingsPage() {
               </label>
             ) : null}
             <div className="modal-actions">
-              {localPeer === true && status.tokenSource === "file" ? (
+              {syncLocal === true && status.tokenSource === "file" ? (
                 <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => setDisconnectOpen(true)}>
                   Disconnect
                 </button>
@@ -754,10 +774,10 @@ export function SettingsPage() {
                   void run(async () => {
                     await startSync({
                       name:
-                        localPeer === false && status.repo?.name
+                        syncLocal === false && status.repo?.name
                           ? syncRepoName(status.repo)
                           : repoName.trim() || "nerdgram-diagrams",
-                      private: localPeer === false ? true : isPrivate,
+                      private: syncLocal === false ? true : isPrivate,
                       confirmNonEmpty,
                       documents: includeDocuments,
                     });
@@ -882,7 +902,7 @@ export function SettingsPage() {
                 ) : null}
               </div>
             ) : null}
-            {status.server && localPeer === true ? (
+            {status.server && syncLocal === true ? (
               <CommitAuthorForm
                 server={status.server}
                 busy={busy}
@@ -937,7 +957,7 @@ export function SettingsPage() {
               >
                 Pull
               </button>
-              {localPeer === true ? (
+              {syncLocal === true ? (
               <button type="button" className="btn btn-danger" disabled={busy} onClick={() => setDisconnectOpen(true)}>
                 Disconnect
               </button>

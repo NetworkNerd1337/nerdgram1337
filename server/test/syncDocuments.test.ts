@@ -178,6 +178,28 @@ describe("GitHub sync tool documents", () => {
     expect((await filesAt(remote.bare)).filter((name) => name.startsWith("Site/"))).toEqual([file("racks")]);
   });
 
+  it("moves the only document to Trash when it is deleted on GitHub, without asking", async () => {
+    await write(file("cablemaps"), text.cablemaps);
+    await connect();
+    await commitManyOnRemote(remote.url, { [file("cablemaps")]: null });
+    const pulled = await post("/api/sync/pull");
+    expect([pulled.status, pulled.body.error, pulled.body.conflicts]).toEqual([200, null, []]);
+    expect(await local(file("cablemaps"))).toBeNull();
+    const trash = await request(app).get("/api/trash").set("Host", HOST);
+    expect(JSON.stringify(trash.body)).toContain(file("cablemaps"));
+  });
+
+  it("asks when the only document was also changed on this computer", async () => {
+    await write(file("cablemaps"), text.cablemaps);
+    await connect();
+    await commitManyOnRemote(remote.url, { [file("cablemaps")]: null });
+    const mine = renamed("cablemaps", "Mine");
+    await write(file("cablemaps"), mine);
+    const pulled = await post("/api/sync/pull");
+    expect(pulled.body.conflicts.map((item: { reason: string }) => item.reason)).toEqual(["remote_deleted"]);
+    expect(await local(file("cablemaps"))).toBe(mine);
+  });
+
   it("asks when every document left GitHub at once, as an older release does", async () => {
     await makeAll();
     await connect();

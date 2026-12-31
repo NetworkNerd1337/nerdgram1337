@@ -41,6 +41,8 @@ services:
     security_opt:
       - no-new-privileges:true
     ports:
+      # Before you open this port to a network, remove NERDGRAM_LOOPBACK_PUBLISH
+      # below.
       - "127.0.0.1:8787:8787"
     environment:
       NERDGRAM_DATA_DIR: /data
@@ -48,11 +50,17 @@ services:
       # Compose and docker run share the same default hostname, so this is how
       # Show upgrade steps knows to open the Compose commands.
       NERDGRAM_INSTALL_HINT: compose
+      # The port above is published on 127.0.0.1 only, so a browser on this
+      # computer can sign in to Git sync in Settings. The container cannot check
+      # that. Remove this line before you publish any other address.
+      # NERDGRAM_ALLOWED_HOSTS turns it off too.
+      NERDGRAM_LOOPBACK_PUBLISH: "1"
       # Optional. An empty value is treated as unset.
       NERDGRAM_GITHUB_CLIENT_ID: ${NERDGRAM_GITHUB_CLIENT_ID:-}
       NERDGRAM_GITHUB_TOKEN: ${NERDGRAM_GITHUB_TOKEN:-}
       NERDGRAM_GIT_TOKEN: ${NERDGRAM_GIT_TOKEN:-}
-      # LAN publish: change ports to "<lan-ip>:8787:8787", then set both.
+      # LAN publish: remove NERDGRAM_LOOPBACK_PUBLISH, change ports to
+      # "<lan-ip>:8787:8787", then set both.
       # The container cannot see the host's addresses. ALLOWED_HOSTS lets the
       # browser open the page. CORS_ORIGINS is required for saves from that
       # same address, because this list does not add an origin. There is no

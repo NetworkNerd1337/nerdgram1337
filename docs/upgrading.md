@@ -316,6 +316,7 @@ docker run -d \
   -e NERDGRAM_DATA_DIR=/data \
   -e NERDGRAM_INSTALL=docker \
   -e NERDGRAM_INSTALL_HINT=run \
+  -e NERDGRAM_LOOPBACK_PUBLISH=1 \
   -v nerdgram-data:/data \
   ghcr.io/networknerd1337/nerdgram1337:latest
 ```

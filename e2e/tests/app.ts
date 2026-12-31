@@ -3,6 +3,7 @@
 // addresses are from the documentation ranges.
 import { spawn } from "node:child_process";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -56,7 +57,39 @@ function watch(page: Page, appUrl: string, problems: string[]): void {
   });
 }
 
-async function startApp(port: number): Promise<{ app: App; stop: () => Promise<void> }> {
+/**
+ * What Docker does with a port published on 127.0.0.1: the browser connects to
+ * loopback, and the server sees a network address. `connect` is that address.
+ */
+async function publish(port: number, connect: string): Promise<() => Promise<void>> {
+  const open = new Set<net.Socket>();
+  const forward = net.createServer((browser) => {
+    const server = net.connect({ port, host: connect });
+    for (const [from, to] of [[browser, server], [server, browser]] as const) {
+      open.add(from);
+      from.pipe(to);
+      from.on("error", () => to.destroy());
+      from.on("close", () => {
+        open.delete(from);
+        to.destroy();
+      });
+    }
+  });
+  await new Promise<void>((done, fail) => forward.once("error", fail).listen(port, "127.0.0.1", done));
+  return async () => {
+    for (const socket of open) socket.destroy();
+    await new Promise<void>((done) => forward.close(() => done()));
+  };
+}
+
+function networkAddress(): string {
+  const found = Object.values(os.networkInterfaces()).flat().find((entry) => entry && !entry.internal && entry.family === "IPv4");
+  if (!found) throw new Error("A container test needs a network address on this machine. It does not use the internet.");
+  return found.address;
+}
+
+/** `container` starts it as a container published on 127.0.0.1, with these extra settings. */
+async function startApp(port: number, container: Record<string, string> | null): Promise<{ app: App; stop: () => Promise<void> }> {
   const home = await mkdtemp(path.join(os.tmpdir(), "nerdgram-e2e-"));
   const data = path.join(home, "data");
   await mkdir(path.join(data, ".meta"), { recursive: true });
@@ -67,13 +100,15 @@ async function startApp(port: number): Promise<{ app: App; stop: () => Promise<v
     PATH: process.env.PATH,
     HOME: home,
     NODE_ENV: "production",
-    HOST: "127.0.0.1",
+    HOST: container ? networkAddress() : "127.0.0.1",
     PORT: String(port),
     NERDGRAM_DATA_DIR: data,
     NERDGRAM_BACKUP_DIR: path.join(home, "backups"),
     NERDGRAM_INSTANCE_FILE: path.join(home, "instance.json"),
     NERDGRAM_UPDATE_CHECK: "off",
+    ...(container ? { NERDGRAM_INSTALL: "docker", ...container } : {}),
   };
+  const unpublish = env.HOST && container ? await publish(port, env.HOST) : async () => {};
   const child = spawn(process.execPath, [SERVER], { env, stdio: ["ignore", "pipe", "pipe"] });
   let log = "";
   child.stdout.on("data", (chunk) => (log += String(chunk)));
@@ -82,6 +117,7 @@ async function startApp(port: number): Promise<{ app: App; stop: () => Promise<v
   const stop = async () => {
     if (child.exitCode === null && child.signalCode === null) child.kill("SIGTERM");
     await exited;
+    await unpublish();
     await rm(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
   };
 
@@ -126,11 +162,11 @@ export const START_DIAGRAM = `flowchart LR
   edge --> isp[Internet]
 `;
 
-export const test = base.extend<{ app: App; watched: string[] }>({
-  // Playwright reads the fixtures a test needs from this pattern, empty or not.
-  // oxlint-disable-next-line no-empty-pattern
-  app: async ({}, use, info) => {
-    const { app, stop } = await startApp(FIRST_PORT + info.parallelIndex);
+export const test = base.extend<{ app: App; watched: string[]; container: Record<string, string> | null }>({
+  /** Set with `test.use` to run NerdGram as a container published on 127.0.0.1. */
+  container: [null, { option: true }],
+  app: async ({ container }, use, info) => {
+    const { app, stop } = await startApp(FIRST_PORT + info.parallelIndex, container);
     try {
       await use(app);
     } finally {

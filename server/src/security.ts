@@ -138,7 +138,29 @@ const FORWARDED_HEADERS = [
  * another address, mean the request came through one.
  */
 export function isLocalRequest(req: Request): boolean {
-  if (!isLoopbackPeerAddress(requestPeerAddress(req))) return false;
+  return isLoopbackPeerAddress(requestPeerAddress(req)) && namesThisMachine(req);
+}
+
+/**
+ * True when this container says its port is published on the host's loopback
+ * address only. Docker passes those requests on from its own address, so the
+ * peer cannot show it, and the container cannot see how the port is published.
+ * `NERDGRAM_ALLOWED_HOSTS` is for a port that a network can reach, so it wins.
+ */
+export function isLoopbackPublish(input: { setting: string | undefined; docker: boolean; allowedHosts: readonly string[] }): boolean {
+  return input.setting?.trim() === "1" && input.docker && input.allowedHosts.length === 0;
+}
+
+/**
+ * `isLocalRequest` for the Git sync sign-in steps, which also accept a browser
+ * that reached a loopback publish. Nothing else that is local only uses this.
+ */
+export function isLocalSyncRequest(req: Request, loopbackPublish: boolean): boolean {
+  return isLocalRequest(req) || (loopbackPublish && namesThisMachine(req));
+}
+
+/** No forwarding headers, and a Host and Origin that are loopback names. */
+function namesThisMachine(req: Request): boolean {
   if (FORWARDED_HEADERS.some((name) => req.headers[name] !== undefined)) return false;
   const host = parseHostHeader(req.headers.host ?? "");
   if (!host || !isLoopbackBindHost(host.hostname)) return false;
@@ -161,7 +183,7 @@ export function localCredentialMessage(req: Request, kind: "token" | "github"): 
   if (kind === "token") {
     return `Create tokens on the machine that runs NerdGram. On that machine, open ${requestScheme(req)}://127.0.0.1:${shown}/settings#tokens. In Docker, run docker exec nerdgram1337 nerdgram token create --name <name> --scope read|read-write. A Host header does not make another machine local.`;
   }
-  return `Sync sign-in is only available on the machine that runs NerdGram. On Node.js, open ${requestScheme(req)}://127.0.0.1:${shown}/settings#github-sync on that machine. In Docker, run docker exec nerdgram1337 nerdgram sync login --client-id <id> for GitHub, or docker exec -it nerdgram1337 nerdgram sync server <address> for another Git server. A Host header does not make another machine local.`;
+  return `Sync sign-in is only available on the machine that runs NerdGram. On Node.js, open ${requestScheme(req)}://127.0.0.1:${shown}/settings#github-sync on that machine. In Docker, run docker exec nerdgram1337 nerdgram sync login --client-id <id> for GitHub, or docker exec -it nerdgram1337 nerdgram sync server <address> for another Git server. A container published only on 127.0.0.1 can set NERDGRAM_LOOPBACK_PUBLISH=1 to sign in there with a browser. A Host header does not make another machine local.`;
 }
 
 /**
@@ -195,9 +217,12 @@ export function remoteSyncConnectError(input: {
   return null;
 }
 
-export function requireLocalPeer(kind: "token" | "github"): (req: Request, res: Response, next: NextFunction) => void {
+export function requireLocalPeer(
+  kind: "token" | "github",
+  isLocal: (req: Request) => boolean = isLocalRequest,
+): (req: Request, res: Response, next: NextFunction) => void {
   return (req, res, next) => {
-    if (isLocalRequest(req)) {
+    if (isLocal(req)) {
       next();
       return;
     }

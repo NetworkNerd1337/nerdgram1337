@@ -533,7 +533,7 @@ The older SSE transport is not served. A client that only speaks SSE cannot conn
 
 **401.** The `Authorization: Bearer` value is missing, unknown, or revoked. Create a new token on the NerdGram machine and put that value in the client. A read token that calls a write tool is not a 401. That call is refused because the tool is not in the read list.
 
-**403, code `local_only`.** The request hit a token route, the GitHub client ID, the device flow, or disconnect, from another machine. Create the token, run `nerdgram sync login`, or run `nerdgram sync disconnect` on the NerdGram machine, or with `docker exec`. Creating the repository is not this error. Diagram edits through `/api` are not this error.
+**403, code `local_only`.** The request hit a token route, the GitHub client ID, the device flow, or disconnect, from another machine. Create the token, run `nerdgram sync login`, or run `nerdgram sync disconnect` on the NerdGram machine, or with `docker exec`. In Docker, the Git sync steps can also work [in the browser](github-sync.md#sign-in-with-a-browser-in-docker). Creating the repository is not this error. Diagram edits through `/api` are not this error.
 
 **403, code `https_required`.** NerdGram has a certificate, and the client still uses `http://`. Change the URL to `https://`. A client on another machine also has to trust the CA. See [Clients](https.md#clients).
 

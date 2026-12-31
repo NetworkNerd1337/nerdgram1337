@@ -136,6 +136,7 @@ docker run -d \
   -e NERDGRAM_DATA_DIR=/data \
   -e NERDGRAM_INSTALL=docker \
   -e NODE_EXTRA_CA_CERTS=/certs/corp-root.pem \
+  -e NERDGRAM_LOOPBACK_PUBLISH=1 \
   -v nerdgram-data:/data \
   -v /path/to/corp-root.pem:/certs/corp-root.pem:ro \
   ghcr.io/networknerd1337/nerdgram1337:latest

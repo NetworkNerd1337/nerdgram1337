@@ -467,6 +467,8 @@ export type VersionInfo = {
   installKind: InstallKind;
   /** True when this TCP connection is loopback. Host and forwarding headers do not change it. */
   isLocalPeer?: boolean;
+  /** True when this browser can use the Git sync sign-in steps. Docker published on 127.0.0.1 can allow them. */
+  isSyncLocal?: boolean;
 };
 
 export type UpdateRelease = {
