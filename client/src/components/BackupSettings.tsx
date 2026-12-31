@@ -199,7 +199,7 @@ export function BackupSettings({ localPeer, docker }: { localPeer: boolean | nul
 
       {backups.length > 0 ? (
         <section className="backup-list" aria-label="Backups in this folder">
-          <h3>Backups in this folder</h3>
+          <h4>Backups in this folder</h4>
           {listed.map((item) => (
             <div className="token-row" key={item.name} data-testid="backup-row">
               <div>

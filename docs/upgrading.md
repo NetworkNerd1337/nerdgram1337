@@ -92,7 +92,7 @@ Nothing is migrated. A runbook from an older release opens as it was, with the t
 3.5.6 Lodestar shipped on 2026-12-28. It is a maintenance release on the 3.5 line, after 3.5.5. It adds `npm stop` and `npm restart` for a Node.js install, and optional [automatic renewal](https.md#automatic-renewal) for a certificate that NerdGram made. Diagrams, cable maps, and the other tool files stay where they are, and nothing is migrated. From 3.5.4 or earlier, read [Upgrading to 3.5.5 Lodestar](#upgrading-to-355-lodestar) too.
 
 - **Stop the old one with Ctrl+C.** `npm stop` cannot reach a NerdGram from 3.5.5 or earlier. After this upgrade, `npm stop` and `npm restart` work. See [Node.js](install.md#nodejs). Docker commands are unchanged.
-- **Automatic renewal is off.** Turn it on in **Settings**, **HTTPS**. Each browser warns once more after a renewal, and a script that trusts the old certificate file needs the new one.
+- **Automatic renewal is off.** Turn it on in **Settings**, **HTTPS for NerdGram**. Each browser warns once more after a renewal, and a script that trusts the old certificate file needs the new one.
 - **Shared data folder.** Upgrade every install on the folder together, as in [Upgrade a shared data folder](#upgrade-a-shared-data-folder).
 - **CLI.** Install the CLI again after you upgrade the server: `npm install -g nerdgram1337`. Existing commands and `/api/v1` routes work as before.
 - **Support.** 3.5.5 is deprecated on 2026-12-28, with grace through 2027-01-26. See [Supported versions](releases.md#supported-versions).
@@ -104,7 +104,7 @@ Nothing is migrated. A runbook from an older release opens as it was, with the t
 - **HTTPS is off until you add a certificate.** Without one, NerdGram uses plain HTTP, the same as before. After you turn it on, scripts and MCP clients have to use `https://`. See [Clients](https.md#clients).
 - **Settings that work only on the NerdGram machine.** Open NerdGram there at `localhost` or `127.0.0.1` to create API tokens, sign in to Git sync, or choose a backup folder. A custom name for this machine no longer counts.
 - **Reverse proxy.** People who come through a proxy on the same machine no longer count as local. Have the proxy send `X-Forwarded-For`, or keep the original `Host`. See [Reverse proxies](https.md#reverse-proxies).
-- **Private certificates.** An existing `NODE_EXTRA_CA_CERTS` keeps working. You do not have to move it to **Trusted servers**.
+- **Private certificates.** An existing `NODE_EXTRA_CA_CERTS` keeps working. You do not have to move it to **Servers NerdGram trusts**.
 - **Shared data folder.** Upgrade every install on the folder together, as in [Upgrade a shared data folder](#upgrade-a-shared-data-folder).
 - **CLI.** Install the CLI again after you upgrade the server: `npm install -g nerdgram1337`. An older CLI has no `nerdgram trust`, and does not switch to HTTPS by itself when a server on the same machine uses it.
 - **Support.** 3.5.4 is deprecated on 2026-12-27, with grace through 2027-01-25. See [Supported versions](releases.md#supported-versions).

@@ -60,7 +60,7 @@ Yes. It is optional. Add a certificate, its private key, and the CA certificate 
 
 ## How does NerdGram trust another server?
 
-Add its certificate, or the CA that signed it, in Settings, **Trusted servers**. This is for a server NerdGram connects to, such as a company Git server with a private or self-signed certificate. It works at once. The CA certificate box in the HTTPS card is only for NerdGram's own certificate. See [Trust another server](https.md#trust-another-server).
+Add its certificate, or the CA that signed it, in Settings, **Servers NerdGram trusts**. This is for a server NerdGram connects to, such as a company Git server with a private or self-signed certificate. It works at once. The CA certificate box under HTTPS for NerdGram is only for NerdGram's own certificate. See [Trust another server](https.md#trust-another-server).
 
 ## Docker or npm, and how do I upgrade?
 

@@ -27,6 +27,7 @@ export function packSettingsColumns(heights: readonly number[], gap = 0): number
   let bestDiff = Number.POSITIVE_INFINITY;
   let bestCountGap = Number.POSITIVE_INFINITY;
   let bestFirst = 1;
+  let bestLeftCount = 0;
   for (let mask = 1; mask < (1 << count) - 1; mask += 1) {
     const left = columnHeight(mask, 0);
     const right = columnHeight(mask, 1);
@@ -41,12 +42,13 @@ export function packSettingsColumns(heights: readonly number[], gap = 0): number
       diff < bestDiff ||
       (diff === bestDiff && countGap < bestCountGap) ||
       (diff === bestDiff && countGap === bestCountGap && firstOnLeft < bestFirst) ||
-      (diff === bestDiff && countGap === bestCountGap && firstOnLeft === bestFirst && mask < bestMask);
+      (diff === bestDiff && countGap === bestCountGap && firstOnLeft === bestFirst && leftCount > bestLeftCount);
     if (!better) continue;
     bestMask = mask;
     bestDiff = diff;
     bestCountGap = countGap;
     bestFirst = firstOnLeft;
+    bestLeftCount = leftCount;
   }
 
   return Array.from({ length: count }, (_, index) => ((bestMask & (1 << index)) !== 0 ? 0 : 1));

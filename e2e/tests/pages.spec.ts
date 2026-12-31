@@ -95,8 +95,35 @@ test("P7 the syntax reference shows a topic with no internet connection", async 
 test("P8 Expand all opens every settings card", async ({ page }) => {
   await page.goto("/settings");
   await page.getByRole("button", { name: "Expand all" }).click();
-  await expect(page.getByRole("main").locator("h2 button[aria-expanded=false]")).toHaveCount(0);
+  await expect(page.getByRole("main").locator(".settings-card-toggle[aria-expanded=false]")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Create token" })).toBeVisible();
+});
+
+test("P16 Settings has four groups, and the links along the top open a card in each of them", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/settings");
+  const cards = [
+    ["Look and feel", "Date and time format"],
+    ["Files and sync", "Diagram folder"],
+    ["Network and security", "Servers NerdGram trusts"],
+    ["This app", "Instance name"],
+  ] as const;
+  const bar = page.getByRole("navigation", { name: "Settings sections" });
+  const main = page.getByRole("main");
+  await expect(main.getByRole("heading", { level: 2 })).toHaveText(cards.map(([group]) => group));
+  for (const [group] of cards) {
+    const titles = await main.getByRole("region", { name: group }).locator(".settings-card-title").allTextContents();
+    const links = await bar.getByRole("group", { name: group }).getByRole("link").evaluateAll((items) => items.map((item) => item.getAttribute("aria-label")));
+    expect(links, group).toEqual(titles);
+  }
+  for (const [group, card] of cards) {
+    const toggle = page.getByRole("region", { name: group }).getByRole("heading", { level: 3 }).getByRole("button", { name: card });
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await bar.getByRole("group", { name: group }).getByRole("link", { name: card }).click();
+    await expect(toggle).toHaveAttribute("aria-expanded", "true");
+    await expect(toggle).toBeInViewport();
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 });
 
 test("P9 an unfinished Git sync setup is named in the sidebar, and its link opens the card that finishes it", async ({ page, app }) => {

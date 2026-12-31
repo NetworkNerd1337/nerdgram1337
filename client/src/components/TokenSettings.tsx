@@ -122,7 +122,7 @@ export function TokenSettings() {
       {error ? <div className="error-banner">{error}</div> : null}
       {localPeer === true && revealed ? (
         <div className="token-reveal" role="status" data-testid="new-token-panel">
-          <h3>Your new token</h3>
+          <h4>Your new token</h4>
           <p>Copy this token now. It will not be shown again, because NerdGram stores only a hash.</p>
           <p className="token-once" data-testid="new-token-value">
             {revealed}

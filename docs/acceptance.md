@@ -157,6 +157,7 @@ Take what the test looks for from the page, by its name or label, as a person wo
 | P13 | While Git sync is on and NerdGram listens on a network address, the sidebar card is highlighted, and its link opens the notice in Settings. | |
 | P14 | NerdGram starts on the port saved in Settings, and saving another one links to the new address. | |
 | P15 | In Docker, the address and port are information only, with the lines to change them, and they fit a phone. | |
+| P16 | Settings has four groups, and the links along the top open a card in each of them. | |
 
 ## See also
 
