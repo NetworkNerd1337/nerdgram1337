@@ -8,6 +8,7 @@ import { BookmarksDialog } from "./BookmarksDialog";
 import { FolderTree } from "./FolderTree";
 import { NavIcon, type NavIconName } from "./NavIcon";
 import { RecentDialog } from "./RecentDialog";
+import { StorageMeter } from "./StorageMeter";
 import { SyncPanel } from "./SyncPanel";
 import { readFlag, writeFlag, type BookmarkState } from "../lib/bookmarks";
 import type { RecentEntry } from "../lib/recent";
@@ -364,7 +365,8 @@ export function Sidebar({
       />
       <SyncPanel />
 
-      <nav className="sidebar-foot" aria-label="Reference, settings, and trash">
+      <nav className="sidebar-foot" aria-label="Storage, reference, settings, and trash">
+        <StorageMeter reloadKey={tree} />
         <Link className={`nav-link${referenceActive ? " active" : ""}`} to="/reference" target="_blank" rel="noopener" title="Syntax reference">
           <NavIcon name="reference" />
           <span className="nav-text">

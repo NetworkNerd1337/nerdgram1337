@@ -165,6 +165,8 @@ Take what the test looks for from the page, by its name or label, as a person wo
 | P21 | Without that setting, the trusted servers card gives the commands to add and to remove each certificate, and it fits a phone. | |
 | P22 | In Docker published on `127.0.0.1`, a certificate is made, renewed, and turned off in the browser, and the card says how to move to a network address. | |
 | P23 | On its own network address without Docker, the NerdGram computer can change HTTPS and trusted servers, and tokens stay closed. | |
+| P24 | The bar at the bottom of the sidebar opens Storage, which shows the disk and each document type, and it fits a phone. | |
+| P25 | Storage thins out old history after asking, and keeps the named version and the newest ones. | |
 
 ## See also
 

@@ -236,19 +236,66 @@ async function saveIndex(dir: string, index: RevisionIndex): Promise<void> {
   await atomicWriteJson(indexPath(dir), index);
 }
 
-async function prune(dir: string, index: RevisionIndex): Promise<void> {
-  // Named baselines stay. Only unnamed revisions are limited to the newest
-  // REVISION_RETENTION. Equal timestamps keep append order (sort is stable)
-  // so a burst of saves still drops the earliest unnamed ones.
-  const named = index.revisions.filter((revision) => isNamedRevision(revision));
+/**
+ * The unnamed revisions beyond the newest `keep`. Named baselines are never in it.
+ * Equal timestamps keep append order (sort is stable), so a burst of saves
+ * still drops the earliest ones.
+ */
+function beyondNewest(index: RevisionIndex, keep: number): RevisionMeta[] {
   const unnamed = index.revisions.filter((revision) => !isNamedRevision(revision));
   unnamed.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
-  while (unnamed.length > REVISION_RETENTION) {
-    const dropped = unnamed.shift();
-    if (!dropped) break;
-    await fs.rm(path.join(dir, revisionFileName(dropped.id, index.path)), { force: true });
+  return unnamed.slice(0, Math.max(0, unnamed.length - keep));
+}
+
+async function prune(dir: string, index: RevisionIndex): Promise<void> {
+  const dropped = new Set(beyondNewest(index, REVISION_RETENTION));
+  for (const revision of dropped) {
+    await fs.rm(path.join(dir, revisionFileName(revision.id, index.path)), { force: true });
   }
-  index.revisions = [...named, ...unnamed];
+  index.revisions = index.revisions.filter((revision) => !dropped.has(revision));
+}
+
+export type ThinHistoryResult = {
+  /** Versions removed, or that would be. */
+  revisions: number;
+  bytes: number;
+  /** Documents that lose at least one version. */
+  documents: number;
+  /** Open documents that were left alone. */
+  skipped: number;
+};
+
+/** Keep the newest `keep` versions of each document, and every named one. History in Trash is not touched. */
+export async function thinHistory(options: { keep: number; skip: ReadonlySet<string>; dryRun: boolean }): Promise<ThinHistoryResult> {
+  const result: ThinHistoryResult = { revisions: 0, bytes: 0, documents: 0, skipped: 0 };
+  const root = getVersionsRoot();
+  const entries = await fs.readdir(root, { withFileTypes: true }).catch((err: NodeJS.ErrnoException) => {
+    if (err.code === "ENOENT") return [];
+    throw err;
+  });
+  for (const entry of entries) {
+    const dir = path.join(root, entry.name);
+    if (!entry.isDirectory() || !(await pathExists(indexPath(dir)))) continue;
+    await enqueueHistory(dir, async () => {
+      const index = await loadIndex(dir, entry.name);
+      const dropped = beyondNewest(index, options.keep);
+      if (dropped.length === 0) return;
+      if (options.skip.has(index.path)) {
+        result.skipped += 1;
+        return;
+      }
+      result.documents += 1;
+      result.revisions += dropped.length;
+      result.bytes += dropped.reduce((sum, revision) => sum + revision.size, 0);
+      if (options.dryRun) return;
+      const gone = new Set(dropped);
+      index.revisions = index.revisions.filter((revision) => !gone.has(revision));
+      // The list first: a stop in between leaves a file nobody lists, not a version that cannot be opened.
+      await saveIndex(dir, index);
+      for (const revision of dropped) await fs.rm(path.join(dir, revisionFileName(revision.id, index.path)), { force: true });
+    });
+  }
+  return result;
 }
 
 /**

@@ -123,6 +123,14 @@ const builtin: PaletteCommand[] = [
     run: (ctx) => ctx.navigate("/editing"),
   },
   {
+    id: "nav.storage",
+    title: "Storage",
+    section: "Go",
+    keywords: ["disk", "space", "free", "size", "usage", "clean up", "smb", "share"],
+    order: 34.5,
+    run: (ctx) => ctx.navigate("/storage"),
+  },
+  {
     id: "file.generate",
     title: "Generate diagram from data",
     section: "File",

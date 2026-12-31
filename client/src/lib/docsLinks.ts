@@ -11,6 +11,7 @@ export const PAGE_DOCS = {
   editor: "docs/features.md#editor-at-a-glance",
   newDiagram: "docs/features.md#new-diagrams",
   generate: "docs/generate-from-data.md",
+  storage: "docs/features.md#storage",
   health: "docs/features.md#diagram-health-page",
   impact: "docs/features.md#impact-view",
   editing: "docs/features.md#whos-editing",

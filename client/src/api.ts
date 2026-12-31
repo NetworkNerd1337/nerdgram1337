@@ -32,6 +32,8 @@ import type {
   FilePayload,
   FileWriteResult,
   NetworkAccess,
+  StorageReport,
+  ThinHistoryResult,
   BackupEvery,
   BackupRestoreMode,
   BackupRestorePreview,
@@ -1081,6 +1083,14 @@ export const api = {
   version: () => request<VersionInfo>("/api/version"),
   docPage: (path: string) =>
     request<{ path: string; markdown: string }>(`/api/docs/page?path=${encodeURIComponent(path)}`),
+  storage: (fresh = false) => request<StorageReport>(`/api/storage${fresh ? "?fresh=1" : ""}`),
+  /** The size GitHub reports for the Git sync repository. Null when it does not say. */
+  storageRemote: () => request<{ bytes: number | null }>("/api/storage/remote"),
+  clearPreviews: () => request<{ removed: number }>("/api/storage/previews/clear", { method: "POST", body: "{}" }),
+  previewThinHistory: (keep: number) =>
+    request<ThinHistoryResult>("/api/storage/history/preview", { method: "POST", body: JSON.stringify({ keep }) }),
+  thinHistory: (keep: number) =>
+    request<ThinHistoryResult>("/api/storage/history/thin", { method: "POST", body: JSON.stringify({ keep }) }),
   doctor: () => request<DataDoctorReport>("/api/doctor"),
   restoreQuarantine: (id: string) =>
     request<{ ok: boolean; restored: { id: string; path: string; file: string; reason: string } }>(

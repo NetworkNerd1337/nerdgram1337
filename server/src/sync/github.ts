@@ -280,6 +280,15 @@ export async function getRepo(token: string, owner: string, name: string): Promi
   return repoFrom(body);
 }
 
+/** What GitHub says the repository takes on its disks. It is worked out now and then, so it can be hours old. */
+export async function getRepoSize(token: string, owner: string, name: string): Promise<number | null> {
+  const response = await githubFetch(`${githubApi()}/repos/${encodeURIComponent(owner)}/${encodeURIComponent(name)}`, {
+    headers: authHeaders(await liveToken(token)),
+  });
+  const body = await readBody(response);
+  return response.ok && typeof body.size === "number" && body.size >= 0 ? body.size * 1024 : null;
+}
+
 /** True when the repository has no commits yet. */
 export async function repoIsEmpty(token: string, owner: string, name: string): Promise<boolean> {
   const response = await githubFetch(

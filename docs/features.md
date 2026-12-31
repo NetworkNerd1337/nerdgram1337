@@ -146,6 +146,9 @@ The dashboard lists folders and diagrams in a tree, with search and grid or list
   - [Import a subnet table](#import-a-subnet-table)
   - [IP and VLAN plan export](#ip-and-vlan-plan-export)
   - [IP and VLAN plan templates](#ip-and-vlan-plan-templates)
+- [Storage](#storage)
+  - [What the numbers mean](#what-the-numbers-mean)
+  - [Clean up](#clean-up)
 - [Diagram checks](#diagram-checks)
   - [Diagram health page](#diagram-health-page)
   - [Document checks](#document-checks)
@@ -706,7 +709,8 @@ The sidebar navigation is, from top to bottom:
 1. **Workspace:** Dashboard, Recent, Bookmarks, Template gallery
 2. **Tools:** Cable map, Circuit inventory, Change runbook, Rack elevation, IP and VLAN plan, Site package, Config explorer, Impact view, Diagram health, Who's editing
 3. The folder tree, under a divider
-4. **Syntax**, which opens the Syntax reference, **Settings**, and **Trash**, in a bar that stays at the bottom while the rest scrolls
+4. A thin bar with the size of the library and the free space on its disk, which opens [Storage](#storage)
+5. **Syntax**, which opens the Syntax reference, **Settings**, and **Trash**, in a bar with item 4 that stays at the bottom while the rest scrolls
 
 Each item has an icon. The arrow beside **Workspace** or **Tools** shrinks that section to a row of icons, which leaves more room for folders. Every item is still one click away, and pointing at an icon shows its name. A dot on the Diagram health icon means it has issues. Choose the arrow again to bring the names back. This browser remembers the choice for each section, on every page with this sidebar.
 
@@ -1291,6 +1295,34 @@ NerdGram adds no service worker and keeps no offline copy.
 ### Where the format is used
 
 History, Compare, trash, Diagram health's last checked line, Git sync's last sync, an automation token's created and last used times, the syntax reference's last sync, and an editor lock from another instance all use that choice. A large-diagram count, such as the render wait and the import note, uses this browser's number format. The server keeps a lock time as an ISO timestamp in `acquiredAt`. The lock error names the instance and does not include a clock time. `nerdgram` prints that same sentence. The time stays in the lock details, and the editor formats it.
+
+## Storage
+
+The thin bar at the bottom of the sidebar shows how large the library is and how much room its disk has left. Each document type has its own color in it, and gray is what NerdGram keeps. When the disk is 90% used it says **Nearly full**, and under 200 MB free it says **Low on space**.
+
+Select it to open **Storage** (`/storage`). It is also in Commands, and in **Settings** under **Data folder**. The numbers are read when a page with the sidebar opens and when the library changes. There is no timer. When measuring is slow, as it can be for a large library on a network share, the last answer is kept for up to five minutes. **Measure again** always reads the folder.
+
+### What the numbers mean
+
+- **The disk** is the disk that holds the library folder: its size, what is used, and what is free, with this library as one part of it. **Kept back by the system** is room that is free but that NerdGram may not use.
+- **The file system** is named beside it, such as ext4, APFS, NTFS, or SMB. A network share says so and names the server and the share. A user name or password in the mount is never shown. For a mapped Windows drive the name is **Network drive**, because Windows does not say which protocol it uses. For a share, the numbers are the ones the server gives this computer, which can be a quota.
+- **In Docker**, the numbers are what the container sees. A folder mounted from the computer shows that computer's disk. With Docker Desktop, a volume is on the disk of its virtual machine. A folder inside the container is named as one that is lost with it.
+- **This library** counts the files in the library folder. **Your documents by type** has each document type with its number of files, size, and share. **Data beside diagrams** is the file a generated diagram was made from. **What NerdGram keeps for them** is version history, Trash, cached previews, the Git sync copy, and settings and templates.
+- **Git sync repository** is there only while Git sync is on. It splits the copy on this computer into files and Git history. **Size on GitHub** is asked from GitHub when the page opens. GitHub works it out now and then, so it can be old. Another Git server does not report a size.
+- **Backups** adds up the backups in the backup folder, and says when they are on the same disk as the library.
+- **Largest documents** opens the largest files in their editor.
+
+Sizes are file sizes, and 1 KB is 1,024 bytes. A disk stores files in whole blocks, so many small files take more room than their sizes add up to. Links are not followed. Hidden folders that NerdGram did not make, such as the snapshots on a NAS, are not counted as the library.
+
+### Clean up
+
+None of these changes a document, and each one says what it frees and asks first.
+
+- **Empty trash** deletes everything in Trash for good.
+- **Clear previews** deletes the cached card pictures. NerdGram draws each one again when its card is shown.
+- **Thin out** deletes earlier saves from version history, beyond the newest 50, 25, 10, or 5 of each document. Named versions always stay. A document that is open in any window is left alone. Without this, NerdGram keeps the newest 100.
+
+They are off when NerdGram cannot write to the library folder. They still work when the disk is full.
 
 ## Diagram checks
 

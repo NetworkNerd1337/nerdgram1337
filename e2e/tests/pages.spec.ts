@@ -10,6 +10,7 @@ const PAGES: [string, string | RegExp][] = [
   ["/impact", "Impact view"],
   ["/health", "Diagram health"],
   ["/editing", "Who's editing"],
+  ["/storage", "Storage"],
   ["/reference", "Syntax Reference Library"],
   ["/docs/docs/README.md", "Docs"],
   ["/tools/cables", "Cable map"],
@@ -442,4 +443,40 @@ test.describe("trusted servers in a container that does not say how it is publis
     await expect(card.getByText(/nerdgram trust remove [0-9a-f]{64}$/)).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
   });
+});
+
+test("P24 the bar at the bottom of the sidebar opens Storage, which shows the disk and each document type, and it fits a phone", async ({ page, app }) => {
+  await app.write("Edge.cablemap.json", JSON.stringify({ version: 1, name: "Edge", rows: [] }));
+  await page.goto("/");
+  await page.getByRole("link", { name: /^Storage: library .* free/ }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Storage" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "The disk" })).toContainText(/free of .*B/);
+  const library = page.getByRole("region", { name: "This library" });
+  await expect(library.getByRole("row", { name: /^Diagrams 1 / })).toBeVisible();
+  await expect(library.getByRole("row", { name: /^Cable maps 1 / })).toBeVisible();
+  // Git sync is off, so its numbers are not there.
+  await expect(page.getByRole("region", { name: "Git sync repository" })).toHaveCount(0);
+  await page.getByRole("region", { name: "Largest documents" }).getByRole("link", { name: "Start" }).click();
+  await expect(drawing(page)).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/storage");
+  await expect(library).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+});
+
+test("P25 Storage thins out old history after asking, and keeps the named version and the newest ones", async ({ page, app }) => {
+  for (let n = 0; n < 8; n += 1) await app.api("PUT", "/api/file", { path: "Start.mmd", content: `graph TD\n  v${n}\n`, force: true });
+  type History = { revisions: { id: string; name: string | null }[] };
+  const history = () => app.api<History>("GET", "/api/history?path=Start.mmd");
+  const oldest = (await history()).revisions.at(-1)!;
+  await app.api("POST", "/api/history/baseline", { path: "Start.mmd", id: oldest.id, name: "Before the change" });
+  await page.goto("/storage");
+  const cleanUp = page.getByRole("region", { name: "Clean up" });
+  await cleanUp.getByLabel("Keep the newest").selectOption("5");
+  await cleanUp.getByRole("button", { name: "Thin out" }).click();
+  await page.getByRole("dialog", { name: "Thin out version history" }).getByRole("button", { name: "Delete old versions" }).click();
+  await expect(cleanUp.getByRole("status")).toHaveText("2 old versions deleted.");
+  const left = (await history()).revisions;
+  expect(left).toHaveLength(6);
+  expect(left.at(-1)).toMatchObject({ id: oldest.id, name: "Before the change" });
 });

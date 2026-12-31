@@ -356,6 +356,17 @@ export async function dropThumbnail(relativePath: string): Promise<void> {
   await fs.rm(thumbFile(normalized), { force: true });
 }
 
+/** Remove every cached preview. Each is drawn again when its card is next shown. */
+export async function clearThumbnails(): Promise<number> {
+  const names = await fs.readdir(thumbsRoot()).catch((err: NodeJS.ErrnoException) => {
+    if (err.code === "ENOENT") return [];
+    throw err;
+  });
+  const files = names.filter((name) => name.endsWith(".json") || name.endsWith(".json.bak"));
+  for (const name of files) await fs.rm(path.join(thumbsRoot(), name), { force: true });
+  return files.filter((name) => name.endsWith(".json")).length;
+}
+
 type ThumbMatch = { key: string; itemPath: string; file: string };
 
 async function matchingThumbs(relativePath: string, isDir: boolean): Promise<ThumbMatch[]> {
