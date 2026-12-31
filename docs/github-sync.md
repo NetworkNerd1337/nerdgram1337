@@ -124,7 +124,7 @@ Docker hides which computer a browser is on, so the container has to be told tha
 
 Use it only when the port is published on `127.0.0.1`, such as `127.0.0.1:8787:8787`. Any port number works. Then open NerdGram at `127.0.0.1` or `localhost`.
 
-**Remove it before you open the port to a network.** NerdGram cannot see how the port is published. With the line still there, someone on the network could use your Git sync sign-in and change which [servers NerdGram trusts](https.md#trust-another-server). Setting `NERDGRAM_ALLOWED_HOSTS` also turns it off. See [Security model](security.md#security-model).
+**Remove it before you open the port to a network.** NerdGram cannot see how the port is published. With the line still there, someone on the network could use your Git sync sign-in change HTTPS, and change which [servers NerdGram trusts](https.md#trust-another-server). Setting `NERDGRAM_ALLOWED_HOSTS` also turns it off. See [Security model](security.md#security-model).
 
 #### On the command line
 

@@ -159,10 +159,12 @@ Take what the test looks for from the page, by its name or label, as a person wo
 | P15 | In Docker, the address and port are information only, with the lines to change them, and they fit a phone. | |
 | P16 | Settings has four groups, and the links along the top open a card in each of them. | |
 | P17 | The HTTPS card asks how to set it up and shows the steps of one choice at a time, with the restart help closed below, and it fits a phone. | |
-| P18 | In Docker, the HTTPS card has the same choices with the steps for the host, and Quick setup is not available. | |
+| P18 | In Docker, a browser that may not change HTTPS gets the same choices with the steps for the host. | |
 | P19 | Settings opened from a link to a card lets you move on to another card, and the same link still works again. | |
 | P20 | The trusted servers card adds and removes a certificate in the browser for a container published on `127.0.0.1`. | |
 | P21 | Without that setting, the trusted servers card gives the commands to add and to remove each certificate, and it fits a phone. | |
+| P22 | In Docker published on `127.0.0.1`, a certificate is made, renewed, and turned off in the browser, and the card says how to move to a network address. | |
+| P23 | On its own network address without Docker, the NerdGram computer can change HTTPS and trusted servers, and tokens stay closed. | |
 
 ## See also
 

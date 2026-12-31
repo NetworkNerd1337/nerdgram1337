@@ -155,11 +155,18 @@ nerdgram trust list
 nerdgram trust add company-ca.pem
 nerdgram trust add company-ca.pem --yes
 nerdgram trust remove <fingerprint>
+nerdgram https status
+nerdgram https make 192.168.1.10 nerdgram.example --auto-renew
+nerdgram https renew
+nerdgram https auto-renew on
+nerdgram https off
 ```
 
 When NerdGram has a certificate, commands on the same machine need no change. From another machine, use the `https://` address. When your own CA signed the certificate, also set `NODE_EXTRA_CA_CERTS` to the CA certificate file. See [Clients](https.md#clients).
 
 `trust` keeps the certificates of other servers that NerdGram connects to, such as a company Git server. `add` shows what a file holds and changes nothing until `--yes`. `-` reads the file from standard input, for `docker exec -i`. `add` and `remove` work only on the NerdGram machine, need no token, and take effect without a restart. They do not change what this command itself trusts. See [Trust another server](https.md#trust-another-server).
+
+`https` manages the certificate of NerdGram itself, for a container that is open to a network or a machine with no browser. `make` creates a self-signed certificate for the names and addresses you give, with `--key-size` 2048, 3072, 4096, or 8192, and turns HTTPS on at once. `off` goes back to plain HTTP. Both need `--yes` to delete a certificate that NerdGram did not make. All but `status` work only on the NerdGram machine. See [Manage it in a terminal](https.md#manage-it-in-a-terminal).
 
 `render` writes `.svg`, `.png`, or `.html`. Another extension stops with `The output file must end in .svg, .png, or .html.` `.html` is one offline page: the SVG is inlined, and the file does not fetch anything. `--server` still asks the API for SVG or PNG. An `.html` name is wrapped on this computer after that SVG comes back. `jpg` and `pdf` are browser exports. A `.png` is drawn on the diagram theme's own page color, the same as an editor export and as [`/api/v1/render`](api.md#png-page-color). `--lens` and `--view` draw one lens or view of a flowchart with layers on, with the nodes and links outside it dimmed, as in [Render a lens or view](api.md#render-a-lens-or-view). `--lens` is `physical`, `switching`, `routing`, `wan`, or `everything`. `--view` is `l1`, `l2`, `l3`, `circuits`, `vlan:<id>`, `vrf:<name>`, `site:<name>`, or `subnet:<prefix>`. Both work with `--server`, on a file on this computer, and for `.html`. The line it prints names the view, such as `Wrote Campus-l3.svg (Routing lens)`. With `--server` a lens also draws only its own labels. A file on this computer has no linked documents, so it has no labels to narrow. A lens or view the diagram has nothing tagged for exits 1 and lists the ones it has. `cluster` reads a local flowchart and prints suggested groups. It does not write. `--accept` with `-o` writes a copy and leaves the original file alone. `render` and `lint` of a `.mmd` file on disk do not need a server. `cluster` does not need a server. A diagram with [IP labels](features.md#ip-labels), [cable labels](features.md#link-a-diagram-to-a-cable-map), or [circuit labels](features.md#link-a-diagram-to-a-circuit-inventory) on gets them only from `render --server`, which reads the linked documents in the library. A file rendered on this computer is drawn as it is. `get --bake-labels` returns the diagram with those labels [written into the text](features.md#write-labels-into-the-file) and the label settings removed, for a file shared outside NerdGram. It does not change the file in the library.
 
@@ -420,6 +427,7 @@ Every `nerdgram` command is listed with the `/api/v1` route it calls. `none` mea
 | `nerdgram backup` | `GET /api/backups` and `POST /api/backups/...`. Changing the folder is limited to loopback. |
 | `nerdgram sync` | loopback sign-in. `GET /api/sync/status` is not limited to loopback. |
 | `nerdgram trust` | loopback `POST /api/trusted-servers` and `DELETE /api/trusted-servers/<fingerprint>`. `GET /api/trusted-servers` is not limited to loopback. |
+| `nerdgram https` | loopback `POST /api/https/generate`, `PUT /api/https/auto-renew`, and `DELETE /api/https`. `GET /api/https` is not limited to loopback. |
 | `nerdgram mcp` | stdio proxy. Each tool calls `/api/v1`. See [MCP](mcp.md). |
 | `nerdgram doctor` | none |
 <!-- /cli-route-map -->
