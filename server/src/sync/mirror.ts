@@ -32,6 +32,37 @@ export const gitHttp = {
   },
 };
 
+/**
+ * `gitHttp` for `git.fetch`. A server says nothing about HEAD when its default
+ * branch does not exist yet, for example a repository made for `master` that
+ * NerdGram fills through `main`. isomorphic-git then stops with "Could not find
+ * HEAD" before it saves the files it fetched, so the answer gets a HEAD line.
+ * The fetch asks for one branch by name and does not follow HEAD.
+ */
+export const gitFetchHttp = {
+  async request(request: GitHttpRequest) {
+    const response = await gitHttp.request(request);
+    if (response.statusCode !== 200 || !request.url.endsWith("/info/refs?service=git-upload-pack") || !response.body) return response;
+    const chunks: Uint8Array[] = [];
+    for await (const chunk of response.body) chunks.push(chunk);
+    return { ...response, body: singleChunk(withHeadLine(Buffer.concat(chunks))) };
+  },
+};
+
+async function* singleChunk(bytes: Uint8Array): AsyncGenerator<Uint8Array, void, unknown> {
+  yield bytes;
+}
+
+/** Add `<oid> HEAD` before the closing flush of a ref list that has refs and no HEAD. */
+export function withHeadLine(bytes: Buffer): Buffer {
+  const text = bytes.toString("latin1");
+  const first = /([0-9a-f]{40}|[0-9a-f]{64}) refs\//.exec(text);
+  if (!first || !text.endsWith("0000") || /[0-9a-f]{40} HEAD[\0\n]/.test(text)) return bytes;
+  const line = `${first[1]} HEAD\n`;
+  const packet = (line.length + 4).toString(16).padStart(4, "0") + line;
+  return Buffer.concat([bytes.subarray(0, bytes.length - 4), Buffer.from(packet + "0000", "latin1")]);
+}
+
 /** The user name a server expects beside a token when the person gave none. */
 export function defaultUsername(signIn: ServerSignIn | null): string {
   if (signIn === "gitlab") return "oauth2";
@@ -376,7 +407,7 @@ export async function fetchRemote(dir: string): Promise<void> {
   try {
     await git.fetch({
       fs: nodeFs,
-      http: gitHttp,
+      http: gitFetchHttp,
       dir,
       remote: "origin",
       ref: await remoteBranch(dir),

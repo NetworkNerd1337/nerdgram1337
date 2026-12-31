@@ -27,8 +27,9 @@ reference.bak
 **/*.key
 
 # Sample diagrams, including subfolders, are copied into the image and seeded
-# into an empty data directory. Do not exclude diagrams/. A new .mmd file
-# there has to ship with the others. server/test/docker.test.ts checks that.
+# into an empty data directory. Do not exclude diagrams/. A new sample is also
+# named in BUNDLED_SAMPLES in server/src/seed.ts. server/test/docker.test.ts
+# checks that every sample ships.
 
 screenshots
 # Dev-only generator for docs/images/social-preview.png. Not part of the image.

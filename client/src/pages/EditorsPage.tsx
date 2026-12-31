@@ -179,7 +179,7 @@ export function EditorsPage() {
           <HeaderActions docs="editing" backToDashboard />
         </header>
         <p className="sidebar-hint">
-          Open diagrams, cable maps, circuit inventories, and change runbooks in this library. The list is read from the editor locks and does not take or break a lock.
+          Open diagrams, cable maps, circuit inventories, change runbooks, rack elevations, IP and VLAN plans, and site packages in this library. The list is read from the editor locks and does not take or break a lock.
         </p>
         {error ? <p className="error-banner">{error}</p> : null}
         {rows && rows.length === 0 ? <div className="empty-state">Nothing is open.</div> : null}

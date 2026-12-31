@@ -481,7 +481,7 @@ export function BookmarksSection({ state, knownPaths, onChange, dialog = false }
           {state.items.length === 0 && state.folders.length === 0 ? (
             dialog ? (
               <div className="empty-state dialog-empty-state">
-                No bookmarks yet. Bookmark a diagram, cable map, circuit inventory, change runbook, rack elevation, or IP and VLAN plan to see it here.
+                No bookmarks yet. Bookmark a diagram, cable map, circuit inventory, change runbook, rack elevation, IP and VLAN plan, or site package to see it here.
               </div>
             ) : (
               <p className="sidebar-hint">Bookmarked items appear here.</p>

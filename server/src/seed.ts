@@ -3,32 +3,18 @@ import path from "node:path";
 import { ensureDataRoot, META_DIR_NAME, REPO_ROOT } from "./paths.js";
 
 /**
- * Every `.mmd` file under `diagrams/`, including subfolders.
- * A new sample is seeded with the others. It is not a separate allow-list.
+ * The samples that ship with NerdGram, under `diagrams/`. When NerdGram runs
+ * from source that folder is also the default library, so a person's own
+ * diagrams sit beside the samples. Only the files named here are copied. A test
+ * compares this list with the files in git.
  */
-export async function bundledSampleFiles(root = path.join(REPO_ROOT, "diagrams")): Promise<string[]> {
-  return walkMmd(root, "");
-}
-
-async function walkMmd(dir: string, prefix: string): Promise<string[]> {
-  let entries;
-  try {
-    entries = await fs.readdir(dir, { withFileTypes: true });
-  } catch {
-    return [];
-  }
-  const files: string[] = [];
-  for (const entry of entries) {
-    if (entry.name.startsWith(".")) continue;
-    const relative = prefix ? `${prefix}/${entry.name}` : entry.name;
-    if (entry.isDirectory()) {
-      files.push(...(await walkMmd(path.join(dir, entry.name), relative)));
-    } else if (entry.isFile() && entry.name.toLowerCase().endsWith(".mmd")) {
-      files.push(relative);
-    }
-  }
-  return files.sort((a, b) => a.localeCompare(b));
-}
+export const BUNDLED_SAMPLES: readonly string[] = [
+  "Examples/Sequence.mmd",
+  "NetworkMap.mmd",
+  "Sites/Atlanta.mmd",
+  "WAN.mmd",
+  "Welcome.mmd",
+];
 
 /**
  * Copy the sample diagrams into an empty data directory.
@@ -39,9 +25,8 @@ async function walkMmd(dir: string, prefix: string): Promise<string[]> {
  * skips a folder that holds real app state such as `updates.json`.
  * Returns true when it copied the samples.
  */
-export async function seedEmptyDataDir(): Promise<boolean> {
+export async function seedEmptyDataDir(samples = path.join(REPO_ROOT, "diagrams")): Promise<boolean> {
   const data = ensureDataRoot();
-  const samples = path.join(REPO_ROOT, "diagrams");
   if (path.resolve(data) === path.resolve(samples)) return false;
 
   let entries: string[];
@@ -55,7 +40,7 @@ export async function seedEmptyDataDir(): Promise<boolean> {
   if (entries.includes(META_DIR_NAME) && (await metaHasSavedState(path.join(data, META_DIR_NAME)))) return false;
 
   let copied = 0;
-  for (const relative of await bundledSampleFiles(samples)) {
+  for (const relative of BUNDLED_SAMPLES) {
     const from = path.join(samples, relative);
     try {
       await fs.access(from);

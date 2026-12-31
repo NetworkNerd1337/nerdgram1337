@@ -5,6 +5,7 @@ import request from "supertest";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { main as runCli } from "../src/cli.js";
 import { resetSyncForTests } from "../src/sync/engine.js";
+import { withHeadLine } from "../src/sync/mirror.js";
 import { makeTempDataDir } from "./helpers.js";
 import {
   HOST,
@@ -160,6 +161,34 @@ describe("sync with another Git server", () => {
     expect((await post("/api/sync/now")).body.error).toBeNull();
     expect(await filesOn(remote.bare, "trunk")).toContain("Later.mmd");
     expect(await branchOid(remote.bare, "main")).toBeNull();
+  });
+
+  it("keeps syncing when the server's default branch does not exist", async () => {
+    remote = await startGitHttp();
+    await runGit(["-C", remote.bare, "symbolic-ref", "HEAD", "refs/heads/master"]);
+    await save(app, "Core.mmd", mmd("one"));
+    expect((await post("/api/sync/server", { url: remote.url, token: SERVER_TOKEN })).body.server.branch).toBe("main");
+    expect((await post("/api/sync/connect")).body).toMatchObject({ enabled: true, error: null });
+
+    await save(app, "Core.mmd", mmd("two"));
+    expect((await post("/api/sync/now")).body.error).toBeNull();
+    // The clone in this helper needs a HEAD.
+    await runGit(["-C", remote.bare, "symbolic-ref", "HEAD", "refs/heads/main"]);
+    await commitManyOnRemote(remote.url, { "Theirs.mmd": mmd("theirs") });
+    await runGit(["-C", remote.bare, "symbolic-ref", "HEAD", "refs/heads/master"]);
+    expect((await post("/api/sync/pull")).body.error).toBeNull();
+    expect(await fs.readFile(path.join(data.dir, "Theirs.mmd"), "utf8")).toBe(mmd("theirs"));
+  });
+
+  it("adds a HEAD line only to a ref list that has refs and no HEAD", () => {
+    const oid = "a".repeat(40);
+    const packet = (line: string) => (line.length + 4).toString(16).padStart(4, "0") + line;
+    const start = `${packet("# service=git-upload-pack\n")}0000`;
+    const main = packet(`${oid} refs/heads/main\0side-band-64k\n`);
+    expect(withHeadLine(Buffer.from(`${start}${main}0000`)).toString()).toBe(`${start}${main}${packet(`${oid} HEAD\n`)}0000`);
+    for (const same of [`${start}${packet(`${oid} HEAD\0x\n`)}${packet(`${oid} refs/heads/main\n`)}0000`, `${start}0000`, "<html>"]) {
+      expect(withHeadLine(Buffer.from(same)).toString()).toBe(same);
+    }
   });
 
   it("starts a new branch when asked, and names the server in a conflict", async () => {
