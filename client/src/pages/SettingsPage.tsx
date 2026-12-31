@@ -87,9 +87,7 @@ const SETTINGS_GROUPS = [
 
 type SettingsGroupId = (typeof SETTINGS_GROUPS)[number]["id"];
 
-function settingsCardIds(): string[] {
-  return SETTINGS_GROUPS.flatMap((group) => group.links.map(([id]) => id));
-}
+const SETTINGS_CARD_IDS: readonly string[] = SETTINGS_GROUPS.flatMap((group) => group.links.map(([id]) => id));
 
 function SettingsGroup({ id, children }: { id: SettingsGroupId; children: ReactNode }) {
   const headingId = `settings-group-${id}`;
@@ -110,7 +108,6 @@ function syncCli(docker: boolean, args: string): string {
 
 function SettingsAnchorBar() {
   const cards = useSettingsCards();
-  const ids = settingsCardIds();
   const strip = useRef<HTMLDivElement>(null);
   const current = cards?.spyId ?? null;
 
@@ -128,10 +125,10 @@ function SettingsAnchorBar() {
   return (
     <nav className="settings-nav" aria-label="Settings sections">
       <div className="tree-fold-control" role="group" aria-label="Settings cards">
-        <button type="button" className="tree-fold-button" onClick={() => cards?.setAll(ids, true)}>
+        <button type="button" className="tree-fold-button" onClick={() => cards?.setAll(SETTINGS_CARD_IDS, true)}>
           Expand all
         </button>
-        <button type="button" className="tree-fold-button" onClick={() => cards?.setAll(ids, false)}>
+        <button type="button" className="tree-fold-button" onClick={() => cards?.setAll(SETTINGS_CARD_IDS, false)}>
           Collapse all
         </button>
       </div>
@@ -550,7 +547,7 @@ export function SettingsPage() {
   const syncCopy = status ? githubSyncStatusCopy(status) : null;
 
   return (
-    <SettingsCardsProvider ids={settingsCardIds()} initialHash={hash}>
+    <SettingsCardsProvider ids={SETTINGS_CARD_IDS} initialHash={hash} linkKey={location.key}>
     <WorkspaceShell docs="settings" width={sidebar} sidebar={<WorkspaceSidebar />}>
     <div className="reference-layout settings-screen">
       <header className="reference-top">

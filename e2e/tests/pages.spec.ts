@@ -156,6 +156,26 @@ test("P17 the HTTPS card asks how to set it up and shows the steps of one choice
   await expect(choices.getByRole("button", { name: "Open the guide" })).toBeFocused();
 });
 
+test("P19 Settings opened from a link to a card lets you move on to another card, and the same link still works again", async ({ page }) => {
+  await page.goto("/settings#https");
+  const active = page.locator(".settings-card.is-active");
+  await expect(active).toHaveAttribute("id", "https");
+  const bar = page.getByRole("navigation", { name: "Settings sections" });
+  const cards = [
+    ["instance", () => page.locator("#instance .settings-card-toggle").click()],
+    ["bookmarks", () => bar.getByRole("link", { name: "Bookmarks" }).click()],
+    ["trusted-servers", () => page.locator("#trusted-servers .settings-card-toggle").click()],
+  ] as const;
+  for (const [id, select] of cards) {
+    await select();
+    // The page asks for the Git sync status every two seconds, and draws again with each answer.
+    for (let answer = 0; answer < 2; answer += 1) await page.waitForResponse((response) => response.url().endsWith("/api/sync/status"));
+    await expect(active).toHaveAttribute("id", id);
+  }
+  await page.locator("#trusted-servers").getByRole("link", { name: "HTTPS for NerdGram" }).click();
+  await expect(active).toHaveAttribute("id", "https");
+});
+
 test("P9 an unfinished Git sync setup is named in the sidebar, and its link opens the card that finishes it", async ({ page, app }) => {
   await page.goto("/");
   await expect(page.getByRole("region", { name: "Tools" })).toBeVisible();
