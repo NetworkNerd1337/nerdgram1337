@@ -2818,6 +2818,8 @@ export function DashboardPage() {
             modal.type === "folder" ? "New folder" : "New diagram"
           }
           confirmLabel="Create"
+          confirmDisabled={Boolean(diagramNameIssue?.taken)}
+          confirmDescribedBy="name-input-taken"
           onClose={() => setModal(null)}
           onConfirm={() => void handleConfirm()}
         >
@@ -2856,7 +2858,7 @@ export function DashboardPage() {
             </>
           )}
           {diagramNameIssue?.empty ? null : diagramNameIssue?.taken ? (
-            <p className="file-name-hint">Pick the suggested name, or choose another file name.</p>
+            <p className="file-name-hint" id="name-input-taken">Pick the suggested name, or choose another file name.</p>
           ) : null}
         </Modal>
       )}

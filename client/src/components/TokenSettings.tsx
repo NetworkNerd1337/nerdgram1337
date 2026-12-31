@@ -91,7 +91,7 @@ export function TokenSettings() {
         lint, and render. Read-write can also create, update, move, and trash diagrams.
         Revoking a token stops it immediately and cannot be undone. Delete and Clear revoked
         only remove revoked tokens from this list. These tokens do not protect the browser
-        routes. The server listens on loopback until you change <a href="#host">Host</a> or
+        routes. The server listens on loopback until you change <a href="#host">Address and port</a> or
         set <code>HOST</code>. Anyone who can reach the port can use the browser routes.
         Creating and revoking tokens stays on the machine that runs NerdGram. Another
         machine that can open this page cannot do it.

@@ -75,7 +75,7 @@ export function BookmarkManager() {
     <SettingsCard
       id="bookmarks"
       title="Bookmarks"
-      summary="Folders and diagrams saved in this browser."
+      summary="Bookmarked folders and documents in this library."
       className={`bookmark-manage${folderDrag.dragging ? " is-dragging" : ""}${folderRoot ? " is-folder-drop" : ""}`}
       onDragOver={(event) => folderDrag.hover(event, null, "inside")}
       onDrop={(event) => folderDrag.drop(event, null, "inside")}

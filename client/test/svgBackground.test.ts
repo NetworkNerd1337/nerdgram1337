@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { backgroundFromSvg, previewCanvasSurface, previewGridInk, themeBackground } from "../src/lib/svgBackground";
+import { backgroundFromSvg, drawingInk, previewCanvasSurface, previewGridInk, themeBackground } from "../src/lib/svgBackground";
 
 describe("presentation background", () => {
   it("reads a real diagram background and ignores a transparent SVG", () => {
@@ -53,5 +53,14 @@ describe("presentation background", () => {
     expect(css).toMatch(/\.preview-stage \{[^}]*--preview-surface/);
     expect(css).toMatch(/\.preview-panel \{[^}]*background:\s*var\(--bg\)/);
     expect(css).not.toMatch(/\.preview-panel \{[^}]*linear-gradient/);
+  });
+
+  it("tells light drawings from dark ones, for the page behind a card's picture", () => {
+    expect(drawingInk("<svg><style>#a{fill:#ccc;}</style></svg>")).toBe("light");
+    expect(drawingInk("<svg><style>#a{font-size:16px;fill:#333333;}</style></svg>")).toBe("dark");
+    expect(drawingInk('<svg><path stroke="var(--mermaid-lineColor, #F8B229)"/></svg>')).not.toBeNull();
+    expect(drawingInk("<svg><rect/></svg>")).toBeNull();
+    const css = readFileSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../src/index.css"), "utf8");
+    expect(css).toMatch(/\.card-thumb img\[data-ink/);
   });
 });

@@ -235,6 +235,26 @@ describe("dashboard undo toast", () => {
     expect(document.body.textContent).toContain("no longer in the trash");
   });
 
+  it("starts New diagram on the file name, and holds Create while the name is taken", async () => {
+    render();
+    await flush();
+    clickLabel("New diagram");
+    await flush();
+    const input = document.querySelector<HTMLInputElement>("#name-input");
+    expect(document.activeElement).toBe(input);
+    const type = (value: string) =>
+      act(() => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(input, value);
+        input?.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+    const create = () => [...document.querySelectorAll<HTMLButtonElement>(".modal button")].find((item) => item.textContent === "Create");
+    type("A00");
+    expect(create()?.disabled).toBe(true);
+    expect(document.getElementById(create()?.getAttribute("aria-describedby") ?? "")?.textContent).toContain("choose another file name");
+    type("A00 new");
+    expect(create()?.disabled).toBe(false);
+  });
+
   it("undoes a menu move, a drag move, and a rename", async () => {
     render();
     await flush();

@@ -115,3 +115,15 @@ export function previewGridInk(surface: string): string {
   if (luminance == null) return "#000000";
   return luminance < 0.55 ? "#ffffff" : "#000000";
 }
+
+/**
+ * Whether a drawing's own lines are light or dark, from the line or text color
+ * in the first styles Mermaid writes. A card uses it to put a page behind a
+ * drawing that would not show on the card. Null when the file does not say.
+ */
+export function drawingInk(svg: string): "light" | "dark" | null {
+  const color = /--mermaid-(?:lineColor|textColor),\s*(#[0-9a-f]{3,8})/i.exec(svg)?.[1] ?? /<style[^>]*>[^{]*\{[^}]*\bfill:\s*(#[0-9a-f]{3,8})/i.exec(svg)?.[1];
+  const luminance = color ? hexLuminance(color) : null;
+  if (luminance == null) return null;
+  return luminance > 0.55 ? "light" : "dark";
+}

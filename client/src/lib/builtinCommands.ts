@@ -76,7 +76,7 @@ const builtin: PaletteCommand[] = [
   },
   {
     id: "nav.rackElevations",
-    title: "Rack elevations",
+    title: "Rack elevation",
     section: "Go",
     keywords: ["racks", "elevation", "rack unit", "ru", "u", "pdu", "power", "data center", "colo", "dcim", "tools", "equator"],
     order: 32.8,
@@ -84,7 +84,7 @@ const builtin: PaletteCommand[] = [
   },
   {
     id: "nav.ipPlans",
-    title: "IP and VLAN plans",
+    title: "IP and VLAN plan",
     section: "Go",
     keywords: ["ipam", "ip", "subnet", "subnets", "vlan", "vlans", "prefix", "cidr", "dhcp", "gateway", "vrf", "address plan", "tools"],
     order: 32.9,
@@ -92,7 +92,7 @@ const builtin: PaletteCommand[] = [
   },
   {
     id: "nav.sitePackages",
-    title: "Site packages",
+    title: "Site package",
     section: "Go",
     keywords: ["site", "sites", "package", "as-built", "handover", "zip", "tar", "export", "tools"],
     order: 32.95,

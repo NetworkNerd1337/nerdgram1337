@@ -144,7 +144,7 @@ export function IpPlanPage() {
       ? "edit"
       : "start";
   const filePath = mode === "edit" ? decodeURIComponent(location.pathname.slice(EDIT_PREFIX.length)) : "";
-  usePageTitle(mode === "edit" ? null : pageTitle(mode === "import" ? "Import an IP and VLAN plan" : "IP and VLAN plans"));
+  usePageTitle(mode === "edit" ? null : pageTitle(mode === "import" ? "Import an IP and VLAN plan" : "IP and VLAN plan"));
   useCommandHost({
     route: "other",
     actions: {},
@@ -301,7 +301,7 @@ export function IpPlanPage() {
     >
       <main className="cable-page">
         <header className="page-header">
-          <h1>{mode === "import" ? "Import an IP and VLAN plan from a table" : "IP and VLAN plans"}</h1>
+          <h1>{mode === "import" ? "Import an IP and VLAN plan from a table" : "IP and VLAN plan"}</h1>
           <HeaderActions className="page-header-actions" docs="ipplans" backToDashboard />
         </header>
         {mode === "start" && restoredNoticeFrom(location.state) ? <RestoredNotice name={restoredNoticeFrom(location.state)!} /> : null}

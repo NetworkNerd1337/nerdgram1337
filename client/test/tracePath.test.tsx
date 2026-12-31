@@ -153,6 +153,31 @@ describe("trace path", () => {
     expect(source).toBe("flowchart LR\n  A[Access]\n  B[Border]\n  A --> B\n");
   });
 
+  it("traces between names that are typed in full, without choosing from the list", async () => {
+    render("flowchart LR\n  A[Access]\n  B[Border]\n  A --> B\n", [{ from: "A", to: "B" }]);
+    clickText("Trace path");
+    await waitForNode("A");
+    const trace = () => [...(host?.querySelectorAll("button") ?? [])].find((item) => item.textContent === "Trace");
+    type("From", "Acces");
+    type("To", "border");
+    expect(trace()?.disabled).toBe(true);
+    type("From", "Access");
+    expect(trace()?.disabled).toBe(false);
+    await act(async () => {
+      trace()?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+    expect(host?.querySelector(".trace-result")?.textContent).toContain("Border (B)");
+  });
+
+  it("leaves a name that two nodes share to the list", async () => {
+    render("flowchart LR\n  A[Switch]\n  B[Switch]\n  C[Router]\n  A --> C\n  B --> C\n", [{ from: "A", to: "C" }]);
+    clickText("Trace path");
+    await waitForNode("A");
+    type("From", "Switch");
+    type("To", "Router");
+    expect([...(host?.querySelectorAll("button") ?? [])].find((item) => item.textContent === "Trace")?.disabled).toBe(true);
+  });
+
   it("clears the picks, the chips, and the end outlines", async () => {
     const source = "flowchart LR\n  inet[Internet]\n  fw[Firewall]\n  inet --> fw\n";
     render(source, [{ from: "inet", to: "fw" }]);

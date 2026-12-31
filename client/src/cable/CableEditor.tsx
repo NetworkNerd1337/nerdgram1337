@@ -1185,7 +1185,7 @@ export function CableEditor({
     <div className={`cable-editor-frame cable-editor${presenting ? " is-presenting" : ""}`}>
       <header className="editor-top">
         <div className="editor-top-title">
-          <Link to={exitHref} aria-label={templateId ? "Back to templates" : parentPath(shownPath) ? "Back to folder" : "Back to cable maps"}>
+          <Link to={exitHref} aria-label={templateId ? "Back to templates" : parentPath(shownPath) ? "Back to folder" : "Back to cable map"}>
             <Brand compact />
           </Link>
           {templateId ? <span className="template-editing-badge">Editing template</span> : null}
@@ -1217,7 +1217,7 @@ export function CableEditor({
             className="header-actions"
             docs="cables"
             backHref={templateId ? exitHref : "/tools/cables"}
-            backLabel={templateId ? "Back to gallery" : "Back to cable maps"}
+            backLabel={templateId ? "Back to gallery" : "Back to cable map"}
           />
           <EditorMoreMenu
             items={[

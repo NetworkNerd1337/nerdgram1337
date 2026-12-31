@@ -325,7 +325,7 @@ describe("cable templates in the gallery", () => {
     // The cable-map save dialog opens; the cable editor is not opened yet.
     expect(document.getElementById("template-name")).not.toBeNull();
     expect(document.body.textContent).toContain("Use Single IDF");
-    expect(document.body.textContent).toContain("Create Cable Map");
+    expect(document.body.textContent).toContain("Create cable map");
     expect(document.body.textContent).not.toContain("Create diagram");
     expect(document.querySelector('[aria-label="Style preset"]')).toBeNull();
     expect(document.getElementById("where")?.textContent?.startsWith("/templates")).toBe(true);
@@ -352,7 +352,7 @@ describe("cable templates in the gallery", () => {
     await act(async () => {
       document
         .querySelectorAll("button")
-        .forEach((button) => { if (button.textContent === "Create Cable Map") button.dispatchEvent(new MouseEvent("click", { bubbles: true })); });
+        .forEach((button) => { if (button.textContent === "Create cable map") button.dispatchEvent(new MouseEvent("click", { bubbles: true })); });
     });
     await act(async () => {
       await Promise.resolve();

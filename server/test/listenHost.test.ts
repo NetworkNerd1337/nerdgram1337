@@ -462,7 +462,7 @@ describe("startServer uses the saved host", () => {
       const addresses = started.map((server) => (server.address() as AddressInfo).address);
       expect(addresses).toContain("127.0.0.1");
       expect(addresses).not.toContain("0.0.0.0");
-      expect(captured.logs.join("\n")).toMatch(/Listen host: 127\.0\.0\.1, ::1 \(default\)/);
+      expect(captured.logs.join("\n")).toContain(`Listen host: ${addresses.join(", ")} (default)`);
     } finally {
       captured.restore();
       if (previous === undefined) delete process.env.HOST;

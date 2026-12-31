@@ -206,6 +206,7 @@ export async function startServer(options: StartServerOptions = {}): Promise<Ser
           console.error(
             `NerdGram1337 could not listen on ::1 (${message}). The API is still on IPv4 loopback. If ${httpsScheme()}://localhost:${listenPort} does not open, use ${httpsScheme()}://127.0.0.1:${listenPort}.`,
           );
+          portRef.unavailable = [...(portRef.unavailable ?? []), host];
           continue;
         }
         throw err;
@@ -233,7 +234,7 @@ export async function startServer(options: StartServerOptions = {}): Promise<Ser
   if (!options.hosts) {
     console.log(
       formatListenHostLog({
-        hosts,
+        hosts: hosts.filter((host) => !portRef.unavailable?.includes(host)),
         source: decision.source,
         envHost: process.env.HOST?.trim() ? process.env.HOST.trim() : null,
         savedHost: saved.host,

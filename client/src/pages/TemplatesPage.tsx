@@ -892,7 +892,7 @@ export function TemplatesPage() {
       saving
         ? "Creating…"
         : selected.kind === "cable"
-          ? "Create Cable Map"
+          ? "Create cable map"
           : selected.kind === "circuit"
             ? "Create circuit inventory"
             : selected.kind === "runbook"

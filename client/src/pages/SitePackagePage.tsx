@@ -138,7 +138,7 @@ export function SitePackagePage() {
 
   const mode = location.pathname.startsWith(EDIT_PREFIX) ? "edit" : "start";
   const filePath = mode === "edit" ? decodeURIComponent(location.pathname.slice(EDIT_PREFIX.length)) : "";
-  usePageTitle(mode === "edit" ? null : pageTitle("Site packages"));
+  usePageTitle(mode === "edit" ? null : pageTitle("Site package"));
   useCommandHost({
     route: "other",
     actions: {},
@@ -291,7 +291,7 @@ export function SitePackagePage() {
     >
       <main className="cable-page">
         <header className="page-header">
-          <h1>Site packages</h1>
+          <h1>Site package</h1>
           <HeaderActions className="page-header-actions" docs="sites" backToDashboard />
         </header>
         {mode === "start" && restoredNoticeFrom(location.state) ? <RestoredNotice name={restoredNoticeFrom(location.state)!} /> : null}

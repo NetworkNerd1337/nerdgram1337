@@ -276,6 +276,14 @@ function NodePick({
   const typeQuery = (value: string) => {
     onQuery(value);
     setCursor(0);
+    // A whole name or ID picks its node. A name that several nodes share needs a choice from the list.
+    const typed = value.trim().toLowerCase();
+    const named = nodes.filter((node) => nodeLabel(node).toLowerCase() === typed);
+    const exact = nodes.find((node) => node.id === value.trim()) ?? (named.length === 1 ? named[0] : undefined);
+    if (exact) {
+      onSelect(exact.id);
+      return;
+    }
     const current = nodes.find((node) => node.id === selected);
     if (!current) return;
     if (value !== nodeLabel(current) && value !== current.id) onSelect("");
