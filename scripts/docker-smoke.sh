@@ -366,7 +366,10 @@ test "$(save_client_id -H "Origin: http://127.0.0.1:${PORT}")" = "200"
 test "$(save_client_id -H "X-Forwarded-For: 10.0.0.9")" = "403"
 # 404 is past the local check: that certificate is not in the list.
 forget_server() {
-  code_of -X DELETE "http://127.0.0.1:${PORT}/api/trusted-servers/00" -H "Host: 127.0.0.1:${PORT}" "$@"
+  code_of -X DELETE "http://127.0.0.1:${PORT}/api/trusted-servers/00" \
+    -H "Host: 127.0.0.1:${PORT}" \
+    -H "Content-Type: application/json" \
+    "$@"
 }
 test "$(forget_server -H "Origin: http://127.0.0.1:${PORT}")" = "404"
 test "$(forget_server -H "X-Forwarded-For: 10.0.0.9")" = "403"
