@@ -20,7 +20,8 @@ import { useAppearance } from "../hooks/useAppearance";
 import { CableExportMenu, type CableExportId } from "./CableExportMenu";
 import { bookmarkPaths, normalizeBookmarks } from "../lib/bookmarks";
 import { cableRenameMessage } from "../lib/cableLibrary";
-import { cableMapEditHref, cableMapFileName } from "../lib/cablePaths";
+import { cableMapFileName } from "../lib/cablePaths";
+import { editorHref } from "../lib/topologyReturn";
 import {
   cancelScheduledLockRelease,
   clearStoredLock,
@@ -1294,6 +1295,17 @@ export function CableEditor({
       ) : null}
       {error ? <div className="error-banner" role="alert">{error}</div> : null}
       {notice ? <p className="status-banner" role="status">{notice}</p> : null}
+      {exportedDiagram ? (
+        <div className="status-banner banner-row" role="status">
+          <p>
+            Saved "{exportedDiagram.name}" to {exportedDiagram.folder ? `the ${exportedDiagram.folder} folder` : "the workspace root"}. The cable map was not changed.{" "}
+            <Link className="docs-link" to={editorHref(exportedDiagram.path)}>Open diagram</Link>
+          </p>
+          <button type="button" className="banner-dismiss" aria-label="Dismiss message" onClick={() => setExportedDiagram(null)}>
+            ×
+          </button>
+        </div>
+      ) : null}
       {retagNotice ? (
         <div className="status-banner banner-row" role="status">
           <p>{retagNotice}</p>
@@ -1529,20 +1541,6 @@ export function CableEditor({
               <button type="button" className="btn" onClick={() => void keepMineAndReload()}>Reload and keep mine as a copy</button>
               <button type="button" className="btn btn-primary" disabled={readOnly} title={readOnly ? presenceText : undefined} onClick={() => void save("overwrite")}>Overwrite</button>
             </div>
-          </div>
-        </div>
-      ) : null}
-      {exportedDiagram ? (
-        <div className="editor-banner" role="status">
-          Saved "{exportedDiagram.name}" to {exportedDiagram.folder ? `the ${exportedDiagram.folder} folder` : "the workspace root"}.
-          The cable map was not changed.
-          <div className="editor-banner-actions">
-            <button type="button" className="btn btn-ghost" onClick={() => setExportedDiagram(null)}>
-              Dismiss
-            </button>
-            <a href={cableMapEditHref(exportedDiagram.path)} className="btn btn-primary">
-              Open diagram
-            </a>
           </div>
         </div>
       ) : null}

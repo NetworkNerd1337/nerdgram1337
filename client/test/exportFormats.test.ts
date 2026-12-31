@@ -142,11 +142,11 @@ describe("diagram exports on Mermaid 13", () => {
 
   it("downloads every format with a safe file name and the right file type", async () => {
     const expected: Record<ExportFormat, { name: string; type: string }> = {
-      svg: { name: "Core_Site.svg", type: "image/svg+xml;charset=utf-8" },
-      png: { name: "Core_Site.png", type: "image/png" },
-      jpg: { name: "Core_Site.jpg", type: "image/jpeg" },
-      pdf: { name: "Core_Site.pdf", type: "application/pdf" },
-      html: { name: "Core_Site.html", type: "text/html;charset=utf-8" },
+      svg: { name: "Core Site.svg", type: "image/svg+xml;charset=utf-8" },
+      png: { name: "Core Site.png", type: "image/png" },
+      jpg: { name: "Core Site.jpg", type: "image/jpeg" },
+      pdf: { name: "Core Site.pdf", type: "application/pdf" },
+      html: { name: "Core Site.html", type: "text/html;charset=utf-8" },
     };
     for (const format of Object.keys(expected) as ExportFormat[]) {
       const file = await exportOnce(format);
@@ -218,7 +218,7 @@ describe("diagram exports on Mermaid 13", () => {
     await exportOnce("png");
     expect(canvas.fills).toEqual(["#333333"]);
     canvas.fills.length = 0;
-    await exportOnce("png", { transparent: true });
+    expect((await exportOnce("png", { transparent: true })).name).toBe("Core Site-transparent.png");
     expect(canvas.fills).toEqual([]);
     await exportOnce("jpg", { transparent: true });
     expect(canvas.fills).toEqual(["#333333"]);
@@ -251,7 +251,7 @@ describe("diagram exports on Mermaid 13", () => {
   it("falls back to a canvas PDF when the vector PDF cannot be built", async () => {
     pdfState.svg2pdfFails = true;
     const file = await exportOnce("pdf");
-    expect(file.name).toBe("Core_Site.pdf");
+    expect(file.name).toBe("Core Site.pdf");
     expect(canvas.drawn).toBe(1);
     const page = pdfState.pages[pdfState.pages.length - 1]!;
     expect(page.images).toHaveLength(1);

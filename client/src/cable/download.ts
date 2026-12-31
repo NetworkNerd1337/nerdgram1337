@@ -4,6 +4,7 @@ import { fieldValue, visibleColumns, type CableMapDocument } from "../../../serv
 import { escapeXml } from "../../../server/src/cableMap/svg.ts";
 import { sanitizeSvg } from "./sanitizeSvg";
 import { svgPages, svgRasterSize, svgWithPixelSize } from "./svgSize";
+import { exportFileStem } from "../lib/exportName";
 import type { jsPDF as JsPdf } from "jspdf";
 
 export function downloadBlob(blob: Blob, filename: string): void {
@@ -41,24 +42,36 @@ export function downloadCableJson(doc: CableMapDocument, stem = doc.name): void 
 
 const PDF_MIN_COLUMN = 48;
 
-/** Columns that have a value, split so each page stays wide enough to read. */
-export function pdfColumnGroups(rows: readonly (readonly string[])[], usable = 736, repeatColumn?: number): number[][] {
+/** Header labels of the columns that name a row, best first. A page of further columns repeats that column. */
+const PDF_ID_COLUMNS = ["Cable ID", "Circuit ID", "Step"];
+
+/**
+ * Columns that have a value, split so each page stays wide enough to read.
+ * Every page after the first starts with the column that names the row.
+ */
+export function pdfColumnGroups(
+  rows: readonly (readonly string[])[],
+  usable = 736,
+  repeatColumn?: number,
+  minColumn = PDF_MIN_COLUMN,
+): number[][] {
   const header = rows[0] ?? [];
   const body = rows.slice(1);
   const used = header.map((_, index) => index).filter((index) => body.some((row) => (row[index] ?? "").trim()));
   const columns = used.length > 0 ? used : header.map((_, index) => index);
-  const perPage = Math.max(4, Math.floor(usable / PDF_MIN_COLUMN));
-  const groups: number[][] = [];
-  for (let start = 0; start < columns.length; start += perPage) groups.push(columns.slice(start, start + perPage));
-  const idAt =
-    repeatColumn !== undefined && repeatColumn >= 0 && repeatColumn < header.length
-      ? repeatColumn
-      : header.findIndex((label) => ["Cable ID", "Circuit ID", "Step"].includes(label.trim()));
-  const withId =
-    idAt < 0
-      ? groups
-      : groups.map((group, index) => (index === 0 || group.includes(idAt) ? group : [idAt, ...group]));
-  return withId.length > 0 ? withId : [[]];
+  const perPage = Math.max(4, Math.floor(usable / minColumn));
+  const named = header.findIndex((label) => PDF_ID_COLUMNS.includes(label.trim()));
+  const idAt = repeatColumn !== undefined && repeatColumn >= 0 && repeatColumn < header.length ? repeatColumn : named;
+  const first = columns.slice(0, perPage);
+  const groups: number[][] = [first];
+  // The repeated column takes one place on each later page.
+  const rest = columns.slice(perPage).filter((index) => index !== idAt);
+  const step = idAt < 0 ? perPage : perPage - 1;
+  for (let start = 0; start < rest.length; start += step) {
+    const group = rest.slice(start, start + step);
+    groups.push(idAt < 0 ? group : [idAt, ...group]);
+  }
+  return groups;
 }
 
 export function scheduleNeedsPrint(doc: CableMapDocument): boolean {
@@ -129,7 +142,13 @@ export function paintRowsPdf(
   const pageHeight = pdf.internal.pageSize.getHeight();
   const margin = 28;
   const usable = pageWidth - margin * 2;
-  const groups = pdfColumnGroups(rows, usable, options.repeatColumn);
+  // Wide enough for the longest word in the header, so a word is never split.
+  pdf.setFont("helvetica", "bold");
+  pdf.setFontSize(8);
+  const headerWords = (rows[0] ?? []).flatMap((label) => latin(label).split(/\s+/));
+  const minColumn = Math.max(PDF_MIN_COLUMN, ...headerWords.map((word) => Math.ceil(pdf.getTextWidth(word)) + 6));
+  pdf.setFont("helvetica", "normal");
+  const groups = pdfColumnGroups(rows, usable, options.repeatColumn, minColumn);
   const recordCells = (options.record ?? []).flatMap((section) => [[section.heading], ...section.rows.map((row) => [...row])]);
   const nonLatin = options.nonLatin ?? (rowsNeedPrint(rows) || rowsNeedPrint(recordCells));
   let y = margin;
@@ -137,11 +156,13 @@ export function paintRowsPdf(
     const colW = usable / Math.max(1, indexes.length);
     pdf.setFont("helvetica", "bold");
     pdf.setFontSize(8);
+    let lineCount = 1;
     indexes.forEach((column, index) => {
-      const lines = pdf.splitTextToSize(latin(rows[0]?.[column] ?? ""), colW - 4);
+      const lines: string[] = pdf.splitTextToSize(latin(rows[0]?.[column] ?? ""), colW - 4);
+      lineCount = Math.max(lineCount, lines.length);
       pdf.text(lines, margin + index * colW, y);
     });
-    y += 16;
+    y += 16 + (lineCount - 1) * 9.2;
     pdf.setFont("helvetica", "normal");
     return colW;
   };
@@ -378,8 +399,7 @@ export async function svgToPng(
 }
 
 function safeName(name: string): string {
-  const cleaned = name.trim().replace(/[<>:"|?*\\/]/g, "-") || "cable-map";
-  return cleaned.slice(0, 80);
+  return exportFileStem(name, "cable-map").slice(0, 80);
 }
 
 let onPaper = false;

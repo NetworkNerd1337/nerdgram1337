@@ -219,6 +219,24 @@ describe("cable map parsers", () => {
     expect(traced.steps.some((step) => step.runId === "b")).toBe(false);
   });
 
+  it("lists a cable at both ends in the hierarchy, and names each port once in a trace", () => {
+    const doc = emptyCableMap("Plant");
+    const run = blankRun(runId(0));
+    run.label = "C-1";
+    run.source = { ...run.source, building: "B1", room: "MDF", rack: "R01", panel: "PP1", port: "1" };
+    run.destination = { ...run.destination, room: "Office", outlet: "WO-7" };
+    doc.runs = [run];
+    const building = hierarchyTree(doc).children;
+    expect(building.map((item) => item.label)).toEqual(["B1"]);
+    expect(building[0]!.children.map((item) => item.label)).toEqual(["MDF", "Office"]);
+    expect(hierarchySvg(doc)).toContain("WO-7 — C-1");
+    expect(traceCable(doc, "C-1").steps.map((step) => `${step.place} | ${step.detail}`)).toEqual([
+      "B1 MDF R01 PP1 | Port 1",
+      expect.stringContaining("C-1"),
+      "Office | Outlet WO-7",
+    ]);
+  });
+
   it("merges a shared panel, draws the full rack, and pastes visible rows", () => {
     const first = blankRun("a");
     first.label = "C-1";

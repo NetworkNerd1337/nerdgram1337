@@ -68,6 +68,13 @@ describe("nerdgram CLI", () => {
     await closeRenderer();
   });
 
+  it("says in a sentence that a local file is missing", async () => {
+    const missing = await runCli(["export", "cml", "Missing plan.mmd"]);
+    expect(missing.code).toBe(1);
+    expect(missing.stderr).toMatch(/^Could not find .*Missing plan\.mmd on this computer\./);
+    expect(missing.stderr).not.toContain("ENOENT");
+  });
+
   it("prints help and fails unknown commands from the process entry", async () => {
     const help = await runCli(["--help"]);
     expect(help.code).toBe(0);

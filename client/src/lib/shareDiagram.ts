@@ -1,12 +1,12 @@
 import { api } from "../api";
 import { buildShareHtml, shareForeground, sharePageBackground } from "../../../server/src/shareHtml.ts";
+import { exportFileStem } from "./exportName";
 import { effectiveDiagramTheme, parseDiagram } from "./frontMatter";
 import { renderForShare } from "./mermaidRender";
 
 /** Same safe download name a diagram share file uses. */
 export function shareDownloadName(title: string, fallback = "diagram"): string {
-  const safe = title.trim().replace(/[^\w.-]+/g, "_") || fallback;
-  return `${safe}.html`;
+  return `${exportFileStem(title, fallback)}.html`;
 }
 
 export function saveShareFile(html: string, filename: string): void {

@@ -77,6 +77,8 @@ export async function ipPlanPdf(doc: IpPlanDocument): Promise<JsPdf> {
       emptyText: TABLE_EMPTY[table],
       tableHeading: IPPLAN_TABLE_SPECS[table].label,
       continued: index > 0,
+      // Prefix, VLAN ID, or Address: the first column names the row.
+      repeatColumn: 0,
       ...(index === 0 ? { record, recordEmptyText: "No plan fields are filled in." } : {}),
     });
   });

@@ -1,3 +1,5 @@
+import { exportFileStem } from "./exportName";
+import { plainFontWeights } from "./pdfFontWeight";
 import { renderForExport, renderForShare } from "./mermaidRender";
 import { buildShareHtml, shareForeground, sharePageBackground } from "../../../server/src/shareHtml.ts";
 import { yieldToInput } from "./renderWait";
@@ -146,6 +148,7 @@ async function svgToPdfBlob(svg: SVGSVGElement): Promise<Blob> {
       compress: true,
     });
 
+    plainFontWeights(clone);
     await svg2pdf(clone, pdf, {
       x: PDF_MARGIN_PT,
       y: PDF_MARGIN_PT,
@@ -224,7 +227,8 @@ export async function exportDiagram(
   format: ExportFormat,
   options: ExportOptions = {},
 ): Promise<DiagramExportResult> {
-  const safe = (baseName || "diagram").replace(/[^\w.-]+/g, "_");
+  const stem = exportFileStem(baseName, "diagram");
+  const safe = format === "png" && options.transparent ? `${stem}-transparent` : stem;
   const live = svg.cloneNode(true) as SVGSVGElement;
   live.querySelectorAll(".nerdgram-link-badge").forEach((node) => node.remove());
   options.dim?.(live);

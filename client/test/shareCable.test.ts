@@ -16,8 +16,8 @@ describe("cable map share html", () => {
       background: "#333333",
       foreground: "#f4f6f8",
     });
-    expect(filename).toBe("Lab_North.html");
-    expect(shareDownloadName("Lab / North")).toBe("Lab_North.html");
+    expect(filename).toBe("Lab - North.html");
+    expect(shareDownloadName("Lab / North")).toBe("Lab - North.html");
     expect(html).toContain("Lab / North");
     expect(html).toContain("Closet &amp; core");
     expect(html).toContain("<h2>Grid</h2>");
