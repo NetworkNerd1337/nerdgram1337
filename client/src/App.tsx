@@ -18,6 +18,7 @@ import { DocsGuidePage } from "./pages/DocsGuidePage";
 import { ImpactPage } from "./pages/ImpactPage";
 import { HealthPage } from "./pages/HealthPage";
 import { EditorsPage } from "./pages/EditorsPage";
+import { StoragePage } from "./pages/StoragePage";
 import { TemplatePresentPage } from "./pages/TemplatePresentPage";
 import { TemplatesPage } from "./pages/TemplatesPage";
 import { CableNewPage } from "./pages/CableNewPage";
@@ -62,6 +63,7 @@ export default function App() {
         <Route path="/reference" element={<ReferencePage />} />
         <Route path="/docs/*" element={<DocsGuidePage />} />
           <Route path="/settings" element={<SettingsPage />} />
+          <Route path="/storage" element={<StoragePage />} />
           <Route path="/impact" element={<ImpactPage />} />
           <Route path="/health" element={<HealthPage />} />
           <Route path="/editing" element={<EditorsPage />} />

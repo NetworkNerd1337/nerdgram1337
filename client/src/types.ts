@@ -472,6 +472,61 @@ export type DataDoctorReport = {
   blockers: UpgradeBlocker[];
 };
 
+export type DiskUse = {
+  fileSystem: {
+    type: string | null;
+    name: string;
+    place: "local" | "network" | "host" | "container" | "memory" | "unknown";
+    source: string | null;
+    mountPoint: string | null;
+  };
+  space: {
+    totalBytes: number;
+    usedBytes: number;
+    freeBytes: number;
+    reservedBytes: number;
+    level: "ok" | "low" | "full";
+  } | null;
+};
+
+export type DocumentGroup = "diagrams" | "cablemaps" | "circuits" | "runbooks" | "racks" | "ipplans" | "sites" | "data" | "other";
+export type KeptGroup = "history" | "trash" | "previews" | "sync" | "settings";
+export type StorageAmount = { bytes: number; files: number };
+
+/** `GET /api/storage`. The same shape as `server/src/disk/measure.ts`. */
+export type StorageReport = {
+  measuredAt: string;
+  canCleanUp: boolean;
+  docker: boolean;
+  disk: DiskUse;
+  library: {
+    folder: string;
+    total: StorageAmount;
+    onDiskBytes: number | null;
+    documents: Record<DocumentGroup, StorageAmount>;
+    kept: Record<KeptGroup, StorageAmount>;
+    largest: { path: string; bytes: number }[];
+    unreadable: number;
+  };
+  sync: {
+    place: string;
+    repository: string | null;
+    htmlUrl: string | null;
+    files: StorageAmount;
+    history: StorageAmount;
+    disk: DiskUse | null;
+  } | null;
+  backups: {
+    folder: string;
+    total: StorageAmount;
+    error: string | null;
+    disk: DiskUse | null;
+    sameDisk: boolean;
+  } | null;
+};
+
+export type ThinHistoryResult = { revisions: number; bytes: number; documents: number; skipped: number };
+
 export type VersionInfo = {
   name: string;
   version: string;

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { api } from "../api";
 import type { DataDoctorReport } from "../types";
 import { infoIssues, problemIssues } from "../lib/dataFolderNotice";
@@ -41,6 +42,9 @@ export function DataFolderSettings() {
           <p>
             NerdGram checked the data folder. {report.writable ? "It can save." : "It cannot save."}
             {report.syncFolder ? " This folder looks synced or shared." : ""} Copies set aside: {report.quarantined}.
+          </p>
+          <p>
+            <Link to="/storage">Storage</Link> shows what the library and its disk use.
           </p>
           {count > 0 ? (
             <ul>

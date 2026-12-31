@@ -32,6 +32,7 @@ import { isIpPlanPath } from "./ipplans/model.js";
 import * as ipPlans from "./ipplans/store.js";
 import * as ipPlanUsage from "./ipplans/usage.js";
 import { isSitePath } from "./sites/model.js";
+import { registerStorageRoutes } from "./disk/routes.js";
 import { registerSiteRoutes } from "./sites/routes.js";
 import { restoreSiteRevision } from "./sites/store.js";
 import { readImpact, searchImpactSubjects } from "./impactStore.js";
@@ -707,6 +708,8 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
       sendError(res, err);
     }
   });
+
+  registerStorageRoutes(app);
 
   app.get("/api/backups", async (_req, res) => {
     try {

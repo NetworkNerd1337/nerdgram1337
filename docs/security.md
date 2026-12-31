@@ -84,6 +84,7 @@ A browser page that fails the Host check gets an HTML 403. `/api` and MCP stay J
 `POST`, `PUT`, `PATCH`, and `DELETE` on `/api` and `/api/v1` require `Content-Type: application/json`. That includes `DELETE` and the POST routes that take no fields:
 
 - `/api/trash/empty`
+- `/api/storage/previews/clear`
 - `/api/reference/sync`
 - `/api/sync/now`
 - `/api/sync/pull`

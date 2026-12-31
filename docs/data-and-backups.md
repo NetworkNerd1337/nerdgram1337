@@ -144,6 +144,8 @@ In Docker, the named volume `nerdgram-data` mounted at `/data` is the whole libr
 - `.templates/`, the templates you saved
 - `.nerdgram-git`, the Git sync mirror, once sync has been connected
 
+[Storage](features.md#storage), at the bottom of the sidebar, shows how much room each of these takes and can empty Trash, clear thumbnails, and thin out history.
+
 An older volume may still contain `.meta/listen-host.json`. That file is not the Host setting. The Host setting lives in the instance file. In Docker that file is `/tmp/.nerdgram/instance.json` unless `NERDGRAM_INSTANCE_FILE` is set, and it stays off the volume.
 
 Copy the whole volume, including those hidden directories. One volume is one workspace. Use that volume, a local folder, or an SMB or NFS share. Do not share a cloud-synced folder across machines. [Install](install.md#docker) has the note. [Team use](team-use.md) has the ways a team shares the library.
