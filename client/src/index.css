@@ -14190,8 +14190,98 @@ button.ipplan-map-cell:focus-visible {
 .https-actions {
   flex-wrap: wrap;
 }
-.https-guide-button {
-  margin-right: auto;
+.https-actions.is-start {
+  justify-content: flex-start;
+  margin-bottom: 0.9rem;
+}
+.https-choice .https-actions {
+  align-items: center;
+}
+.sync-card .https-choice .https-actions .https-help {
+  flex: 1 1 12rem;
+  margin: 0;
+}
+/* The ways to set up HTTPS. The selected one holds its own steps. */
+.https-choices {
+  display: grid;
+  gap: 0.6rem;
+  min-width: 0;
+  margin: 0 0 0.9rem;
+  padding: 0;
+  border: 0;
+}
+.https-choices > legend {
+  margin-bottom: 0.6rem;
+  padding: 0;
+  color: var(--ink);
+  font-weight: 650;
+}
+.https-choice {
+  min-width: 0;
+  border: 1px solid var(--field-line);
+  border-radius: 12px;
+  background: var(--bg-elevated);
+}
+.https-choice:has(> .https-choice-head input:enabled):hover,
+.https-choice.is-selected {
+  border-color: var(--accent);
+}
+.https-choice:has(> .https-choice-head input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.sync-card label.https-choice-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0.85rem 1rem;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+.sync-card label.https-choice-head:has(input:disabled) {
+  cursor: default;
+}
+.https-choice-head input {
+  flex: none;
+  margin: 0.2rem 0 0;
+  outline: none;
+  accent-color: var(--accent);
+}
+.https-choice-head > span {
+  display: grid;
+  gap: 0.15rem;
+  min-width: 0;
+}
+.https-choice-head strong {
+  color: var(--ink);
+  font-size: 0.95rem;
+}
+.https-choice-head:has(input:disabled) strong {
+  color: var(--ink-soft);
+}
+.https-choice-body {
+  padding: 1rem;
+  border-top: 1px solid var(--line);
+}
+.https-choice-body h4 {
+  margin: 0 0 0.45rem;
+  color: var(--ink);
+  font-size: 0.95rem;
+}
+.https-choice-body .https-actions.is-start {
+  margin-bottom: 1.25rem;
+}
+.https-choice-body .sync-steps {
+  margin-bottom: 0;
+}
+.https-choice-body .https-variable {
+  display: block;
+  margin: 0.25rem 0;
+}
+.https-choice-body .sync-steps .btn {
+  display: block;
+  margin: 0.5rem 0 0.25rem;
 }
 .modal.https-guide {
   width: min(720px, calc(100vw - 2rem));
@@ -14236,6 +14326,12 @@ button.ipplan-map-cell:focus-visible {
 }
 .https-restart .update-command code {
   overflow-wrap: anywhere;
+}
+.https-actions + .https-restart {
+  margin-top: 0.9rem;
+}
+.https-restart:last-child {
+  margin-bottom: 0;
 }
 .https-restart > p:last-child {
   margin-bottom: 0;
@@ -14306,14 +14402,6 @@ button.ipplan-map-cell:focus-visible {
 }
 .https-subject .https-help {
   margin: 0.35rem 0 0.7rem;
-}
-.https-by-hand {
-  margin-top: calc(var(--dialog-gap) * 1.5);
-  padding-top: var(--dialog-gap);
-  border-top: 1px solid var(--line);
-}
-.https-by-hand h4 {
-  margin: 0 0 0.45rem;
 }
 .https-auto-renew {
   margin: 0.4rem 0 0.9rem;

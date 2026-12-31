@@ -1,25 +1,25 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
-import { Link } from "react-router-dom";
 import { api } from "../api";
 import { useDateTimeFormat } from "../hooks/useDateTimeFormat";
 import { confirmChoice } from "../lib/confirmChoice";
 import { formatDateTime } from "../lib/formatTime";
 import { DEFAULT_KEY_SIZE, isAddress, KEY_SIZES, LOCAL_NAMES, parseGuideNames } from "../lib/httpsGuide";
+import { detectPlatform } from "../lib/shortcut";
 import { certificateCovers, fileToBase64, switchedAddress } from "../lib/httpsSwitch";
 import type { CertificateUpload, HttpsCertificate, HttpsStatus } from "../types";
-import { CertificateFile } from "./CertificateFile";
 import { DocsLink } from "./DocsLink";
-import { HttpsGuide } from "./HttpsGuide";
+import { DockerSteps, HttpsChoice, UploadForm, type HttpsWay, type UploadField, type UploadFormat } from "./HttpsChoices";
+import { HttpsGuide, type GuideTopic } from "./HttpsGuide";
 import { EMPTY_DRAFT, readDraft, RequestForm, WaitingRequest, type RequestDraft } from "./HttpsRequest";
 import { RestartHelp } from "./RestartHelp";
 import { SettingsCard } from "./SettingsCard";
 
 const DOCS = "/docs/docs/https.md";
-const CERTIFICATE_FILES = ".pem,.crt,.cer,.der,.p7b,.p7c,.txt";
 const MAX_FILE_BYTES = 256 * 1024;
 
-type Kind = "files" | "pfx" | "generate" | "request";
-type Field = "certificate" | "key" | "ca" | "pfx";
+function onWindows(): boolean {
+  return detectPlatform(navigator.userAgent, navigator.maxTouchPoints).system === "windows";
+}
 
 function messageOf(err: unknown): string {
   return err instanceof Error ? err.message : "The HTTPS request failed.";
@@ -107,8 +107,9 @@ export function HttpsSettings({ goTo = openAddress }: { goTo?: (href: string) =>
   const format = useDateTimeFormat();
   const when = useCallback((iso: string) => formatDateTime(iso, { format }), [format]);
   const [status, setStatus] = useState<HttpsStatus | null>(null);
-  const [kind, setKind] = useState<Kind>("files");
-  const [files, setFiles] = useState<Partial<Record<Field, File>>>({});
+  const [way, setWay] = useState<HttpsWay | null>(null);
+  const [chosenFormat, setChosenFormat] = useState<UploadFormat | null>(null);
+  const [files, setFiles] = useState<Partial<Record<UploadField, File>>>({});
   const [password, setPassword] = useState("");
   const [replacing, setReplacing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -119,8 +120,8 @@ export function HttpsSettings({ goTo = openAddress }: { goTo?: (href: string) =>
   const [typed, setTyped] = useState<string | null>(null);
   const [chosenSize, setChosenSize] = useState<number | null>(null);
   const [chosenRenew, setChosenRenew] = useState<boolean | null>(null);
-  const [guide, setGuide] = useState(false);
-  const guideButton = useRef<HTMLButtonElement>(null);
+  const [guide, setGuide] = useState<GuideTopic | null>(null);
+  const guideOpener = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -158,21 +159,24 @@ export function HttpsSettings({ goTo = openAddress }: { goTo?: (href: string) =>
     return fits;
   };
 
-  const choose = (field: Field, file: File | null) => {
+  const choose = (field: UploadField, file: File | null) => {
     if (!smallEnough(file)) return;
     setFiles((current) => ({ ...current, [field]: file ?? undefined }));
   };
 
   const closeGuide = useCallback(() => {
-    setGuide(false);
-    guideButton.current?.focus();
+    setGuide(null);
+    guideOpener.current?.focus();
   }, []);
 
   const active = status?.active === true;
   const canChange = status !== null && status.local && !status.docker && !status.disabled && status.source !== "environment";
   const request = status?.request ?? null;
   const showForm = canChange && (replacing || (!active && !request));
-  const offerRequest = status?.canRequest === true && !request;
+  // A container shows the same choices with the steps to follow on the host.
+  const showDocker = status?.docker === true && !status.disabled && status.source !== "environment";
+  // The guide makes one PFX file on Windows, and separate files elsewhere.
+  const uploadFormat: UploadFormat = chosenFormat ?? (way === "ca" && onWindows() ? "pfx" : "files");
   const generated = active ? status.generated : null;
   const namesText = typed ?? otherNames(generated && status?.certificate ? status.certificate.names : (status?.suggestedNames ?? []));
   const { names, invalid } = parseGuideNames(namesText);
@@ -180,18 +184,31 @@ export function HttpsSettings({ goTo = openAddress }: { goTo?: (href: string) =>
   const autoRenew = chosenRenew ?? generated?.autoRenew ?? false;
   const wantedDraft: RequestDraft = draft ?? { ...EMPTY_DRAFT, names: requestNames(status) };
   const { details } = readDraft(wantedDraft);
-  const ready = kind === "request" ? details !== null : kind === "generate" ? invalid.length === 0 : kind === "pfx" ? Boolean(files.pfx) : Boolean(files.certificate && files.key && files.ca);
+  const ready = way === "authority" ? details !== null : way === "quick" ? invalid.length === 0 : uploadFormat === "pfx" ? Boolean(files.pfx) : Boolean(files.certificate && files.key && files.ca);
   const copy = status ? statusCopy(status, when) : null;
+
+  const closeForm = () => {
+    setReplacing(false);
+    setWay(null);
+    setChosenFormat(null);
+  };
+
+  const openForm = () => {
+    setWay(generated ? "quick" : null);
+    setChosenRenew(null);
+    setReplacing(true);
+  };
 
   const uploadChosen = () =>
     run(async () => {
       const upload: CertificateUpload = {};
-      const fields: Field[] = kind === "pfx" ? ["pfx", "ca"] : ["certificate", "key", "ca"];
+      const fields: UploadField[] = uploadFormat === "pfx" ? ["pfx", "ca"] : ["certificate", "key", "ca"];
       for (const field of fields) {
         const file = files[field];
         if (file) upload[field] = await fileToBase64(file);
       }
-      if (password) upload.passphrase = password;
+      // The guide makes a key without a password, so that form has no box for one.
+      if (password && !(way === "ca" && uploadFormat === "files")) upload.passphrase = password;
       await turnOn(upload);
     });
 
@@ -238,7 +255,7 @@ export function HttpsSettings({ goTo = openAddress }: { goTo?: (href: string) =>
     const next = await api.saveCertificate(upload);
     setFiles({});
     setPassword("");
-    setReplacing(false);
+    closeForm();
     setStatus(next);
     if (active && !next.certificate?.selfSigned) setNotice("NerdGram is using the new certificate.");
     else goTo(switchedAddress(window.location.href, true));
@@ -250,8 +267,7 @@ export function HttpsSettings({ goTo = openAddress }: { goTo?: (href: string) =>
       setMaking("Making the private key and the signing request. Keep this page open.");
       setStatus(await api.createSigningRequest(details));
       setDraft(null);
-      setKind("files");
-      setReplacing(false);
+      closeForm();
       setNotice("The signing request is ready. Download it and send it to your authority.");
     });
 
@@ -322,6 +338,35 @@ export function HttpsSettings({ goTo = openAddress }: { goTo?: (href: string) =>
       goTo(switchedAddress(window.location.href, false));
     });
 
+  const guideButton = (topic: GuideTopic, label: string) => (
+    <button
+      type="button"
+      className="btn btn-ghost https-guide-button"
+      onClick={(event) => {
+        guideOpener.current = event.currentTarget;
+        setGuide(topic);
+      }}
+    >
+      {label}
+    </button>
+  );
+
+  const uploadForm = (fromGuide: boolean) => (
+    <UploadForm fromGuide={fromGuide} format={uploadFormat} files={files} password={password} disabled={busy} onFormat={setChosenFormat} onChoose={choose} onPassword={setPassword} />
+  );
+
+  const submit = (
+    <>
+      {making ? <div className="status-banner" role="status">{making}</div> : null}
+      <div className="modal-actions https-actions">
+        <p className="https-help">{way === "authority" ? "Nothing else changes until the signed certificate is installed." : "Takes effect at once, no restart needed."}</p>
+        <button type="button" className="btn btn-primary" disabled={busy || !ready} onClick={() => void (way === "authority" ? createRequest() : way === "quick" ? generate(false) : uploadChosen())}>
+          {way === "authority" ? "Create signing request" : way === "quick" ? (active ? "Make certificate" : "Make and turn on") : active ? "Check and use" : "Check and turn on"}
+        </button>
+      </div>
+    </>
+  );
+
   return (
     <SettingsCard
       id="https"
@@ -330,7 +375,7 @@ export function HttpsSettings({ goTo = openAddress }: { goTo?: (href: string) =>
       badge={status?.certificate?.expired ? "Expired" : status?.certificate?.expiresSoon && !renewsItself(status) ? "Expires soon" : null}
     >
       <p>
-        HTTPS is optional. Without a certificate, NerdGram uses plain HTTP. With one, everything uses HTTPS only.{" "}
+        {active ? "The web UI, the API, and MCP use this certificate." : "HTTPS is optional. Without a certificate, NerdGram uses plain HTTP. With one, everything uses HTTPS only."}{" "}
         <DocsLink href={DOCS}>About HTTPS</DocsLink>
       </p>
       {copy ? (
@@ -374,49 +419,25 @@ export function HttpsSettings({ goTo = openAddress }: { goTo?: (href: string) =>
       {status?.disabled === "environment" ? <p><code>NERDGRAM_HTTPS=off</code> keeps HTTPS off. Remove it and restart NerdGram to use a certificate.</p> : null}
       {status?.disabled === "development" ? <p>The development server does not use HTTPS.</p> : null}
       {status?.source === "environment" ? <p>The <code>NERDGRAM_TLS_</code> variables name the certificate files. Replace the files in place to renew, and NerdGram uses them within a minute.</p> : null}
-      {status && !status.disabled && status.source !== "environment" ? (
-        status.docker ? (
-          <ol className="sync-steps" data-testid="https-docker-steps">
-            <li>On the host, put the files in a folder that uid 1001 can read, such as <code>/srv/nerdgram-certs</code>.</li>
-            <li>Mount it: <code>-v /srv/nerdgram-certs:/certs:ro</code></li>
-            <li>Name each file, such as <code>-e NERDGRAM_TLS_CERT=/certs/server.crt</code>, with <code>NERDGRAM_TLS_KEY</code> and <code>NERDGRAM_TLS_CA</code>.</li>
-            <li>Replace the container, as shown below. <DocsLink href={`${DOCS}#docker`}>Example for Compose</DocsLink></li>
-          </ol>
-        ) : !status.local ? (
-          <p>Certificates can only be changed on the NerdGram machine, at <code>localhost</code> or <code>127.0.0.1</code>.</p>
-        ) : null
+      {status && !status.disabled && status.source !== "environment" && !status.docker && !status.local ? (
+        <p>Certificates can only be changed on the NerdGram machine, at <code>localhost</code> or <code>127.0.0.1</code>.</p>
+      ) : null}
+      {status && !status.disabled && !status.docker && !generated && !canChange ? (
+        <div className="modal-actions https-actions is-start">{guideButton("ca", "How to make your own CA")}{status.source === "environment" ? guideButton("request", "How to make a signing request") : null}</div>
       ) : null}
 
-      {status ? <RestartHelp status={status} /> : null}
-
-      {showForm ? (
-        <>
-          <fieldset className="https-kind">
-            <legend>What do you have?</legend>
-            <label className="sync-check">
-              <input type="radio" name={`${ids}-kind`} checked={kind === "files"} disabled={busy} onChange={() => setKind("files")} />
-              <span>A certificate and a private key</span>
-            </label>
-            <label className="sync-check">
-              <input type="radio" name={`${ids}-kind`} checked={kind === "pfx"} disabled={busy} onChange={() => setKind("pfx")} />
-              <span>One PFX file with both</span>
-            </label>
-            <label className="sync-check">
-              <input type="radio" name={`${ids}-kind`} checked={kind === "generate"} disabled={busy} onChange={() => setKind("generate")} />
-              <span>Nothing. Let NerdGram make one</span>
-            </label>
-            {offerRequest ? (
-              <label className="sync-check">
-                <input type="radio" name={`${ids}-kind`} checked={kind === "request"} disabled={busy} onChange={() => setKind("request")} />
-                <span>Nothing yet. Create a signing request (CSR)</span>
-              </label>
-            ) : null}
-          </fieldset>
-          {kind === "request" ? (
-            <RequestForm draft={wantedDraft} disabled={busy} onChange={setDraft} />
-          ) : kind === "generate" ? (
+      {showForm || showDocker ? (
+        <fieldset className="https-choices">
+          <legend>{active ? "What do you want to use instead?" : "How do you want to set up HTTPS?"}</legend>
+          <HttpsChoice
+            group={`${ids}-way`}
+            title="Quick setup"
+            hint={showDocker ? "Not available in Docker, where the certificate comes from files on the host." : "NerdGram makes the certificate. Each browser warns the first time, and you accept it."}
+            checked={way === "quick"}
+            disabled={busy || showDocker}
+            onChoose={() => setWay("quick")}
+          >
             <div className="https-generate">
-              <p>NerdGram makes a self-signed certificate, with nothing to upload. Each browser warns the first time, and you accept it.</p>
               <label htmlFor={`${ids}-names`}>Names and addresses people use to open NerdGram, separated by commas</label>
               <input
                 id={`${ids}-names`}
@@ -441,76 +462,80 @@ export function HttpsSettings({ goTo = openAddress }: { goTo?: (href: string) =>
               <p id={`${ids}-size-help`} className="https-help">{keySize === 8192 ? "Making a key this large can take a minute or more." : "Larger keys are stronger, and every size here works in current browsers."}</p>
               <AutoRenew id={`${ids}-make-renew-help`} checked={autoRenew} disabled={busy} onChange={setChosenRenew} />
             </div>
-          ) : (
-          <>
-          <div className="https-files">
-            {kind === "pfx" ? (
-              <CertificateFile label="PFX file" hint="PFX or P12" accept=".pfx,.p12,.pkcs12" file={files.pfx ?? null} disabled={busy} onChoose={(file) => choose("pfx", file)} />
-            ) : (
+            {submit}
+          </HttpsChoice>
+          <HttpsChoice
+            group={`${ids}-way`}
+            title="No browser warnings"
+            hint="Make your own certificate authority (CA). You trust it once on each device."
+            checked={way === "ca"}
+            disabled={busy}
+            onChoose={() => setWay("ca")}
+          >
+            {showDocker ? <DockerSteps way="ca" guideButton={guideButton("ca", "Open the guide")} /> : (
               <>
-                <CertificateFile label="Identity certificate" hint="For this machine. PEM, CRT, CER, DER, or P7B" accept={CERTIFICATE_FILES} file={files.certificate ?? null} disabled={busy} onChoose={(file) => choose("certificate", file)} />
-                <CertificateFile label="Private key" hint="Belongs to that certificate. PEM, KEY, or DER" accept=".pem,.key,.der,.pk8,.p8,.txt" file={files.key ?? null} disabled={busy} onChoose={(file) => choose("key", file)} />
+                <h4>1. Make the CA and the certificate</h4>
+                <p>The guide has one command to copy. It ends with how to trust the CA on each device.</p>
+                <div className="modal-actions https-actions is-start">{guideButton("ca", "Open the guide")}</div>
+                <h4>2. Add the files it made</h4>
+                {uploadForm(true)}
+                {submit}
               </>
             )}
-            <CertificateFile
-              label="CA certificate"
-              hint={kind === "pfx" ? "Signed the certificate. Optional when the PFX holds it" : "Signed the certificate. With intermediates, if any"}
-              accept={CERTIFICATE_FILES}
-              file={files.ca ?? null}
+          </HttpsChoice>
+          <HttpsChoice
+            group={`${ids}-way`}
+            title="I already have a certificate"
+            hint={showDocker ? "Mount the files in the container." : "Add the certificate, its private key, and the CA certificate, or one PFX file."}
+            checked={way === "own"}
+            disabled={busy}
+            onChoose={() => setWay("own")}
+          >
+            {showDocker ? <DockerSteps way="own" guideButton={null} /> : <>{uploadForm(false)}{submit}</>}
+          </HttpsChoice>
+          {request ? null : (
+            <HttpsChoice
+              group={`${ids}-way`}
+              title="Have an authority sign one"
+              hint="Create a signing request (CSR) for a public authority or your company's CA."
+              checked={way === "authority"}
               disabled={busy}
-              onChoose={(file) => choose("ca", file)}
-            />
-          </div>
-          <p className="https-help">
-            These files are for NerdGram's own certificate. To trust another server, such as a company Git server, use{" "}
-            <Link to="#trusted-servers">Servers NerdGram trusts</Link>.
-          </p>
-          <label htmlFor={`${ids}-password`}>{kind === "pfx" ? "PFX password" : "Private key password, if it has one"}</label>
-          <input id={`${ids}-password`} type="password" autoComplete="off" value={password} disabled={busy} onChange={(event) => setPassword(event.target.value)} />
-          </>
+              onChoose={() => setWay("authority")}
+            >
+              {showDocker ? <DockerSteps way="authority" guideButton={guideButton("request", "Open the guide")} /> : status?.canRequest ? (
+                <>
+                  <RequestForm draft={wantedDraft} disabled={busy} onChange={setDraft} />
+                  {submit}
+                </>
+              ) : (
+                <>
+                  <p>NerdGram cannot keep a private key here, because its settings are inside the diagram folder. Make the key and the request in a terminal instead.</p>
+                  <div className="modal-actions https-actions is-start">{guideButton("request", "Open the guide")}</div>
+                </>
+              )}
+            </HttpsChoice>
           )}
-        </>
+        </fieldset>
       ) : null}
 
-      {canChange && (active || showForm) && !(showForm && kind === "request") ? <p className="https-help">Changes here take effect at once. NerdGram does not restart.</p> : null}
-      {making ? <div className="status-banner" role="status">{making}</div> : null}
-      <div className="modal-actions https-actions">
-        {status && !status.disabled && (!generated || replacing) ? (
-          <button ref={guideButton} type="button" className="btn btn-ghost https-guide-button" onClick={() => setGuide(true)}>
-            How to get a certificate
-          </button>
-        ) : null}
-        {canChange && !active && request && !replacing ? (
-          <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => setReplacing(true)}>Use another certificate</button>
-        ) : null}
-        {canChange && active && !replacing ? (
-          <>
-            <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => void turnOff()}>Turn off HTTPS</button>
-            <button
-              type="button"
-              className={generated ? "btn btn-ghost" : "btn btn-primary"}
-              disabled={busy}
-              onClick={() => {
-                if (generated) setKind("generate");
-                setChosenRenew(null);
-                setReplacing(true);
-              }}
-            >
-              Replace certificate
-            </button>
-            {generated ? <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void generate(true)}>Renew certificate</button> : null}
-          </>
-        ) : null}
-        {showForm ? (
-          <>
-            {active || request ? <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => setReplacing(false)}>Cancel</button> : null}
-            <button type="button" className="btn btn-primary" disabled={busy || !ready} onClick={() => void (kind === "request" ? createRequest() : kind === "generate" ? generate(false) : uploadChosen())}>
-              {kind === "request" ? "Create signing request" : kind === "generate" ? (active ? "Make certificate" : "Make and turn on") : active ? "Check and use" : "Check and turn on"}
-            </button>
-          </>
-        ) : null}
-      </div>
-      {guide ? <HttpsGuide docker={status?.docker === true} byHand={status?.docker === true || status?.source === "environment" || status?.canRequest === false} onClose={closeGuide} /> : null}
+      {making && !showForm ? <div className="status-banner" role="status">{making}</div> : null}
+      {canChange && (active || request) ? (
+        <div className="modal-actions https-actions">
+          {!active && !replacing ? (
+            <button type="button" className="btn btn-ghost" disabled={busy} onClick={openForm}>Use another certificate</button>
+          ) : null}
+          {active && !replacing ? (
+            <>
+              <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => void turnOff()}>Turn off HTTPS</button>
+              <button type="button" className={generated ? "btn btn-ghost" : "btn btn-primary"} disabled={busy} onClick={openForm}>Replace certificate</button>
+              {generated ? <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void generate(true)}>Renew certificate</button> : null}
+            </>
+          ) : null}
+          {replacing ? <button type="button" className="btn btn-ghost" disabled={busy} onClick={closeForm}>Cancel</button> : null}
+        </div>
+      ) : null}
+      {status ? <RestartHelp status={status} /> : null}
+      {guide ? <HttpsGuide topic={guide} docker={status?.docker === true} byVariables={status?.docker === true || status?.source === "environment"} onClose={closeGuide} /> : null}
     </SettingsCard>
   );
 }
