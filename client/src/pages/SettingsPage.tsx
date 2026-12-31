@@ -468,7 +468,8 @@ export function SettingsPage() {
         title: `Send tool documents to ${place}?`,
         message: (
           <>
-            Your cable maps, circuit inventories, change runbooks, rack elevations, and IP and VLAN plans
+            Your cable maps, circuit inventories, change runbooks, rack elevations, IP and VLAN plans,
+            and site packages
             will be copied to <strong>{status?.repo ? syncRepoName(status.repo) : "the repository"}</strong>. {SYNC_DOCUMENTS_NOTE}{" "}
             {isPublic
               ? onServer
@@ -822,8 +823,8 @@ export function SettingsPage() {
           <section className="sync-card" data-testid="sync-documents-ask">
             <h3>Back up your other documents too?</h3>
             <p>
-              Git sync can now copy cable maps, circuit inventories, change runbooks, rack elevations, and IP and
-              VLAN plans.{" "}
+              Git sync can now copy cable maps, circuit inventories, change runbooks, rack elevations, IP and VLAN
+              plans, and site packages.{" "}
               {status.documentsLeftOut > 0
                 ? `This library has ${status.documentsLeftOut} that ${status.documentsLeftOut === 1 ? "is" : "are"} not backed up. `
                 : ""}

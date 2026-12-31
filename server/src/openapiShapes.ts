@@ -357,7 +357,7 @@ export const RESPONSE_SCHEMAS: Record<string, Record<string, unknown>> = {
       },
       documents: {
         type: "object",
-        description: "Cable maps, circuit inventories, change runbooks, rack elevations, and IP and VLAN plans.",
+        description: "Cable maps, circuit inventories, change runbooks, rack elevations, IP and VLAN plans, and site packages.",
         properties: {
           checked: { type: "integer" },
           relinted: { type: "integer", description: "Documents read and checked on this pass." },

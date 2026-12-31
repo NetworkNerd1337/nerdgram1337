@@ -1,7 +1,7 @@
 import git from "isomorphic-git";
 import { assertCleanRemoteUrl } from "./github.js";
 import { DEFAULT_AUTHOR } from "./author.js";
-import { gitHttp } from "./mirror.js";
+import { gitFetchHttp, gitHttp } from "./mirror.js";
 
 /**
  * Reads and writes the hidden refs that hold open file notes. Git needs a
@@ -120,7 +120,7 @@ export async function readNoteRef(url: string, id: string): Promise<string | nul
   const fs = await scratch(url);
   const fetched = await git.fetch({
     fs,
-    http: gitHttp,
+    http: gitFetchHttp,
     dir: DIR,
     remote: "origin",
     ref: `${OPEN_REF_PREFIX}${id}`,

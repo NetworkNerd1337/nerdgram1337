@@ -22,6 +22,10 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 - **Fixed:** On a phone or a narrow window, the links along the top of **Settings** stay visible while you scroll. Before, they went under the app bar. (#1124)
 - **Fixed:** `nerdgram trust remove` works on the NerdGram machine while HTTPS is on. Before, it failed with status 400. (#1131)
 - **Fixed:** Deleting the only tool document in a Git sync repository on GitHub moves it to **Trash** on your computer at the next pull. Before, sync paused with a conflict. When several disappear at once, NerdGram still asks. (#1116)
+- **Fixed:** Git sync keeps working with a repository whose default branch does not exist, such as one made for `master` that NerdGram fills through `main`. Before, the first sync worked and every later sync and pull failed. (#1136)
+- **Fixed:** **Sync now** and **Git sync status** in **Commands** open the **Git sync** card. Before, they opened the top of **Settings**, and **Sync now** did nothing when Git sync was off. (#1137)
+- **Fixed:** Site packages are named with the other documents in **Settings**, **Bookmarks**, **Who's editing**, and the tag dialog. (#1138)
+- **Fixed:** A new, empty data folder gets only the samples that ship with NerdGram. Before, an install from source also copied the diagrams you had made in its default folder. (#1139)
 
 ## 3.5.9 "Lodestar" - 2026-12-31
 

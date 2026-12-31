@@ -322,7 +322,7 @@ export const V1_ROUTES: readonly V1Route[] = [
     path: "/find",
     scope: "read",
     operationId: "findValue",
-    summary: "Find a value across the library: every diagram, cable map, circuit inventory, change runbook, rack elevation, and IP and VLAN plan that holds it, with the fields that match.",
+    summary: "Find a value across the library: every diagram, cable map, circuit inventory, change runbook, rack elevation, IP and VLAN plan, and site package that holds it, with the fields that match.",
     tag: "Diagrams",
   },
   {

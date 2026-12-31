@@ -3,7 +3,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { codenameForVersion, readCodenames } from "../src/updates/codename.js";
 import { isDockerIgnored } from "../src/dockerContext.js";
-import { bundledSampleFiles } from "../src/seed.js";
+import { BUNDLED_SAMPLES } from "../src/seed.js";
 import { REPO_ROOT } from "../src/paths.js";
 
 async function read(relative: string): Promise<string> {
@@ -126,13 +126,9 @@ describe("docker packaging", () => {
     }
   });
 
-  it("ships every bundled sample, including ones added under diagrams/", async () => {
+  it("ships every bundled sample", async () => {
     const ignore = await read(".dockerignore");
-    const samples = await bundledSampleFiles();
-    expect(samples).toEqual(
-      expect.arrayContaining(["Welcome.mmd", "NetworkMap.mmd", "Examples/Sequence.mmd", "WAN.mmd", "Sites/Atlanta.mmd"]),
-    );
-    const excluded = samples.filter((file) => isDockerIgnored(ignore, `diagrams/${file}`));
+    const excluded = BUNDLED_SAMPLES.filter((file) => isDockerIgnored(ignore, `diagrams/${file}`));
     expect(excluded).toEqual([]);
 
     const oldIgnore = [

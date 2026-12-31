@@ -16,7 +16,7 @@ export type GithubSyncStatusCopy = {
   detail: string;
 };
 
-const TOOL_DOCUMENTS = "cable maps, circuit inventories, change runbooks, rack elevations, and IP and VLAN plans";
+const TOOL_DOCUMENTS = "cable maps, circuit inventories, change runbooks, rack elevations, IP and VLAN plans, and site packages";
 
 /** What the choice to include tool documents covers, in one place for the form, the notice, and the dialog. */
 export const SYNC_DOCUMENTS_LABEL = `Include ${TOOL_DOCUMENTS}`;
