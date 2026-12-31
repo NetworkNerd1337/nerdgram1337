@@ -83,6 +83,26 @@ describe("Trusted servers in Settings", () => {
     expect(text()).toContain("no longer trusted");
   });
 
+  it("says that an empty list can be managed later", async () => {
+    await show(empty);
+    expect(text()).toContain("you can remove them at any time");
+    await choose();
+    await click("Trust");
+    expect(document.querySelector('[data-testid="trusted-empty"]')).toBeNull();
+  });
+
+  it("works in Docker as it does on Node.js when the browser is local", async () => {
+    await show({ ...empty, docker: true, certificates: [authority] });
+    expect(document.querySelector('input[type="file"]')).not.toBeNull();
+    expect(button("Remove")).toBeDefined();
+    expect(text()).not.toContain("docker exec");
+  });
+
+  it.each([[true, "docker restart nerdgram1337"], [false, "npm restart"]])("gives the restart command when a removal needs one (Docker: %s)", async (docker, command) => {
+    await show({ ...empty, docker, restartNeeded: true });
+    expect(document.querySelector('[data-testid="trusted-restart-notice"] pre')?.textContent).toBe(command);
+  });
+
   it("says why a file was refused", async () => {
     calls.checkTrustedServer.mockRejectedValue(new Error("Lab CA signed this certificate."));
     await show(empty);
@@ -96,6 +116,8 @@ describe("Trusted servers in Settings", () => {
     expect(document.querySelector('input[type="file"]')).toBeNull();
     expect(button("Remove")).toBeUndefined();
     expect(text()).toContain("docker exec -i nerdgram1337 nerdgram trust add - --yes < certificate.pem");
+    expect(text()).toContain("docker exec nerdgram1337 nerdgram trust remove aa");
+    expect(text()).toContain("NERDGRAM_LOOPBACK_PUBLISH");
     expect(text()).toContain("Expired");
   });
 });

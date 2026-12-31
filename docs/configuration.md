@@ -29,7 +29,7 @@ Set a variable in the same terminal before `npm run dev` or `npm start`, so the 
 | `NERDGRAM_CORS_ORIGINS` | empty | Comma-separated extra origins for mutations. Not a wildcard. See [CORS](#cors). |
 | `NERDGRAM_INSTALL` | auto | `docker`, `git`, or `zip`. Any other explicit value is `unknown`. See [Docker publish](#docker-publish). |
 | `NERDGRAM_INSTALL_HINT` | unset | `compose`, `run`, or `podman`. Opens that set of upgrade commands. See [Docker publish](#docker-publish). |
-| `NERDGRAM_LOOPBACK_PUBLISH` | unset | `1` says the container's port is published on `127.0.0.1` only, so a browser on that computer can [sign in to Git sync](github-sync.md#sign-in-with-a-browser-in-docker). `compose.yaml` sets it. Remove it before you publish any other address. Ignored outside a container and when `NERDGRAM_ALLOWED_HOSTS` is set. |
+| `NERDGRAM_LOOPBACK_PUBLISH` | unset | `1` says the container's port is published on `127.0.0.1` only, so a browser on that computer can [sign in to Git sync](github-sync.md#sign-in-with-a-browser-in-docker) and [change the trusted servers](https.md#trust-another-server). `compose.yaml` sets it. Remove it before you publish any other address. Ignored outside a container and when `NERDGRAM_ALLOWED_HOSTS` is set. |
 | `NERDGRAM_IMAGE_TAG` | unset | `latest` or a stable `vX.Y.Z`. Any other value is ignored. See [Docker publish](#docker-publish). |
 | `NERDGRAM_STRICT_INSTANCE` | unset | `1` refuses to start when another live instance holds the lock. See [Instance file](#instance-file). |
 | `NERDGRAM_INSTANCE_FILE` | `~/.nerdgram/instance.json` | Instance id, name, saved data directory, saved Host, and the backup schedule. See [Instance file](#instance-file). |

@@ -118,7 +118,7 @@ Export the root that signed the proxy, not the certificate that carries GitHub's
 
 ### Add it to NerdGram
 
-On a Node install, add the file in **Settings**, **Servers NerdGram trusts**. In Docker, run this on the host. It shows the certificate. Add `--yes` before the `<` to trust it.
+Add the file in **Settings**, **Servers NerdGram trusts**. If that card shows commands in place of a button, as it does in Docker without `NERDGRAM_LOOPBACK_PUBLISH`, run this on the Docker host. It shows the certificate. Add `--yes` before the `<` to trust it.
 
 ```bash
 docker exec -i nerdgram1337 nerdgram trust add - < corp-root.pem

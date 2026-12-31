@@ -347,7 +347,7 @@ grep -q bind "${BIND_DIR}/Bind.mmd"
 test "$(stat -c %u "${BIND_DIR}/Bind.mmd")" = "1001"
 docker rm -f "$BIND_NAME" >/dev/null
 
-echo "a loopback publish lets the browser sign in to Git sync, and only that"
+echo "a loopback publish lets the browser sign in to Git sync and change trusted servers, and only that"
 save_client_id() {
   code_of -X POST "http://127.0.0.1:${PORT}/api/sync/client-id" \
     -H "Host: 127.0.0.1:${PORT}" \
@@ -364,6 +364,15 @@ run_app "$LOCAL_NAME" --tmpfs /data:uid=1001,gid=1001 -e NERDGRAM_LOOPBACK_PUBLI
 wait_http
 test "$(save_client_id -H "Origin: http://127.0.0.1:${PORT}")" = "200"
 test "$(save_client_id -H "X-Forwarded-For: 10.0.0.9")" = "403"
+# 404 is past the local check: that certificate is not in the list.
+forget_server() {
+  code_of -X DELETE "http://127.0.0.1:${PORT}/api/trusted-servers/00" \
+    -H "Host: 127.0.0.1:${PORT}" \
+    -H "Content-Type: application/json" \
+    "$@"
+}
+test "$(forget_server -H "Origin: http://127.0.0.1:${PORT}")" = "404"
+test "$(forget_server -H "X-Forwarded-For: 10.0.0.9")" = "403"
 test "$(code_of "http://127.0.0.1:${PORT}/api/tokens" -H "Host: 127.0.0.1:${PORT}")" = "403"
 docker rm -f "$LOCAL_NAME" >/dev/null
 

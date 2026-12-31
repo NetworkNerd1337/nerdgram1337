@@ -88,8 +88,8 @@ function networkAddress(): string {
   return found.address;
 }
 
-/** `container` starts it as a container published on 127.0.0.1, with these extra settings. `savedPort` starts it on a port saved in Settings, without HOST or PORT. */
-async function startApp(port: number, container: Record<string, string> | null, savedPort: boolean): Promise<{ app: App; stop: () => Promise<void> }> {
+/** `container` starts it as a container published on 127.0.0.1, with these extra settings. `savedPort` starts it on a port saved in Settings, without HOST or PORT. `trusted` is a certificate added to the trusted servers earlier. */
+async function startApp(port: number, container: Record<string, string> | null, savedPort: boolean, trusted: string | null): Promise<{ app: App; stop: () => Promise<void> }> {
   const home = await mkdtemp(path.join(os.tmpdir(), "nerdgram-e2e-"));
   const data = path.join(home, "data");
   await mkdir(path.join(data, ".meta"), { recursive: true });
@@ -113,6 +113,8 @@ async function startApp(port: number, container: Record<string, string> | null, 
     delete env.PORT;
     await writeFile(path.join(home, "instance.json"), JSON.stringify({ listenPort: port }));
   }
+  // Beside the instance file, where NerdGram keeps the list when that file is set.
+  if (trusted) await writeFile(path.join(home, "trusted-servers.json"), JSON.stringify({ schemaVersion: 1, certificates: [trusted] }));
   const unpublish = env.HOST && container ? await publish(port, env.HOST) : async () => {};
   const child = spawn(process.execPath, [SERVER], { env, stdio: ["ignore", "pipe", "pipe"] });
   let log = "";
@@ -167,13 +169,15 @@ export const START_DIAGRAM = `flowchart LR
   edge --> isp[Internet]
 `;
 
-export const test = base.extend<{ app: App; watched: string[]; container: Record<string, string> | null; savedPort: boolean }>({
+export const test = base.extend<{ app: App; watched: string[]; container: Record<string, string> | null; savedPort: boolean; trustedCertificate: string | null }>({
   /** Set with `test.use` to run NerdGram as a container published on 127.0.0.1. */
   container: [null, { option: true }],
   /** Set with `test.use` to start NerdGram on a port saved in Settings, as a person who set neither HOST nor PORT. */
   savedPort: [false, { option: true }],
-  app: async ({ container, savedPort }, use, info) => {
-    const { app, stop } = await startApp(FIRST_PORT + info.parallelIndex, container, savedPort);
+  /** Set with `test.use` to start with this certificate, in PEM, already in the trusted servers. */
+  trustedCertificate: [null, { option: true }],
+  app: async ({ container, savedPort, trustedCertificate }, use, info) => {
+    const { app, stop } = await startApp(FIRST_PORT + info.parallelIndex, container, savedPort, trustedCertificate);
     try {
       await use(app);
     } finally {

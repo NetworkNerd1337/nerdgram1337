@@ -532,18 +532,22 @@ If you give NerdGram a certificate that a CA signed, it says which CA to add ins
 
 ![The Servers NerdGram trusts card with one certificate authority and one server, each with a Remove button.](images/trusted-servers.png)
 
+These steps are the same with Node.js and in Docker published on `127.0.0.1`. Docker needs `NERDGRAM_LOOPBACK_PUBLISH`, which the current `compose.yaml` and `docker run` command set. See [Add it in Docker](#add-it-in-docker).
+
 1. On the NerdGram machine, open NerdGram at `localhost` or `127.0.0.1`, then **Settings**, **Servers NerdGram trusts**.
 2. Select **Add a certificate**, or drop the file on it. Nothing has changed yet.
 3. Compare the SHA-256 fingerprint with the one you were given. If they differ, cancel.
 4. Select **Trust**. It works at once, without a restart.
 
-To stop trusting a certificate, select **Remove**. That also works at once: NerdGram drops its outgoing connections, and a sync that was running can fail and try again.
+To stop trusting a certificate, select **Remove**. That also works at once: NerdGram drops its outgoing connections, and a sync that was running can fail and try again. If NerdGram cannot drop them, the card says to restart, with the command to run.
 
 An expired certificate stays in the list with an **Expired** badge, and connections that need it fail. Add the new one, then remove the old one.
 
 ### Add it in Docker
 
-A browser reaches a container over the network, so the card shows the list and these commands instead of the button. Run them on the Docker host, in the folder that holds the certificate.
+When the port is published on `127.0.0.1` and the container has `NERDGRAM_LOOPBACK_PUBLISH`, use [Settings](#add-it-in-settings), as with Node.js. For an older `compose.yaml`, [add that line](github-sync.md#sign-in-with-a-browser-in-docker). The list is in the data folder, so it stays when you replace the container.
+
+In any other Docker setup, the card shows the list and these commands, with one to remove each certificate. Run them on the Docker host, in the folder that holds the certificate.
 
 See what the file holds. This changes nothing.
 
