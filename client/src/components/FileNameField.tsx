@@ -22,6 +22,7 @@ export function FileNameField({ id, value, taken = [], autoFocus = false, suffix
           value={value}
           placeholder="Campus core"
           autoFocus={autoFocus}
+          data-autofocus={autoFocus ? "" : undefined}
           aria-required="true"
           required
           onChange={(event) => onChange(event.target.value)}

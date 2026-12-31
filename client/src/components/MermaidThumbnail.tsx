@@ -3,6 +3,7 @@ import { ApiError, api } from "../api";
 import { diagramCardHealth } from "../lib/diagramCardHealth";
 import { FALLBACK_THEME, thumbnailCacheKey } from "../lib/frontMatter";
 import { renderMermaid } from "../lib/mermaidRender";
+import { drawingInk } from "../lib/svgBackground";
 import { sourceForThumbnail } from "../lib/thumbnailSource";
 import { loadLabeledSource } from "../lib/ipLabels";
 import { readFailureMessage } from "../lib/readError";
@@ -272,7 +273,7 @@ function SanitizedSvg({ svg }: { svg: string }) {
       image.removeAttribute("src");
     };
   }, [svg]);
-  return <img ref={imageRef} alt="" />;
+  return <img ref={imageRef} alt="" data-ink={drawingInk(svg) ?? undefined} />;
 }
 
 function SourceThumbnailBody({

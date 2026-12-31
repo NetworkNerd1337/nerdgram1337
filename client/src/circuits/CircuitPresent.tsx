@@ -97,7 +97,6 @@ export function CircuitPresent({
         <button type="button" className="btn" aria-label="Fit width" onClick={fitGrid}>
           Fit
         </button>
-        <span>Circuits</span>
         {nativeFs ? null : (
           <button type="button" className="btn" aria-label="Enter full screen" onClick={enterFullscreen}>
             Full screen

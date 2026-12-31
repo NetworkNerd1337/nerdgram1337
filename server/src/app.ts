@@ -119,7 +119,11 @@ import { readDockerRunFacts } from "./updates/dockerRun.js";
 import { detectInstallKind } from "./updates/installKind.js";
 import { findValueInLibrary, readFindRequest } from "./valueFindStore.js";
 
-export type ListenPort = { port: number };
+export type ListenPort = {
+  port: number;
+  /** Addresses that could not be opened at start, such as ::1 on a computer with no IPv6. */
+  unavailable?: string[];
+};
 
 export type CreateAppOptions = {
   mode?: RuntimeMode;
@@ -335,7 +339,7 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
     const saved = await readSavedListenHost();
     const docker = detectInstallKind() === "docker";
     return {
-      ...describeListenHost({ envHost: process.env.HOST, saved, boundHosts: bindHosts, docker }),
+      ...describeListenHost({ envHost: process.env.HOST, saved, boundHosts: bindHosts.filter((host) => !portRef.unavailable?.includes(host)), docker }),
       port: describeListenPort({ envPort: process.env.PORT, saved: readSavedListenPort(), running: getPort(), docker, mode }),
       /** Set while other computers can open this NerdGram. */
       network,

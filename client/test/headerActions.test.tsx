@@ -225,5 +225,7 @@ describe("header actions", () => {
     expect(healthNarrow).toContain(".health-page ~ .narrow-app-bar");
     expect(healthNarrow).toContain(".main .page-header-actions .docs-header-link");
     expect(healthNarrow).toContain("display: none");
+    // Every page with an app bar shows these buttons once, in the bar.
+    expect(healthNarrow).toMatch(/:has\(~ \.narrow-app-bar\) :is\(\.header-actions, \.page-header-actions\)/);
   });
 });

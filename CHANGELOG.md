@@ -31,6 +31,14 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 - **Fixed:** Rack elevation, fiber, and diagram PDFs draw semi-bold text in the same font as the rest, not in Times. (#1141)
 - **Fixed:** The cable map **Hierarchy** lists a cable at both ends, so rooms that are only a destination show. **Trace a cable** names each port once, and the message after **Export**, **Mermaid** is at the top of the page, with a link that opens the new diagram. Before, the link failed. (#1142)
 - **Fixed:** A `nerdgram` command that cannot find a local file says which one in a sentence. (#1151)
+- **Fixed:** Dashboard thumbnails show the whole drawing, and a drawing with a dark theme can be read in the light appearance. (#1143)
+- **Fixed:** **Replace across diagrams** lines up its options and its list of matches. (#1144)
+- **Fixed:** **Trace path** no longer covers the preview toolbar, and a node name typed in full is enough to trace. (#1145)
+- **Fixed:** **New diagram** starts on the file name and says when a name is taken before you create it. Hints, tags, and descriptions no longer touch what is next to them. (#1146)
+- **Fixed:** Header buttons stay at the right in **Impact view**. On a phone, **About**, **Docs**, and **Commands** show once on pages with a sidebar, and the editor buttons start at the left. (#1147)
+- **Fixed:** A link to a **Settings** card no longer hides the top edge of the card. (#1148)
+- **Fixed:** **Address and port** and the startup log list only the addresses NerdGram opened. **Bookmarks** and **Automation tokens** no longer show outdated texts. (#1149)
+- **Changed:** Tool pages use the same names for the same things, such as **IP and VLAN plan**, **Site package**, and **Back to cable map**. (#1150)
 
 ## 3.5.9 "Lodestar" - 2026-12-31
 

@@ -16,6 +16,9 @@
   --banner-error-bg: #fdecec;
   --banner-error-line: #f3c7c7;
   --banner-ok-bg: #e8f4ec;
+  /* Behind a card drawing whose own text would not show on this appearance. */
+  --thumb-page-light-ink: #333333;
+  --thumb-page-dark-ink: transparent;
   --banner-ok-ink: #1f6b45;
   --banner-ok-line: #c5e0cf;
   --banner-warn-bg: #f8f1dc;
@@ -94,6 +97,8 @@ html[data-theme="dark"] {
   --banner-error-bg: #3a1d1d;
   --banner-error-line: #6b3030;
   --banner-ok-bg: #1c3328;
+  --thumb-page-light-ink: transparent;
+  --thumb-page-dark-ink: #f4f4f4;
   --banner-ok-ink: #c9f0da;
   --banner-ok-line: #2f6b4f;
   --banner-warn-bg: #2a2618;
@@ -1228,6 +1233,14 @@ a.docs-link .docs-link-icon {
   margin-top: 0.45rem;
 }
 
+/* A label, so it needs the size and color the button beside it has. */
+.style-preset-actions .style-preset-import {
+  display: inline-flex;
+  margin: 0;
+  color: var(--ink);
+  font-size: 1rem;
+}
+
 .style-preset-row {
   display: flex;
   flex-wrap: wrap;
@@ -1623,6 +1636,8 @@ a.docs-link .docs-link-icon {
   /* Follows the theme so a light dashboard is not a dark island. Diagram SVG keeps its own colors. */
   background: var(--bg-muted);
   display: grid;
+  /* One row as tall as the card, so a tall drawing shrinks to fit. */
+  grid-template-rows: minmax(0, 1fr);
   place-items: center;
   overflow: hidden;
   position: relative;
@@ -1633,6 +1648,19 @@ a.docs-link .docs-link-icon {
   max-width: 92%;
   max-height: 92%;
   object-fit: contain;
+}
+
+.card-thumb img[data-ink] {
+  border-radius: 8px;
+  padding: 0.35rem;
+}
+
+.card-thumb img[data-ink="light"] {
+  background: var(--thumb-page-light-ink);
+}
+
+.card-thumb img[data-ink="dark"] {
+  background: var(--thumb-page-dark-ink);
 }
 
 .card-thumb .empty {
@@ -2236,11 +2264,16 @@ a.docs-link .docs-link-icon {
     justify-content: flex-end;
   }
 
-  .editor-top .header-actions {
+  /* All the buttons wrap as one row, so no group is left on a line of its own. */
+  .editor-top .editor-top-actions,
+  .cable-editor > .editor-top > .editor-top-actions:last-child {
+    margin-left: 0;
     flex-wrap: wrap;
-    max-width: 100%;
-    min-width: 0;
-    justify-content: flex-end;
+    justify-content: flex-start;
+  }
+
+  .editor-top .header-actions {
+    display: contents;
   }
 }
 
@@ -2249,8 +2282,14 @@ a.docs-link .docs-link-icon {
 }
 
 .diagram-tools {
+  /* The Trace path panel opens under the whole control. */
+  position: relative;
   display: inline-flex;
   align-items: center;
+}
+
+.diagram-tools .trace-path {
+  position: static;
 }
 
 .diagram-tools .trace-panel {
@@ -5319,6 +5358,11 @@ button.status-pill {
     display: none;
   }
 
+  /* The app bar above has these three, so the page header does not repeat them. */
+  :is(main, .reference-layout):not(.health-page, .editors-page):has(~ .narrow-app-bar) :is(.header-actions, .page-header-actions) :is(.about-link, .docs-header-link, .commands-button) {
+    display: none;
+  }
+
   .app-split {
     display: none;
   }
@@ -6486,6 +6530,7 @@ button.status-pill {
 .editor-top .commands-button,
 .paste-shell .commands-button,
 .page-header-actions .commands-button,
+.header-actions .commands-button,
 .narrow-app-bar .commands-button {
   width: auto;
 }
@@ -8394,14 +8439,27 @@ body[data-presenting="true"] .docs-header-link {
   padding: 0;
 }
 
-.replace-options label,
-.replace-scope label,
-.replace-file-label {
+.replace-dialog .replace-options label,
+.replace-dialog .replace-scope label,
+.replace-dialog .replace-file-label {
   display: flex;
   align-items: center;
   gap: 0.4rem;
   margin: 0;
   color: var(--ink);
+}
+
+.modal-scroll > .file-name-hint:last-child,
+.modal-scroll > .style-preset-choice:last-child {
+  margin-bottom: 0.9rem;
+}
+
+/* The dialog's own inputs fill the row. A check box or a choice keeps its size. */
+.replace-dialog input[type="checkbox"],
+.replace-dialog input[type="radio"] {
+  flex: none;
+  width: auto;
+  margin: 0;
 }
 
 .replace-scope legend {
@@ -8433,7 +8491,7 @@ body[data-presenting="true"] .docs-header-link {
   gap: 0.45rem;
 }
 
-.replace-matches label {
+.replace-dialog .replace-matches label {
   display: flex;
   gap: 0.45rem;
   align-items: flex-start;
@@ -8444,6 +8502,8 @@ body[data-presenting="true"] .docs-header-link {
   display: flex;
   flex-direction: column;
   gap: 0.15rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 0.82rem;
   white-space: pre-wrap;
@@ -10024,6 +10084,11 @@ button.breadcrumb-current {
   justify-content: space-between;
 }
 
+.health-head > div:first-child {
+  flex: 1 1 20rem;
+  min-width: 0;
+}
+
 .health-strip,
 .health-filters {
   padding: 0.65rem 0.75rem;
@@ -10204,7 +10269,8 @@ button.breadcrumb-current {
 .trace-pick ul {
   list-style: none;
   margin: 0;
-  padding: 0;
+  /* Room for the outline around the active choice, which a scroll box would clip. */
+  padding: 3px;
   max-height: 8rem;
   overflow: auto;
   display: flex;
@@ -10507,6 +10573,9 @@ path.is-inspected {
   border-bottom: 1px solid var(--line);
   padding: 0.55rem 0.75rem;
   text-align: left;
+}
+.editors-page > .sidebar-hint {
+  margin-bottom: var(--dialog-gap);
 }
 @media (max-width: 720px) {
   .editors-page {
@@ -11214,6 +11283,10 @@ path.is-inspected {
   }
 }
 @media (max-width: 800px) {
+  /* The app bar keeps its own height, and the page takes the rest. */
+  .app-shell:has(> .config-page) {
+    grid-template-rows: auto 1fr;
+  }
   .config-page {
     height: auto;
     max-height: none;
@@ -11286,6 +11359,9 @@ path.is-inspected {
   border-bottom: 1px solid var(--line);
 }
 
+.cable-editor-frame > .cable-editor-tags {
+  padding-top: 0.75rem;
+}
 .cable-editor-tags .tag-combobox {
   width: 100%;
   max-width: 24rem;
@@ -11405,6 +11481,7 @@ path.is-inspected {
 .cable-present .cable-present-grid {
   padding-inline: 1rem;
 }
+.cable-present .cable-present-grid > .circuit-summary,
 .cable-present .cable-present-grid > .runbook-summary {
   margin-bottom: 0.75rem;
   text-align: center;
@@ -13834,6 +13911,7 @@ button.cable-port[aria-expanded="true"] {
 }
 .ipplan-next-free-result {
   min-height: 1.5rem;
+  margin-bottom: 0.9rem;
 }
 .ipplan-next-free-list {
   display: grid;

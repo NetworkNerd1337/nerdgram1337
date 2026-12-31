@@ -149,7 +149,7 @@ describe("cable editor chrome", () => {
     expect(document.activeElement).toBe(menuItems[1]);
     expect(host.querySelector(".cable-exports")).toBeNull();
     expect(host.querySelector("[aria-label='Back to folder']")).toBeTruthy();
-    const back = [...host.querySelectorAll(".editor-top-actions a")].find((link) => link.textContent === "Back to cable maps");
+    const back = [...host.querySelectorAll(".editor-top-actions a")].find((link) => link.textContent === "Back to cable map");
     expect(back?.getAttribute("href")).toBe("/tools/cables");
   });
 
@@ -258,7 +258,7 @@ describe("cable editor chrome", () => {
     expect(host.querySelector("[aria-label='Back to templates']")?.getAttribute("href")).toBe("/templates?category=User%20created");
     const back = [...host.querySelectorAll(".editor-top-actions a")].find((link) => link.textContent === "Back to gallery");
     expect(back?.getAttribute("href")).toBe("/templates?category=User%20created");
-    expect(host.textContent).not.toContain("Back to cable maps");
+    expect(host.textContent).not.toContain("Back to cable map");
     expect(host.textContent).not.toContain("Back to dashboard");
     expect(document.title).toContain("template");
     expect(host.textContent).not.toContain("Not saved yet");
@@ -326,9 +326,9 @@ describe("cable editor chrome", () => {
     });
     const host = await renderAt("/tools/cables/edit/Lab.cablemap.json");
     const logo = host.querySelector(".editor-top-title a");
-    expect(logo?.getAttribute("aria-label")).toBe("Back to cable maps");
+    expect(logo?.getAttribute("aria-label")).toBe("Back to cable map");
     expect(logo?.getAttribute("href")).toBe("/tools/cables");
-    const back = [...host.querySelectorAll(".editor-top-actions a")].find((link) => link.textContent === "Back to cable maps");
+    const back = [...host.querySelectorAll(".editor-top-actions a")].find((link) => link.textContent === "Back to cable map");
     expect(back?.getAttribute("href")).toBe("/tools/cables");
     expect(host.textContent).not.toContain("Back to dashboard");
   });

@@ -1024,7 +1024,7 @@ export function IpPlanEditor({
         replace,
       });
       setTemplateDialog(false);
-      setTemplateNotice("Saved as a IP and VLAN plan template.");
+      setTemplateNotice("Saved as an IP and VLAN plan template.");
     } catch (err) {
       if (err instanceof ApiError && err.status === 409) {
         setTemplateClash(err.message);

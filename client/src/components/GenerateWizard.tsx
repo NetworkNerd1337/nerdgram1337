@@ -467,8 +467,8 @@ export function GenerateWizard({
           </div>
           {styleControl}
           <p className="generate-counts">
-            {state.counts.nodes} nodes, {state.counts.edges} edges
-            {state.counts.groups > 0 ? `, ${state.counts.groups} groups` : ""}
+            {state.counts.nodes} {state.counts.nodes === 1 ? "node" : "nodes"}, {state.counts.edges} {state.counts.edges === 1 ? "edge" : "edges"}
+            {state.counts.groups > 0 ? `, ${state.counts.groups} ${state.counts.groups === 1 ? "group" : "groups"}` : ""}
           </p>
           <LargeImportChoice state={state} dispatch={dispatch} />
           {splitPlan && splitPlan.mode !== "none" ? (

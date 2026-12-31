@@ -9,7 +9,7 @@ test("D1 a pasted links table becomes a diagram", { tag: "@quick" }, async ({ pa
   await page.getByLabel("Data", { exact: true }).fill(LINKS);
   await page.getByRole("button", { name: "Continue" }).click();
   await page.getByRole("button", { name: "Preview", exact: true }).click();
-  await expect(page.getByText("2 nodes, 1 edges")).toBeVisible();
+  await expect(page.getByText("2 nodes, 1 edge", { exact: true })).toBeVisible();
   await page.getByLabel("File name").fill("Lab links");
   await page.getByRole("button", { name: "Create diagram" }).click();
   await expect(page).toHaveURL(/\/edit\/Lab%20links\.mmd$/);

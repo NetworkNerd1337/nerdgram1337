@@ -12,6 +12,9 @@ import {
 
 const STORAGE_KEY = "nerdgram.settingsCards";
 
+/** Space between the sticky bar and a card opened from a link, as writeBarSizes leaves for the browser's own scroll. */
+const CARD_GAP = 8;
+
 const SCROLL_KEYS = new Set(["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End", " "]);
 
 function readStored(): Record<string, boolean> {
@@ -87,7 +90,10 @@ export function SettingsCardsProvider({
     const scrolling = document.scrollingElement ?? document.documentElement;
     const scrollTop = window.scrollY || scrolling.scrollTop;
     const maxScroll = Math.max(0, scrolling.scrollHeight - window.innerHeight);
-    const top = headerScrollTop({ scrollTop, headerTop: header.getBoundingClientRect().top, barBottom, maxScroll });
+    // The card's own top edge stays in view, with a small gap under the bar.
+    const card = header.closest<HTMLElement>(".settings-card");
+    const edge = card ? Number.parseFloat(getComputedStyle(card).paddingTop) || 0 : 0;
+    const top = headerScrollTop({ scrollTop, headerTop: header.getBoundingClientRect().top - edge - CARD_GAP, barBottom, maxScroll });
     if (Math.abs(top - scrollTop) < 2) return false;
     window.scrollTo({ top, behavior: "smooth" });
     return true;

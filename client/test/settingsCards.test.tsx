@@ -245,7 +245,8 @@ describe("settings cards", () => {
     await act(async () => {
       await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
     });
-    expect(scrolled.at(-1)).toBe(305);
+    // 8 pixels of the page stay between the bar and the card.
+    expect(scrolled.at(-1)).toBe(297);
 
     window.scrollTo = originalScroll;
     HTMLElement.prototype.getBoundingClientRect = originalRect;
@@ -280,13 +281,14 @@ describe("settings cards", () => {
     act(() => {
       window.dispatchEvent(new Event("scrollend"));
     });
-    expect(scrolled.at(-1)).toBe(305);
+    // 8 pixels of the page stay between the bar and the card.
+    expect(scrolled.at(-1)).toBe(297);
     expect(marked()).toBe("host");
     headerTop = 491;
     act(() => {
       window.dispatchEvent(new Event("scrollend"));
     });
-    expect(scrolled.at(-1)).toBe(headerScrollTop({ scrollTop: 0, headerTop: 491, barBottom: 68, maxScroll: 611 }));
+    expect(scrolled.at(-1)).toBe(headerScrollTop({ scrollTop: 0, headerTop: 491 - 8, barBottom: 68, maxScroll: 611 }));
     expect(marked()).toBe("host");
 
     window.scrollTo = originalScroll;

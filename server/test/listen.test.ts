@@ -98,6 +98,8 @@ describe("startServer", () => {
       const logged = captured.logs.join("\n");
       expect(logged).toContain(`http://127.0.0.1:${port}`);
       expect(logged).not.toContain("http://localhost:");
+      const described = (await (await fetch(`http://127.0.0.1:${port}/api/host`)).json()) as { effectiveHosts: string[] };
+      expect(described.effectiveHosts).toEqual(addresses);
 
       expect(await httpStatus(port, `127.0.0.1:${port}`)).toBe(200);
       expect(await httpStatus(port, "evil.example")).toBe(403);
