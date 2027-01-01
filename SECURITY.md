@@ -6,7 +6,7 @@ NerdGram handles API tokens, Git sync credentials, and network inventory on your
 
 Support covers the life of a major.minor line. The supported line is 3.5. Every 3.5.x patch is supported until the next minor or major release, for example 3.6.0 or 4.0.0. After that release, 3.5.x gets no support and no fixes. 3.5.0 ended support for the 3.2 line. There were no 3.1, 3.3, or 3.4 releases.
 
-Within the line, only the newest release is published. That release is 3.5.9. Security fixes land there. 3.5.9 is published to npm, Docker and GHCR, and the GitHub Release. 3.5.8 is the previous release. Pull `ghcr.io/networknerd1337/nerdgram1337:latest` for this release.
+Within the line, only the newest release is published. That release is 3.5.10. Security fixes land there. 3.5.10 is published to npm, Docker and GHCR, and the GitHub Release. 3.5.9 is the previous release. Pull `ghcr.io/networknerd1337/nerdgram1337:latest` for this release.
 
 When a milestone release is published, the previous release is deprecated immediately and loses support that same day. `npm deprecate` marks it with an "upgrade to latest" message. Its npm version and GHCR version tag stay published for 30 days, so pinned installs and lockfiles keep working while people upgrade. Only the previous release gets that grace period.
 
@@ -16,8 +16,9 @@ npm versions older than 2.1.21 are deprecated and are not supported. No GHCR rel
 
 | Version | Deprecated on | Grace through | Notes |
 | --- | --- | --- | --- |
-| 3.5.9 | | | Current release. Lodestar. |
-| 3.5.8 | 2026-12-31 | 2027-01-29 | Previous release. Lodestar. |
+| 3.5.10 | | | Current release. Lodestar. |
+| 3.5.9 | 2027-01-01 | 2027-01-30 | Previous release. Lodestar. |
+| 3.5.8 | 2026-12-31 | 2027-01-29 | Lodestar. |
 | 3.5.7 | 2026-12-30 | 2027-01-28 | Lodestar. |
 | 3.5.6 | 2026-12-29 | 2027-01-27 | Lodestar. |
 | 3.5.5 | 2026-12-28 | 2027-01-26 | Lodestar. |
