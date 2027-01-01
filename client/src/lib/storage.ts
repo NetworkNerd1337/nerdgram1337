@@ -52,8 +52,8 @@ export function bytesText(bytes: number): string {
   if (bytes < 1024) return `${Math.max(0, Math.round(bytes))} ${bytes === 1 ? "byte" : "bytes"}`;
   let value = bytes / 1024;
   let unit = 0;
-  // 1023.95 would round to 1024.0, so it is already the next unit.
-  while (value >= 1023.95 && unit < UNITS.length - 1) {
+  // 1023.5 would round to 1024, so it is already the next unit.
+  while (value >= 1023.5 && unit < UNITS.length - 1) {
     value /= 1024;
     unit += 1;
   }
@@ -65,7 +65,9 @@ export function percentText(part: number, whole: number): string {
   const percent = (part / whole) * 100;
   if (percent < 0.1) return "under 0.1%";
   if (percent > 99.9 && part < whole) return "over 99.9%";
-  return `${percent < 10 ? percent.toFixed(1).replace(/\.0$/, "") : Math.round(percent)}%`;
+  // From 99, a whole number could say 100% of something that has other parts.
+  const fine = percent < 10 || (percent > 99 && percent < 100);
+  return `${fine ? percent.toFixed(1).replace(/\.0$/, "") : Math.round(percent)}%`;
 }
 
 export function countText(count: number, one: string, many = `${one}s`): string {
@@ -99,12 +101,29 @@ export function placeText(disk: DiskUse, docker: boolean): string {
   }
 }
 
+/** `placeText` inside a sentence. */
+export function placeInText(disk: DiskUse, docker: boolean): string {
+  const text = placeText(disk, docker);
+  return text.charAt(0).toLowerCase() + text.slice(1);
+}
+
+/** How the room on the disk compares with the sizes. A file system that compresses can use less. */
+export function onDiskText(library: StorageReport["library"]): string | null {
+  const { onDiskBytes, total } = library;
+  if (!onDiskBytes) return null;
+  const why = onDiskBytes >= total.bytes ? "a disk stores them in whole blocks" : "the file system stores some of them in less room";
+  return `The files take ${bytesText(onDiskBytes)} on it, because ${why}.`;
+}
+
 /** What someone should know about a disk of this kind, or null. */
 export function diskNote(disk: DiskUse, docker: boolean): string | null {
   const { place, name } = disk.fileSystem;
   if (place === "container") return "This folder is inside the container and is lost when the container is recreated. Mount a volume for the library.";
   if (place === "memory") return "This folder is in memory and is lost when the computer restarts.";
   if (/^(FAT|FAT32|exFAT)$/.test(name)) return `${name} does not support a library that several NerdGrams share. Use ext4, NTFS, or APFS for that.`;
+  if (place === "host") {
+    return `${docker ? "Docker" : "The virtual machine"} shares this folder from the host computer and does not say what it is stored on. It can be a network share.`;
+  }
   if (docker) return "These are the numbers the container sees. With Docker Desktop, a volume is on the disk of its virtual machine.";
   if (place === "network") return "These are the numbers the server gives this computer. They can be a quota instead of the whole disk.";
   return null;

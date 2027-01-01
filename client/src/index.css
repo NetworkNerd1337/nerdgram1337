@@ -15621,12 +15621,14 @@ button.ipplan-map-cell:focus-visible {
   --part: color-mix(in srgb, var(--accent) 72%, var(--bg-elevated));
 }
 [data-part="sync"] {
-  --part: color-mix(in srgb, var(--accent) 52%, var(--bg-elevated));
+  --part: color-mix(in srgb, var(--accent) 50%, var(--bg-elevated));
 }
 [data-part="previews"] {
-  --part: color-mix(in srgb, var(--accent) 38%, var(--ink-soft));
+  --part: color-mix(in srgb, var(--accent) 32%, var(--bg-elevated));
 }
-[data-part="settings"],
+[data-part="settings"] {
+  --part: var(--ink-soft);
+}
 [data-part="kept"] {
   --part: color-mix(in srgb, var(--ink-soft) 65%, var(--bg-elevated));
 }
@@ -15730,8 +15732,6 @@ button.ipplan-map-cell:focus-visible {
   border: 1px solid var(--line);
   border-radius: var(--radius);
   background: var(--bg-elevated);
-}
-.storage-card {
   grid-column: 1 / -1;
 }
 /* Git sync and the card after it, Backups, share a row. Without Git sync, Backups fills it. */
@@ -15881,8 +15881,21 @@ button.ipplan-map-cell:focus-visible {
 .storage-table tr[data-active] {
   background: var(--bg-muted);
 }
+/* A name that wraps on a phone lines up with its first line, not with the color beside it. */
+.storage-table tbody th {
+  padding-left: 1.75rem;
+}
 .storage-table .storage-swatch {
-  margin-right: 0.55rem;
+  margin: 0 0.55rem 0 -1.25rem;
+}
+@media (max-width: 30rem) {
+  .storage-table th,
+  .storage-table td {
+    padding-inline: 0.35rem;
+  }
+  .storage-table tbody th {
+    padding-left: 1.5rem;
+  }
 }
 .storage-tasks {
   display: grid;
@@ -15934,8 +15947,9 @@ button.ipplan-map-cell:focus-visible {
   opacity: 0.45;
   cursor: not-allowed;
 }
+/* It stays in the page while it is empty, so a screen reader hears the result. This takes back the gap of the card. */
 .storage-result:empty {
-  display: none;
+  margin-top: -0.9rem;
 }
 .storage-result {
   color: var(--ok);

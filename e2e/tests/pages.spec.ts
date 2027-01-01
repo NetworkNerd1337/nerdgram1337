@@ -447,7 +447,9 @@ test.describe("trusted servers in a container that does not say how it is publis
 });
 
 test("P24 the bar at the bottom of the sidebar opens Storage, which shows the disk and each document type, and it fits a phone", async ({ page, app }) => {
-  await app.write("Edge.cablemap.json", JSON.stringify({ version: 1, name: "Edge", rows: [] }));
+  await app.write("Edge.cablemap.json", JSON.stringify({ version: 1, name: "Edge", rows: [] }) + " ".repeat(9000));
+  // The longest name with the longest share, for the phone below.
+  await app.write("WAN.circuits.json", "{}");
   await page.goto("/");
   await page.getByRole("link", { name: /^Storage: library .* free/ }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Storage" })).toBeVisible();
@@ -465,6 +467,8 @@ test("P24 the bar at the bottom of the sidebar opens Storage, which shows the di
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/storage");
   await expect(library).toBeVisible();
+  const overflow = await library.getByRole("table").evaluateAll((tables) => tables.map((table) => table.getBoundingClientRect().width - table.parentElement!.clientWidth));
+  expect(Math.max(...overflow)).toBeLessThanOrEqual(1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 });
 
