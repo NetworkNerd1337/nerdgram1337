@@ -8,6 +8,7 @@ Stop the app before you replace it.
 
 - [Site packages and older releases](#site-packages-and-older-releases)
 - [Actual times in runbooks and older releases](#actual-times-in-runbooks-and-older-releases)
+- [Upgrading to 3.5.10 Lodestar](#upgrading-to-3510-lodestar)
 - [Upgrading to 3.5.9 Lodestar](#upgrading-to-359-lodestar)
 - [Upgrading to 3.5.8 Lodestar](#upgrading-to-358-lodestar)
 - [Upgrading to 3.5.7 Lodestar](#upgrading-to-357-lodestar)
@@ -56,6 +57,18 @@ From 3.5.9, change runbooks can [record a run](features.md#run-a-change): an act
 Before anyone runs a change, upgrade every NerdGram that shares the data folder or the Git sync repository. If an older one has already saved the runbook, restore the version before that from **History**.
 
 Nothing is migrated. A runbook from an older release opens as it was, with the two new step columns hidden.
+
+## Upgrading to 3.5.10 Lodestar
+
+3.5.10 Lodestar shipped on 2027-01-01. It is a maintenance release on the 3.5 line, after 3.5.9. It adds the [Storage](features.md#storage) page, a saved port in [Address and port](configuration.md#address-and-port), and, in Docker, Git sync sign-in, [HTTPS](https.md#docker), and [trusted servers](https.md#trust-another-server) in the browser. Diagrams, cable maps, and the other tool files stay where they are, and nothing is migrated. From 3.5.8 or earlier, read [Upgrading to 3.5.9 Lodestar](#upgrading-to-359-lodestar) too.
+
+- **Docker on `127.0.0.1`.** To use those three in the browser, add `NERDGRAM_LOOPBACK_PUBLISH: "1"` under `environment` in your own `compose.yaml`. Leave it out when other computers can open the port. See [Sign in with a browser in Docker](github-sync.md#sign-in-with-a-browser-in-docker).
+- **Reverse proxy.** A proxy on the NerdGram machine that forwards to its network address, not to `127.0.0.1`, has to send `X-Forwarded-For`. Without it, people who come through the proxy could change HTTPS and trusted servers. See [Reverse proxies](https.md#reverse-proxies).
+- **Git sync on a network.** If Git sync is on and other computers can open NerdGram, the sidebar and **Settings** now warn about it. Git sync keeps running. See [When NerdGram is open to a network](github-sync.md#when-nerdgram-is-open-to-a-network).
+- **Names in Settings.** **Host** is now **Address and port**, **HTTPS** is **HTTPS for NerdGram**, and **Trusted servers** is **Servers NerdGram trusts**. Links to a card still work.
+- **Export file names.** Files exported or shared from the browser keep the spaces in the document name. Before, diagram exports used underscores. Check a script that looks for the old names.
+- **CLI.** Install the CLI again after you upgrade the server: `npm install -g nerdgram1337`. Existing commands and `/api/v1` routes work as before.
+- **Support.** 3.5.9 is deprecated on 2027-01-01, with grace through 2027-01-30. See [Supported versions](releases.md#supported-versions).
 
 ## Upgrading to 3.5.9 Lodestar
 
@@ -387,7 +400,7 @@ npm run build
 
 ## In-app updates
 
-The running version is the **About** button in the top-right header, and **About NerdGram1337** in the command palette. Both show the version and its code name, for example `v3.5.9 Lodestar`. The header button puts that string in its tooltip. The dialog also shows how this copy was installed, the Mermaid engine version when the build recorded one, the commit when one is known, and links to the author, the issues page, the README, and the license.
+The running version is the **About** button in the top-right header, and **About NerdGram1337** in the command palette. Both show the version and its code name, for example `v3.5.10 Lodestar`. The header button puts that string in its tooltip. The dialog also shows how this copy was installed, the Mermaid engine version when the build recorded one, the commit when one is known, and links to the author, the issues page, the README, and the license.
 
 `GET /api/version` returns `name`, `version`, `codename`, `commit`, and `installKind`.
 

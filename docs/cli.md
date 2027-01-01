@@ -57,7 +57,7 @@ The `cli/` directory is what gets published. Its `prepack` script bundles that p
 
 - **Server.** `--url` wins, then `NERDGRAM_URL`. With neither, `nerdgram` uses `http://127.0.0.1` and the `PORT` environment variable, then the port saved in Settings, then `8787`.
 - **Token.** `NERDGRAM_TOKEN` is an automation token from Settings. `--token` overrides it.
-- **Version.** `nerdgram --version` prints `nerdgram` and the version with its code name, such as `nerdgram v3.5.9 Lodestar`, then exits.
+- **Version.** `nerdgram --version` prints `nerdgram` and the version with its code name, such as `nerdgram v3.5.10 Lodestar`, then exits.
 
 `nerdgram doctor` prints the data-folder report for this computer. It exits 0 when that folder is fine, 1 for a warning, and 2 when the folder is not writable.
 

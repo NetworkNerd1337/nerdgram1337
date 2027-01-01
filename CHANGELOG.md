@@ -6,6 +6,10 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 
 ## Unreleased
 
+_No unreleased items._
+
+## 3.5.10 "Lodestar" - 2027-01-01
+
 - **Upgrade:** In Docker published on `127.0.0.1`, add `NERDGRAM_LOOPBACK_PUBLISH: "1"` under `environment` in your own `compose.yaml` to sign in to Git sync, and change HTTPS and the trusted servers, in the browser. Leave it out when other computers can open the port. See [Sign in with a browser in Docker](docs/github-sync.md#sign-in-with-a-browser-in-docker). (#1117, #1130, #1131)
 - **Upgrade:** A reverse proxy on the NerdGram machine that forwards to its network address, not to `127.0.0.1`, has to send `X-Forwarded-For`, or people who come through it could change HTTPS and trusted servers. See [Reverse proxies](docs/https.md#reverse-proxies). (#1132)
 - **Added:** Git sync sign-in works in **Settings** for Docker published on `127.0.0.1`, as it does with Node.js. `compose.yaml` and the `docker run` commands turn it on with `NERDGRAM_LOOPBACK_PUBLISH`. It is off when `NERDGRAM_ALLOWED_HOSTS` is set, and it does not cover tokens or backup folders. Without it, **Settings** says how to add it. (#1117)

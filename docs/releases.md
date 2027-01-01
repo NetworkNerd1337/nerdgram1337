@@ -18,7 +18,7 @@ Releases are semantic versions: `vX.Y.Z`, three numbers with no prerelease suffi
 
 Releases are semantic versions: `vX.Y.Z`, three numbers with no prerelease suffix. `X` is the major line, `Y` is the maintenance line, and `Z` is the patch. The root `package.json` `version` is the version of the tree you have. A GitHub Release and its git tag use the same numbers with a leading `v`.
 
-This tree is v3.5.9, code name Lodestar. v1.0.5 was the first release, code name Atlas, and v1.0.6 was the patch after it. Each published tag has a GitHub Release, listed on the [Releases page](https://github.com/NetworkNerd1337/NerdGram1337/releases). GHCR has `v3.5.9`, `:latest`, and the tags of earlier releases. The image for this tree is `ghcr.io/networknerd1337/nerdgram1337:v3.5.9`. Support and the grace period are in [Supported versions](#supported-versions).
+This tree is v3.5.10, code name Lodestar. v1.0.5 was the first release, code name Atlas, and v1.0.6 was the patch after it. Each published tag has a GitHub Release, listed on the [Releases page](https://github.com/NetworkNerd1337/NerdGram1337/releases). GHCR has `v3.5.10`, `:latest`, and the tags of earlier releases. The image for this tree is `ghcr.io/networknerd1337/nerdgram1337:v3.5.10`. Support and the grace period are in [Supported versions](#supported-versions).
 
 ## Version numbers and code names
 
@@ -53,7 +53,7 @@ A code name belongs to a milestone. Each key in the map is the version where a n
 | 3.3 and 3.4 | skipped, no release | |
 | 3.5.y | Lodestar | 3.5.0 |
 
-This tree is v3.5.9, code name Lodestar. 3.6 has no name yet.
+This tree is v3.5.10, code name Lodestar. 3.6 has no name yet.
 
 Some milestones had no tag of their own:
 
@@ -78,7 +78,7 @@ The `codenames` map in the root `package.json` is the source of truth. The key i
 
 Support covers the life of a major.minor line. Every 3.5.x release is supported until the next minor or major release, for example 3.6.0 or 4.0.0. After that release, 3.5.x gets no support and no fixes. Versions below 3.5 are not supported: 3.5.0 ended support for the 3.2 line, and there were no 3.1, 3.3, or 3.4 releases.
 
-Within a line, only the newest release is published, and security fixes land there. That release is 3.5.9. 3.5.9 is published to npm, Docker and GHCR, and the GitHub Release. Pull `ghcr.io/networknerd1337/nerdgram1337:latest` for this release. 3.5.8 is the previous release.
+Within a line, only the newest release is published, and security fixes land there. That release is 3.5.10. 3.5.10 is published to npm, Docker and GHCR, and the GitHub Release. Pull `ghcr.io/networknerd1337/nerdgram1337:latest` for this release. 3.5.9 is the previous release.
 
 When a milestone release is published, the previous release is deprecated immediately and loses support that same day. `npm deprecate` marks it with an "upgrade to latest" message. Its npm version and GHCR version tag stay published for 30 days, so pinned installs and lockfiles keep working while people upgrade. Only the previous release gets that grace period.
 
@@ -90,8 +90,9 @@ npm versions older than 2.1.21 are deprecated and are not supported. No GHCR rel
 
 | Version | Deprecated on | Grace through | Notes |
 | --- | --- | --- | --- |
-| 3.5.9 | | | Current release. Lodestar maintenance release. |
-| 3.5.8 | 2026-12-31 | 2027-01-29 | Previous release. Lodestar maintenance release. |
+| 3.5.10 | | | Current release. Lodestar maintenance release. |
+| 3.5.9 | 2027-01-01 | 2027-01-30 | Previous release. Lodestar maintenance release. |
+| 3.5.8 | 2026-12-31 | 2027-01-29 | Lodestar maintenance release. |
 | 3.5.7 | 2026-12-30 | 2027-01-28 | Lodestar maintenance release. |
 | 3.5.6 | 2026-12-29 | 2027-01-27 | Lodestar maintenance release. |
 | 3.5.5 | 2026-12-28 | 2027-01-26 | Lodestar maintenance release. |
@@ -145,13 +146,13 @@ npm versions older than 2.1.21 are deprecated and are not supported. No GHCR rel
 
 ## Pin a version or move to another
 
-Install examples and `compose.yaml` use `:latest`. GHCR also keeps the tag for this tree, `v3.5.9`, and still has the tags of earlier releases. How long an older tag is kept is in [Supported versions](#supported-versions).
+Install examples and `compose.yaml` use `:latest`. GHCR also keeps the tag for this tree, `v3.5.10`, and still has the tags of earlier releases. How long an older tag is kept is in [Supported versions](#supported-versions).
 
 Git and ZIP examples in this section still write the tag as `vX.Y.Z`. Those Git tags stay. Substitute the release you want for a git or ZIP checkout. `:latest` is not a version. It is the newest full release the image workflow has pushed. A cached `:latest` moves only after a pull.
 
 **Docker, stay on one release.** Pin `:vX.Y.Z` instead of `:latest`. [Pin a version](upgrading.md#pin-a-version) has the example and the two cases: a shared folder where every instance should run the same version, and choosing when an upgrade happens. Recreate the container on the same `nerdgram-data` volume when you change tags. The steps are [Update a Docker install](upgrading.md#update-a-docker-install).
 
-GHCR has `v3.5.9`, `:latest`, and the tags of earlier releases. The workflow also pushes `sha-<commit>` for each build, and older `sha-` tags are there too. Only the previous release's tag is kept on purpose, through its 30-day grace. An older tag can be removed after that, so do not pin one.
+GHCR has `v3.5.10`, `:latest`, and the tags of earlier releases. The workflow also pushes `sha-<commit>` for each build, and older `sha-` tags are there too. Only the previous release's tag is kept on purpose, through its 30-day grace. An older tag can be removed after that, so do not pin one.
 
 **Docker, take each full release.** `compose.yaml` as shipped uses `ghcr.io/networknerd1337/nerdgram1337:latest`. When a new full release is published, `docker compose pull` moves that tag, and you recreate the container on the same volume. `:latest` follows full releases. It is not a prerelease. Do not pin an image tag older than the previous release. Only that release's tag is kept on purpose, for 30 days.
 
@@ -192,7 +193,7 @@ Those notes are on `main` as soon as the pull request merges. Anyone who runs Ne
 
 The version bump, the code name, the git tag, the npm publish, and the GHCR image happen only at a milestone release. That path is [Cutting a release](#cutting-a-release). The repository variable `NPM_PUBLISH_ENABLED` gates the npm job. It is set to `true`. Unset it to skip npm. The tag still creates the GitHub Release and the GHCR image.
 
-When that milestone is published, the previous release is deprecated immediately and loses support that same day. Dates and the 30-day grace are in the [grace-period table](#grace-period). `npm deprecate` marks that npm release with an "upgrade to latest" message. 3.5.8 is the previous release.
+When that milestone is published, the previous release is deprecated immediately and loses support that same day. Dates and the 30-day grace are in the [grace-period table](#grace-period). `npm deprecate` marks that npm release with an "upgrade to latest" message. 3.5.9 is the previous release.
 
 Every release from 2.1.25 on is published to npm. 2.1.22, 2.1.23, and 2.1.24 were Docker and GHCR only and were never published to npm. 3.1.0, 3.1.5, and 3.2.0 were not published on their own.
 

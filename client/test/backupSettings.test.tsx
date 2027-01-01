@@ -28,7 +28,7 @@ const entry = (day: number, extra: Partial<BackupEntry> = {}): BackupEntry => ({
   sizeBytes: 2048,
   own: true,
   beforeRestore: false,
-  manifest: { createdAt: "", version: "3.5.9", instanceName: "", documents: 12, files: 30 },
+  manifest: { createdAt: "", version: "3.5.10", instanceName: "", documents: 12, files: 30 },
   ...extra,
 });
 const base: BackupStatus = { folder: "/mnt/nas", folderSource: "saved", every: "daily", keep: 14, running: false, last: null, nextAt: null, folderError: null, backups: [] };
