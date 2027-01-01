@@ -25,7 +25,7 @@ vi.mock("../src/components/CommandPalette", () => ({ CommandsButton: () => null 
 vi.mock("../src/components/WorkspaceSidebar", () => ({ WorkspaceSidebar: () => null }));
 
 import { StorageMeter } from "../src/components/StorageMeter";
-import { bytesText, diskLevel, diskNote, documentType, percentText } from "../src/lib/storage";
+import { bytesText, diskLevel, diskNote, documentType, percentText, placeInText } from "../src/lib/storage";
 import { loadStorage, resetStorageForTests } from "../src/lib/storageReport";
 import { StoragePage } from "../src/pages/StoragePage";
 
@@ -73,6 +73,18 @@ describe("storage text", () => {
     ]);
     expect(documentType("a/DC1.racks.json")).toEqual({ id: "racks", label: "Rack elevation" });
     expect(documentType("a/Core.mmd").label).toBe("Diagram");
+  });
+
+  it("never rounds up to a unit or a share that is not there", () => {
+    expect([1023.4, 1023.7, 1023.96].map((kb) => bytesText(kb * 1024))).toEqual(["1023 KB", "1 MB", "1 MB"]);
+    expect([percentText(996, 1000), percentText(4, 1000), percentText(986, 1000), percentText(7, 7)]).toEqual(["99.6%", "0.4%", "99%", "100%"]);
+  });
+
+  it("says that a folder from the host can be a network share, because Docker hides what it is", () => {
+    const host = disk({ type: "fakeowner", name: "Docker Desktop file sharing", place: "host" });
+    expect(diskNote(host, true)).toBe("Docker shares this folder from the host computer and does not say what it is stored on. It can be a network share.");
+    expect(diskNote(host, false)).toContain("The virtual machine shares this folder");
+    expect(placeInText(disk(), true)).toBe("disk of the Docker host");
   });
 
   it("warns about a disk that is nearly full or cannot be kept", () => {
@@ -139,6 +151,21 @@ describe("Storage page and meter", () => {
     expect(card("sync")).toBeNull();
     expect(card("backups")!.textContent).toContain("Set up backups");
     expect(card("largest")!.querySelector("a")!.getAttribute("href")).toBe("/edit/Sites/Core.mmd");
+  });
+
+  it("says why the files take more or less room than their sizes, and leaves the line out for an empty library", async () => {
+    const value = report();
+    await open(value);
+    expect(card("library")!.textContent).toContain("take 24 KB on it, because a disk stores them in whole blocks");
+    const show = async (library: Partial<StorageReport["library"]>) => {
+      calls.storage.mockResolvedValue({ ...value, library: { ...value.library, ...library } });
+      await act(async () => loadStorage(true));
+    };
+    await show({ onDiskBytes: 4096 });
+    expect(card("library")!.textContent).toContain("take 4 KB on it, because the file system stores some of them in less room");
+    await show({ total: none, onDiskBytes: 0, largest: [{ path: "Empty.mmd", bytes: 0 }] });
+    expect(card("library")!.textContent).not.toMatch(/of the disk|on it/);
+    expect(card("largest")).toBeNull();
   });
 
   it("names a network share, and shows the Git sync repository when sync is on", async () => {

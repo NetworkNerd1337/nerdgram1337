@@ -1520,7 +1520,7 @@ The server keeps a lock time as an ISO timestamp in `acquiredAt`, and the editor
 
 ## Storage
 
-The thin bar at the bottom of the sidebar shows how large the library is and how much room its disk has left. Each document type has its own color in it, and gray is what NerdGram keeps. When the disk is 90% used it says **Nearly full**, and under 200 MB free it says **Low on space**.
+The thin bar at the bottom of the sidebar shows how large the library is and how much room its disk has left. Each document type has its own color in it, and gray is what NerdGram keeps. When the disk is 90% used it says **Nearly full**, under 200 MB free it says **Low on space**, and under 20 MB free it says **Out of space**.
 
 Select it to open **Storage** (`/storage`). It is also in Commands, and in **Settings** under **Data folder**. The numbers are read when a page with the sidebar opens and when the library changes. There is no timer. When measuring is slow, as it can be for a large library on a network share, the last answer is kept for up to five minutes. **Measure again** always reads the folder.
 
@@ -1528,13 +1528,13 @@ Select it to open **Storage** (`/storage`). It is also in Commands, and in **Set
 
 - **The disk** is the disk that holds the library folder: its size, what is used, and what is free, with this library as one part of it. **Kept back by the system** is room that is free but that NerdGram may not use.
 - **The file system** is named beside it, such as ext4, APFS, NTFS, or SMB. A network share says so and names the server and the share. A user name or password in the mount is never shown. For a mapped Windows drive the name is **Network drive**, because Windows does not say which protocol it uses. For a share, the numbers are the ones the server gives this computer, which can be a quota.
-- **In Docker**, the numbers are what the container sees. A folder mounted from the computer shows that computer's disk. With Docker Desktop, a volume is on the disk of its virtual machine. A folder inside the container is named as one that is lost with it.
+- **In Docker**, the numbers are what the container sees. A folder mounted from the computer shows the disk that the folder is on. Docker Desktop does not say what kind of disk that is, so an SMB share that the computer is connected to shows as **Docker Desktop file sharing**, not as SMB. A volume that Docker itself connects to the share, of type `cifs`, shows as SMB. With Docker Desktop, any other volume is on the disk of its virtual machine. A folder inside the container is named as one that is lost with it.
 - **This library** counts the files in the library folder. **Your documents by type** has each document type with its number of files, size, and share. **Data beside diagrams** is the file a generated diagram was made from. **What NerdGram keeps for them** is version history, Trash, cached previews, the Git sync copy, and settings and templates.
 - **Git sync repository** is there only while Git sync is on. It splits the copy on this computer into files and Git history. **Size on GitHub** is asked from GitHub when the page opens. GitHub works it out now and then, so it can be old. Another Git server does not report a size.
 - **Backups** adds up the backups in the backup folder, and says when they are on the same disk as the library.
 - **Largest documents** opens the largest files in their editor.
 
-Sizes are file sizes, and 1 KB is 1,024 bytes. A disk stores files in whole blocks, so many small files take more room than their sizes add up to. Links are not followed. Hidden folders that NerdGram did not make, such as the snapshots on a NAS, are not counted as the library.
+Sizes are file sizes, and 1 KB is 1,024 bytes. A disk stores files in whole blocks, so many small files take more room than their sizes add up to. The extra room is part of **Everything else** in the bar of the disk. On a file system that compresses, the files can take less. Links are not followed. Hidden folders that NerdGram did not make, such as the snapshots on a NAS, are not counted as the library.
 
 ### Clean up
 

@@ -26,7 +26,9 @@ import {
   documentType,
   keptParts,
   LEVEL_TEXT,
+  onDiskText,
   percentText,
+  placeInText,
   placeText,
   sumBytes,
   type StoragePart,
@@ -161,6 +163,8 @@ function Breakdown({ title, parts, empty }: { title: string; parts: readonly Sto
 
 function LibrarySection({ report }: { report: StorageReport }) {
   const { library, disk } = report;
+  const share = disk.space && library.total.bytes > 0 ? `The library is ${percentText(library.total.bytes, disk.space.totalBytes)} of the disk.` : null;
+  const about = [share, onDiskText(library)].filter(Boolean).join(" ");
   return (
     <section className="storage-card" aria-labelledby="storage-library" data-testid="storage-library">
       <div className="storage-card-head">
@@ -169,10 +173,7 @@ function LibrarySection({ report }: { report: StorageReport }) {
       <p className="storage-headline">
         <strong>{bytesText(library.total.bytes)}</strong> in {countText(library.total.files, "file")}
       </p>
-      <p className="storage-soft">
-        {disk.space ? `The library is ${percentText(library.total.bytes, disk.space.totalBytes)} of the disk. ` : ""}
-        {library.onDiskBytes ? `The files take ${bytesText(library.onDiskBytes)} on it, because a disk stores them in whole blocks.` : ""}
-      </p>
+      {about ? <p className="storage-soft">{about}</p> : null}
       <div className="storage-pair">
         <Breakdown title="Your documents by type" parts={documentParts(report)} empty="The library has no documents yet." />
         <Breakdown title="What NerdGram keeps for them" parts={keptParts(report)} empty="Nothing yet." />
@@ -190,7 +191,7 @@ function LibrarySection({ report }: { report: StorageReport }) {
 function OtherDisk({ disk, docker }: { disk: DiskUse; docker: boolean }) {
   return (
     <Fact label="Its disk">
-      {disk.fileSystem.name}, {placeText(disk, docker).toLowerCase()}
+      {disk.fileSystem.name}, {placeInText(disk, docker)}
       {disk.space ? `. ${bytesText(disk.space.freeBytes)} free of ${bytesText(disk.space.totalBytes)}` : ""}
     </Fact>
   );
@@ -442,8 +443,8 @@ function CleanUpSection({ report }: { report: StorageReport }) {
 }
 
 function LargestSection({ largest }: { largest: StorageReport["library"]["largest"] }) {
-  const top = largest[0]?.bytes ?? 0;
-  if (top === 0) return null;
+  const top = largest[0]?.bytes;
+  if (!top) return null;
   return (
     <section className="storage-card" aria-labelledby="storage-largest" data-testid="storage-largest">
       <div className="storage-card-head">
@@ -522,7 +523,7 @@ export function StoragePage() {
             {report.sync ? <SyncSection sync={report.sync} docker={report.docker} /> : null}
             <BackupSection backups={report.backups} docker={report.docker} />
             <CleanUpSection report={report} />
-            <LargestSection largest={report.library.largest} />
+            <LargestSection largest={report.library.largest.filter((file) => file.bytes > 0)} />
           </div>
         ) : null}
       </main>
