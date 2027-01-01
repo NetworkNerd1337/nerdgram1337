@@ -204,7 +204,13 @@ To renew, select **Replace certificate** and create a new request. Each request 
 
 ### In Docker, or with files
 
-Settings cannot make the request in Docker that is open to a network, when the `NERDGRAM_TLS_` variables name the files, or when a Node.js install keeps its settings inside the diagram folder. Make the key and the request with `openssl` instead. On Windows, use Git Bash or WSL. Change the names in the `CN` and `subjectAltName` lines first. The card has the same command with your names filled in: select **Have an authority sign one**, then **Open the guide**. When variables already name the files, select **How to make a signing request**.
+Settings cannot make the request in any of these cases:
+
+- Docker that is open to a network
+- the `NERDGRAM_TLS_` variables name the files
+- a Node.js install keeps its settings inside the diagram folder
+
+Make the key and the request with `openssl` instead. On Windows, use Git Bash or WSL. Change the names in the `CN` and `subjectAltName` lines first. The card has the same command with your names filled in: select **Have an authority sign one**, then **Open the guide**. When variables already name the files, select **How to make a signing request**.
 
 ```bash
 (

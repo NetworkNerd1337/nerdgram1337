@@ -69,9 +69,13 @@ The container runs as uid **1001**, gid **1001** (user `nerdgram`). A new named 
 sudo chown -R 1001:1001 /path/to/nerdgram-data
 ```
 
-If the directory is owned by root, the container stays up. The log says the data folder is not writable and names `chown` to `1001:1001`. `GET /api/health` is still ok, and its data report is degraded. Saves are refused. `nerdgram doctor` inside the container exits 2. Nothing is written into that mount. A shared sync folder can leave an empty or unreadable file. Startup still opens the app, copies that settings or history file under `/data/.meta/quarantine`, and shows the problem in the banner and in **Settings → Data folder**. `GET /api/doctor` is the same report.
+If the directory is owned by root, the container stays up but saves are refused, and nothing is written into that mount. The log says the data folder is not writable and names `chown` to `1001:1001`. `GET /api/health` is still ok, and its data report is degraded. `nerdgram doctor` inside the container exits 2.
 
-Share diagrams across machines with [Git sync](github-sync.md) instead. The instance id this process uses stays off the volume, at `/tmp/.nerdgram/instance.json`, unless `NERDGRAM_INSTANCE_FILE` is set. Docker also keeps a copy at `/data/.meta/instance.json` so recreating the only container keeps the name, Host, and id. Saving the name updates that copy. A second live container does not rewrite it. If that copy's id is already held, the new container takes its own id and keeps the saved name. An empty data directory is seeded once from the image's `diagrams/` folder.
+A shared sync folder can leave an empty or unreadable file. Startup still opens the app, copies that settings or history file under `/data/.meta/quarantine`, and shows the problem in the banner and in **Settings → Data folder**. `GET /api/doctor` is the same report.
+
+Share diagrams across machines with [Git sync](github-sync.md) instead. An empty data directory is seeded once from the image's `diagrams/` folder.
+
+The instance id this process uses stays off the volume, at `/tmp/.nerdgram/instance.json`, unless `NERDGRAM_INSTANCE_FILE` is set. Docker also keeps a copy at `/data/.meta/instance.json` so recreating the only container keeps the name, Host, and id. Saving the name updates that copy. A second live container does not rewrite it. If that copy's id is already held, the new container takes its own id and keeps the saved name.
 
 With `NERDGRAM_DATA_DIR=/data` the samples land at `/data/Welcome.mmd`, `/data/NetworkMap.mmd`, `/data/Examples/Sequence.mmd`, `/data/WAN.mmd`, and `/data/Sites/Atlanta.mmd`. The log says `Seeded empty data directory with the sample diagrams.` A directory that already has any entry is left alone.
 
@@ -156,7 +160,9 @@ environment:
   NERDGRAM_CORS_ORIGINS: "http://<lan-ip>:8787"
 ```
 
-The same two lines can live in `.env` next to `compose.yaml` when the compose file already interpolates them. The blocked-address page fills in the host and port from the request so those lines can be copied as they are. An MCP client uses this same publish and the same `NERDGRAM_ALLOWED_HOSTS` value. Create the automation token on the host with `docker exec nerdgram1337 nerdgram token create`. A client that does not send `Origin` does not need `NERDGRAM_CORS_ORIGINS`. The steps for each setup are [Use cases](mcp.md#use-cases). The image line stays `:latest`.
+The same two lines can live in `.env` next to `compose.yaml` when the compose file already interpolates them. The blocked-address page fills in the host and port from the request so those lines can be copied as they are. The image line stays `:latest`.
+
+An MCP client uses this same publish and the same `NERDGRAM_ALLOWED_HOSTS` value. Create the automation token on the host with `docker exec nerdgram1337 nerdgram token create`. A client that does not send `Origin` does not need `NERDGRAM_CORS_ORIGINS`. The steps for each setup are [Use cases](mcp.md#use-cases).
 
 There is no environment variable for the automation token. On Node.js, create it in Settings. In Docker, create it with `docker exec nerdgram1337 nerdgram token create`. It is stored as a hash under `/data`. MCP uses the same token. Do not put it in the compose file.
 
@@ -286,9 +292,16 @@ npm ci --prefix client
 
 `npm ci` installs exactly the versions in the lockfiles and does not change them. Client installs React, Vite, and mermaid.js into `client/node_modules/`. Server installs Express and the server toolchain into `server/node_modules/`. The two `node_modules` folders together are roughly 900 MB, and on a typical connection the commands take a couple of minutes. The server install also downloads Puppeteer's chrome-headless-shell (about 260 MB) into Puppeteer's cache at `~/.cache/puppeteer`, or into `PUPPETEER_CACHE_DIR` when that is set.
 
-`npm install -g nerdgram1337` downloads that same shell, because the CLI package depends on puppeteer. You will see two install reports, each with a line like `added N packages`. Depending on the npm version and config, an audit summary may follow that line, or it may not appear at all. If the server summary lists high-severity findings, including ones that come from puppeteer, that is expected and the install still succeeded. These commands do not start the app. Run them again after you update the code, delete a `node_modules` folder, or see a missing-package error. A finished install leaves `git status` clean.
+`npm install -g nerdgram1337` downloads that same shell, because the CLI package depends on puppeteer.
 
-npm 11 can warn that an install script is not covered by `allowScripts`. Puppeteer, installed under `server/` and by `npm install -g nerdgram1337`, uses its postinstall script to download Chrome. The warning means npm has not yet classified that script. Chrome still downloads, and offline PNG render still works, including when `PUPPETEER_CACHE_DIR` was empty before the install. The same note is in [the command-line tool](cli.md#install). If a later export or render says Chrome is missing, run `npx puppeteer browsers install` from `server/`. To let that script run on the next install, from `server/` run `npm install-scripts approve puppeteer` and then `npm install`.
+You will see two install reports, each with a line like `added N packages`. An audit summary may follow, depending on the npm version and config. If the server summary lists high-severity findings, including ones that come from puppeteer, that is expected and the install still succeeded. A finished install leaves `git status` clean.
+
+These commands do not start the app. Run them again after you update the code, delete a `node_modules` folder, or see a missing-package error.
+
+npm 11 can warn that an install script is not covered by `allowScripts`. Puppeteer, installed under `server/` and by `npm install -g nerdgram1337`, uses its postinstall script to download Chrome, and npm has not yet classified that script. Chrome still downloads, and offline PNG render still works, including when `PUPPETEER_CACHE_DIR` was empty before the install. The same note is in [the command-line tool](cli.md#install).
+
+- If a later export or render says Chrome is missing, run `npx puppeteer browsers install` from `server/`.
+- To let that script run on the next install, from `server/` run `npm install-scripts approve puppeteer` and then `npm install`.
 
 **5. Build, and start.** The build makes the static files. `npm start` then serves the UI and the API from one process.
 
@@ -378,7 +391,15 @@ Closing the terminal stops the app too. To start again, `cd` to the same root an
 
 **Unsupported.** A diagram folder in iCloud Drive, Dropbox, OneDrive, Google Drive, or any other cloud-synced or on-demand folder is not supported. Cloud-only placeholder files cannot be downloaded through a Docker bind mount, so reads fail. SMB and NFS shares are supported. Use a local folder or an SMB (Samba or Windows file share) or NFS share. The reason is in [Why cloud-synced folders are unsupported](troubleshooting.md#why-cloud-synced-folders-are-unsupported).
 
-Leave `HOST` unset unless another machine should call the API. Unset, the server listens on `127.0.0.1` and `::1`. The same default is in **Settings**, **Address and port**, where you can also save another port. `PORT` changes it for one start and wins over the saved one (`PORT=8790 npm start`; Command Prompt: `set PORT=8790` then `npm start`; PowerShell: `$env:PORT = "8790"`). During `npm run dev`, leave `PORT` unset, since the saved port is not used there, and leave the bind on loopback: the dev page proxies to `127.0.0.1:8787`. See [Configuration](configuration.md#configuration) for `HOST`, the saved address and port, `NODE_ENV`, and `NERDGRAM_DATA_DIR`.
+Leave `HOST` unset unless another machine should call the API. Unset, the server listens on `127.0.0.1` and `::1`. The same default is in **Settings**, **Address and port**, where you can also save another port.
+
+`PORT` changes the port for one start and wins over the saved one:
+
+- macOS or Linux: `PORT=8790 npm start`
+- Command Prompt: `set PORT=8790` then `npm start`
+- PowerShell: `$env:PORT = "8790"` then `npm start`
+
+During `npm run dev`, leave `PORT` unset, since the saved port is not used there, and leave the bind on loopback: the dev page proxies to `127.0.0.1:8787`. See [Configuration](configuration.md#configuration) for `HOST`, the saved address and port, `NODE_ENV`, and `NERDGRAM_DATA_DIR`.
 
 A git clone is updated with [Update a git clone](upgrading.md#update-a-git-clone). A ZIP copy is updated with [Update a ZIP copy](upgrading.md#update-a-zip-copy).
 

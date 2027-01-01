@@ -56,7 +56,14 @@ Yes. On Node.js, save a port in **Settings**, **Address and port**, or set `PORT
 
 ## Can I use HTTPS?
 
-Yes. It is optional. Add a certificate, its private key, and the CA certificate in Settings, HTTPS. From then on the web UI, the API, and MCP use HTTPS only. Without one, NerdGram uses plain HTTP. If you have no certificate, NerdGram can make a self-signed one, and each browser asks you to accept it. Or it can create a [signing request](https.md#have-an-authority-sign-one) for an authority and install the certificate that comes back. A guide also shows how to make one that devices trust, with macOS, Windows, or Linux. See [HTTPS](https.md).
+Yes. It is optional, and without it NerdGram uses plain HTTP. Once you add a certificate in Settings, HTTPS, the web UI, the API, and MCP use HTTPS only. You can:
+
+- add a certificate, its private key, and the CA certificate
+- let NerdGram make a self-signed one, which each browser asks you to accept
+- create a [signing request](https.md#have-an-authority-sign-one) for an authority and install the certificate that comes back
+- follow a guide to make one that devices trust, with macOS, Windows, or Linux
+
+See [HTTPS](https.md).
 
 ## How does NerdGram trust another server?
 

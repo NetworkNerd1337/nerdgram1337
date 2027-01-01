@@ -29,19 +29,43 @@ NerdGram1337 is a local, single-user personal tool.
 
 NerdGram1337 is a local, single-user personal tool. It has no accounts and no login, by design. Diagrams are plain `.mmd` files. An in-app login would not protect anything the operating system does not already protect. Your OS account and the permissions on the data directory are the access control. Automation tokens, described in [Automation API](api.md#automation-api), apply only to `/api/v1`. They do not cover the browser routes.
 
-The browser routes under `/api` have no token. That is on purpose: the page on this computer uses them. Creating, listing, and revoking an automation token, and the Git sync sign-in steps that save a client ID, start the device flow, sign in to another Git server, set the commit name, or disconnect, accept only a request from the machine that runs NerdGram. Disconnect stays on that list because it reads the stored token, revokes a GitHub grant, and deletes the token.
+The browser routes under `/api` have no token. That is on purpose: the page on this computer uses them. These accept only a request from the machine that runs NerdGram:
+
+- creating, listing, and revoking an automation token
+- the Git sync sign-in steps, which save a client ID, start the device flow, sign in to another Git server, set the commit name, or disconnect
+
+Disconnect stays on that list because it reads the stored token, revokes a GitHub grant, and deletes the token.
 
 Creating the repository does not take or return a credential. A browser that is not on this machine can create or choose the first private repository, or reconnect the repository already configured, without changing its visibility. A different owner or name, or `private: false`, is **403** with code `local_only`. `nerdgram sync connect --public` is how a public repository is chosen, from the NerdGram machine.
 
-That check starts with the socket address, so a different case or a trailing slash does not skip it, and a `Host: 127.0.0.1` header from another machine does not pass. A reverse proxy on this machine connects from loopback for everyone it serves, so a request with forwarding headers, or with a `Host` or `Origin` that names another address, is not local either. What a proxy has to send is in [Reverse proxies](https.md#reverse-proxies). `GET /api/version` includes `isLocalPeer` for that same check. It is a boolean and it carries no secret. Settings hides the sign-in, disconnect, and token buttons when it is false.
+That check starts with the socket address, so a different case or a trailing slash does not skip it, and a `Host: 127.0.0.1` header from another machine does not pass.
+
+A reverse proxy on this machine connects from loopback for everyone it serves, so a request with forwarding headers, or with a `Host` or `Origin` that names another address, is not local either. What a proxy has to send is in [Reverse proxies](https.md#reverse-proxies).
+
+`GET /api/version` includes `isLocalPeer` for that same check. It is a boolean and it carries no secret. Settings hides the sign-in, disconnect, and token buttons when it is false.
 
 `GET /api/sync/status` and the shorter `GET /api/sync/summary` stay readable. Neither one includes the access token. A browser on another machine can pull and turn automatic pull and open file warnings on or off, as it can save a diagram. `GET /api/sync/status` does not include the access token. A remote caller does not receive the device user code. A program on this machine that connects to `127.0.0.1` can still create a token.
 
-**Node.js on a network address.** HTTPS and trusted servers can also be changed from this computer when it opens NerdGram by its own network address. The request counts only when the socket's two ends are the same address, the `Host` and `Origin` are that address and port, no forwarding header is there, and `NERDGRAM_CORS_ORIGINS` names no address on another port. Another computer cannot connect from this computer's address and get an answer. A program on this computer can, as it can on `127.0.0.1`, so a proxy or tunnel here that hides itself, and rewrites `Host`, still looks local. See [Reverse proxies](https.md#reverse-proxies). Tokens, the Git sync steps, and backup folders do not use this rule, and neither does a container.
+**Node.js on a network address.** HTTPS and trusted servers can also be changed from this computer when it opens NerdGram by its own network address. The request counts only when all of these are true:
 
-**Docker published on `127.0.0.1`.** Docker passes each request on from its own address, so the socket address cannot show that the browser is on this computer. `NERDGRAM_LOOPBACK_PUBLISH=1` says that the port is published on the host's loopback only, and `compose.yaml` sets it. The Git sync steps, [HTTPS](https.md#docker), and [trusted servers](https.md#trust-another-server) then also accept a request whose `Host` and `Origin` are loopback names and that has no forwarding header. `isSyncLocal` in `GET /api/version` is the answer for the Git sync steps, and `local` in `GET /api/https` and `GET /api/trusted-servers` is the answer for those. Tokens and backup folders do not use it, and stay closed to a browser in Docker. It is ignored outside a container and when `NERDGRAM_ALLOWED_HOSTS` is set.
+- the socket's two ends are the same address
+- the `Host` and `Origin` are that address and port
+- no forwarding header is there
+- `NERDGRAM_CORS_ORIGINS` names no address on another port
 
-The container cannot check how its port is published. If the setting stays on while the port is open to a network, another computer can send a false `Host: 127.0.0.1` header, sign the library in to its own Git server, disconnect yours, replace or turn off HTTPS, or add a CA to the trusted servers. A CA added that way lets its owner pose as your Git server and read the token NerdGram sends. Remove the setting before you publish any other address. Another container that can reach this one on a Docker network is in the same position.
+Another computer cannot connect from this computer's address and get an answer. A program on this computer can, as it can on `127.0.0.1`, so a proxy or tunnel here that hides itself, and rewrites `Host`, still looks local. See [Reverse proxies](https.md#reverse-proxies). Tokens, the Git sync steps, and backup folders do not use this rule, and neither does a container.
+
+**Docker published on `127.0.0.1`.** Docker passes each request on from its own address, so the socket address cannot show that the browser is on this computer. `NERDGRAM_LOOPBACK_PUBLISH=1` says that the port is published on the host's loopback only, and `compose.yaml` sets it. It is ignored outside a container and when `NERDGRAM_ALLOWED_HOSTS` is set.
+
+The Git sync steps, [HTTPS](https.md#docker), and [trusted servers](https.md#trust-another-server) then also accept a request whose `Host` and `Origin` are loopback names and that has no forwarding header. `isSyncLocal` in `GET /api/version` is the answer for the Git sync steps, and `local` in `GET /api/https` and `GET /api/trusted-servers` is the answer for those. Tokens and backup folders do not use it, and stay closed to a browser in Docker.
+
+The container cannot check how its port is published, so remove the setting before you publish any other address. If it stays on while the port is open to a network, another computer can send a false `Host: 127.0.0.1` header and then:
+
+- sign the library in to its own Git server, or disconnect yours
+- replace or turn off HTTPS
+- add a CA to the trusted servers, which lets its owner pose as your Git server and read the token NerdGram sends
+
+Another container that can reach this one on a Docker network is in the same position.
 
 While Git sync is connected and other computers can open NerdGram, the sidebar and **Settings** say so. Git sync keeps running. What counts as open, and what a container cannot detect, is in [When NerdGram is open to a network](github-sync.md#when-nerdgram-is-open-to-a-network).
 
@@ -53,7 +77,9 @@ NerdGram was built for one person on one machine. It was not designed as a clien
 
 ### What the process binds to
 
-With `HOST` unset and no non-default Host setting saved, the API listens on `127.0.0.1` and then `::1` on the same port. If `::1` is unavailable, IPv4 loopback still serves, and the log says to use `http://127.0.0.1:<port>` when `localhost` does not open. Vite's dev server listens on `localhost` only. `HOST`, when set, wins over the Host saved in the instance config, and the settings page shows that override. A saved `127.0.0.1` is the default pair, not IPv4-only. A saved machine IP listens on that address only. `0.0.0.0` and `::` listen on every interface of that family.
+With `HOST` unset and no non-default Host setting saved, the API listens on `127.0.0.1` and then `::1` on the same port. If `::1` is unavailable, IPv4 loopback still serves, and the log says to use `http://127.0.0.1:<port>` when `localhost` does not open. Vite's dev server listens on `localhost` only.
+
+`HOST`, when set, wins over the Host saved in the instance config, and the settings page shows that override. A saved `127.0.0.1` is the default pair, not IPv4-only. A saved machine IP listens on that address only. `0.0.0.0` and `::` listen on every interface of that family.
 
 The log then notes that the bind is not loopback, that `/api` has no authentication, and that anyone who can reach the port can change your diagrams. That note is expected. It is there so you know what you opened.
 
@@ -63,7 +89,9 @@ The image sets `HOST=0.0.0.0` so Docker can publish the port. Publish `127.0.0.1
 
 Traffic is plain HTTP by default, which stays on this computer with the loopback bind. On a network, add a certificate and NerdGram uses HTTPS only, on the same port. A certificate that cannot be used stops startup instead of falling back to clear text. The private key is never logged or returned. In Docker a certificate from Settings, with its key, is on the data volume under `.meta/https`, readable only by the container's user. See [HTTPS](https.md).
 
-NerdGram checks the certificate of every server it connects to, and has no setting that turns that off. [Trusted servers](https.md#trust-another-server) adds to the public authorities. Only the NerdGram machine can change the list, which includes a browser at a container published on `127.0.0.1` with `NERDGRAM_LOOPBACK_PUBLISH`. A CA in it can vouch for any server, so NerdGram shows the fingerprint and says so before it is added. In Docker the list is in the data folder, so anyone who can write to that folder can change it.
+NerdGram checks the certificate of every server it connects to, and has no setting that turns that off. [Trusted servers](https.md#trust-another-server) adds to the public authorities. A CA in it can vouch for any server, so NerdGram shows the fingerprint and says so before it is added.
+
+Only the NerdGram machine can change the list, which includes a browser at a container published on `127.0.0.1` with `NERDGRAM_LOOPBACK_PUBLISH`. In Docker the list is in the data folder, so anyone who can write to that folder can change it.
 
 ### Checks on every request
 
@@ -143,7 +171,9 @@ Host and Origin for `/mcp` use the same checks as `/api/v1`, on every method, in
 
 ### Files
 
-Paths stay inside the data directory. The server rejects null bytes, hidden paths such as `.meta`, and any path that escapes that directory. Diagram writes must be `.mmd` files. A `click` link is checked with that same rule: `nerdgram:` and relative `.mmd` paths cannot leave the data directory, and `javascript:` is not opened. A certificate added in Settings is kept outside the data directory, readable only by the account that runs NerdGram, and can only be added, replaced, or removed on the NerdGram machine. Editor locks only keep two windows from writing the same diagram.
+Paths stay inside the data directory. The server rejects null bytes, hidden paths such as `.meta`, and any path that escapes that directory. Diagram writes must be `.mmd` files. A `click` link is checked with that same rule: `nerdgram:` and relative `.mmd` paths cannot leave the data directory, and `javascript:` is not opened.
+
+A certificate added in Settings is kept outside the data directory, readable only by the account that runs NerdGram, and can only be added, replaced, or removed on the NerdGram machine. Editor locks only keep two windows from writing the same diagram.
 
 ### GitHub and updates
 
@@ -157,9 +187,17 @@ The sync token is stored as described in [Token storage](github-sync.md#token-st
 
 Actions in `.github/workflows` are pinned to a full commit SHA, with the version in a comment on the same line. `node scripts/check-supply-chain.mjs` fails CI when a `uses:` line is not a 40-character SHA, when any `package.json` adds a `preinstall`, `install`, or `postinstall` script, and when a direct dependency is not on `scripts/allowed-dependencies.json` or its license is not permissive. The allowed stack is [Technology stack](developing.md#technology-stack). Checkout steps set `persist-credentials: false` because no job pushes with the checkout token. Each workflow starts at `contents: read`.
 
-The release job raises `contents: write` to publish the GitHub Release. The npm job raises `id-token: write` for provenance. The Docker publish job raises `packages: write` to push the image. Dependabot opens a weekly pull request for Actions and one grouped pull request per npm directory (root, client, server). In the client and server it skips major updates of `@types/node`, which stays on the minimum supported Node. `mermaid` and its `@mermaid-js` plugins open their own grouped pull request, because an update can change the drawn diagrams. `.github/CODEOWNERS` names `@NetworkNerd1337` for `.github/` and the four `package.json` files.
+Each publishing job raises only the permission it needs:
 
-The npm publish tries [trusted publishing](https://docs.npmjs.com/trusted-publishers) first. The job's `id-token: write` permission lets npm mint the OIDC token. `NODE_AUTH_TOKEN` is unset for that attempt, and any project `.npmrc` from setup-node is removed so a stored token cannot hide the OIDC path. The job logs `Published nerdgram1337 with npm trusted publishing (OIDC).` If that publish fails and `NPM_TOKEN` is set, the job logs the fallback and publishes with the token. If both fail, the npm job fails. The GitHub Release job is separate. After a trusted publish succeeds, delete the `NPM_TOKEN` repository secret.
+- The release job raises `contents: write` to publish the GitHub Release.
+- The npm job raises `id-token: write` for provenance.
+- The Docker publish job raises `packages: write` to push the image.
+
+Dependabot opens a weekly pull request for Actions and one grouped pull request per npm directory (root, client, server). In the client and server it skips major updates of `@types/node`, which stays on the minimum supported Node. `mermaid` and its `@mermaid-js` plugins open their own grouped pull request, because an update can change the drawn diagrams. `.github/CODEOWNERS` names `@NetworkNerd1337` for `.github/` and the four `package.json` files.
+
+The npm publish tries [trusted publishing](https://docs.npmjs.com/trusted-publishers) first. The job's `id-token: write` permission lets npm mint the OIDC token. `NODE_AUTH_TOKEN` is unset for that attempt, and any project `.npmrc` from setup-node is removed so a stored token cannot hide the OIDC path. The job logs `Published nerdgram1337 with npm trusted publishing (OIDC).`
+
+If that publish fails and `NPM_TOKEN` is set, the job logs the fallback and publishes with the token. If both fail, the npm job fails. The GitHub Release job is separate. After a trusted publish succeeds, delete the `NPM_TOKEN` repository secret.
 
 That npm job runs only when the repository variable `NPM_PUBLISH_ENABLED` is the string `true`. It is set to `true`. Unset it to skip the npm job. The GitHub Release job does not need it, and the Docker workflow does not need it. `NPM_TOKEN` stays in the repository secrets.
 

@@ -126,9 +126,17 @@ On Node.js, **Settings**, **Address and port** saves the IP address and the port
 
 In Docker, the card is information only. It shows the address you opened, the port inside the container, and the names in `NERDGRAM_ALLOWED_HOSTS`. **Change the port** and **Open it to your network** have the lines to change. A container cannot see how its port is published, so the card cannot list every address that works.
 
-**IP address.** It is stored in the instance startup config (`~/.nerdgram/instance.json`, or `NERDGRAM_INSTANCE_FILE`), the same file as the instance id and the Diagram folder, and it is read on the next start. It is not stored in the diagram folder. Two installs that share a folder keep their own address and port. A valid `<data>/.meta/listen-host.json` from an older version is copied into that config once, when the config has no Host yet. The old file is left in place and then ignored, so removing it is not required and would matter only for an install that has not started since the copy.
+**IP address.** It is stored in the instance startup config (`~/.nerdgram/instance.json`, or `NERDGRAM_INSTANCE_FILE`), the same file as the instance id and the Diagram folder, and it is read on the next start. It is not stored in the diagram folder, so two installs that share a folder keep their own address and port.
 
-The IP address defaults to `127.0.0.1`. That saved value, and a missing Host, keep the default pair `127.0.0.1` and `::1`. It is not the same as `HOST=127.0.0.1`, which is IPv4 only. A machine IP listens on that interface only and is accepted in the `Host` header, including `IP:port` on the API port. `0.0.0.0` or `::` listens on every interface of that family. Those two values are not `Host` names. At startup NerdGram allows the machine's non-loopback interface addresses instead, so a caller can use any of those IPs. Loopback names (`localhost`, `127.0.0.1`, `::1`) always stay allowed.
+A valid `<data>/.meta/listen-host.json` from an older version is copied into that config once, when the config has no Host yet. After that the old file is ignored, and you do not need to remove it.
+
+What each value does:
+
+- **`127.0.0.1`**, the default, and a missing Host, keep the default pair `127.0.0.1` and `::1`. It is not the same as `HOST=127.0.0.1`, which is IPv4 only.
+- **A machine IP** listens on that interface only and is accepted in the `Host` header, including `IP:port` on the API port.
+- **`0.0.0.0` or `::`** listens on every interface of that family. Those two values are not `Host` names. At startup NerdGram allows the machine's non-loopback interface addresses instead, so a caller can use any of those IPs.
+
+Loopback names (`localhost`, `127.0.0.1`, `::1`) always stay allowed.
 
 A saved or effective Host that is another loopback address, such as `127.0.0.2`, is an allowed origin for browser edits on the API port. A different loopback address is not. `NERDGRAM_ALLOWED_HOSTS` is merged in, not replaced. The UI accepts an IPv4 or IPv6 address only. A DNS name belongs in `NERDGRAM_ALLOWED_HOSTS`. Saving Host and Diagram folder, then restarting once, applies both. The Host value does not stay behind in the previous diagram folder.
 
@@ -136,7 +144,9 @@ A saved or effective Host that is another loopback address, such as `127.0.0.2`,
 
 ### Diagram folder
 
-Settings has a Diagram folder box near Address and port. It sets `NERDGRAM_DATA_DIR`. The value is stored in the instance startup config (`~/.nerdgram/instance.json`, or `NERDGRAM_INSTANCE_FILE`) and `getDataRoot()` reads it at the next start through `NERDGRAM_DATA_DIR`. A process cannot change its own shell environment for later runs, so the file is what startup reads. When `NERDGRAM_DATA_DIR` is already set in the shell, a service file, or Docker, the box shows that value read-only and says where it came from. There is one source of truth. In Docker the box is read-only: change the volume mount.
+Settings has a Diagram folder box near Address and port. It sets `NERDGRAM_DATA_DIR`. The value is stored in the instance startup config (`~/.nerdgram/instance.json`, or `NERDGRAM_INSTANCE_FILE`), and the next start reads it from there, because a process cannot change its own shell environment for later runs.
+
+When `NERDGRAM_DATA_DIR` is already set in the shell, a service file, or Docker, the box shows that value read-only and says where it came from. In Docker, change the volume mount.
 
 The field is disabled while Git sync is on. The path has to be a writable folder, or a path whose parent exists so the folder can be created. The restart note uses the same rule as Host: it shows only while the saved folder differs from the folder this process started with.
 
@@ -144,7 +154,11 @@ The field is disabled while Git sync is on. The path has to be a writable folder
 
 In Docker the image sets `HOST=0.0.0.0`, so the address and port are changed in Docker, not in Settings. `127.0.0.1:8787:8787` keeps the tool port on the host loopback. `<lan-ip>:8787:8787` publishes that address. Add the host address to `NERDGRAM_ALLOWED_HOSTS`, because the process discovers the container's interfaces, not the host's. Browser saves from that published address need `NERDGRAM_CORS_ORIGINS` set to `http://<lan-ip>:8787`. That CORS line is for Docker. On Node.js, `HOST=0.0.0.0` already allows the machine's detected addresses as Host and as Origin.
 
-`NERDGRAM_CORS_ORIGINS` is only for a name, or an address, that was not discovered. The Host list does not add an origin. The steps are [Publish on a LAN](install.md#publish-on-a-lan). A token call from `curl` does not send `Origin`, so the Host allow-list is the check that matters for it. `/mcp` uses those same Host and Origin checks, including GET. With no allowed hosts and a loopback bind, it stays on loopback. Creating a token still has to be done on the machine that runs NerdGram. In Docker that is `docker exec nerdgram1337 nerdgram token create`. GitHub sign-in in Docker is `docker exec nerdgram1337 nerdgram sync login`.
+`NERDGRAM_CORS_ORIGINS` is only for a name, or an address, that was not discovered. The Host list does not add an origin. The steps are [Publish on a LAN](install.md#publish-on-a-lan). A token call from `curl` does not send `Origin`, so the Host allow-list is the check that matters for it.
+
+`/mcp` uses those same Host and Origin checks, including GET. With no allowed hosts and a loopback bind, it stays on loopback.
+
+Creating a token still has to be done on the machine that runs NerdGram. In Docker that is `docker exec nerdgram1337 nerdgram token create`. GitHub sign-in in Docker is `docker exec nerdgram1337 nerdgram sync login`.
 
 When `NERDGRAM_URL` is unset, `nerdgram` uses `http://127.0.0.1` and `PORT`, or the port saved in Settings, or `8787`. `--url` overrides that. Each MCP setup is in [Use cases](mcp.md#use-cases).
 

@@ -70,21 +70,48 @@ CI (`.github/workflows/ci.yml`) has three parts.
 
 **docker** uses Node 24, runs the version check, builds the image with `push` left false, and runs `bash scripts/docker-smoke.sh`.
 
-That script starts the image on `127.0.0.1:8787` with a read-only root and `tmpfs` on `/tmp`, checks health, templates, the syntax reference, a JSON write, uid 1001, mode `0600` on a token file, the absence of a git binary, and that a diagram is still there after `docker stop` and `docker start`. A root-owned bind mount stays up, reports a degraded data folder, refuses a save, and `nerdgram doctor` exits 2. A bind mount owned by `1001:1001` must accept a write. The script removes only the containers, volume, and temp directories it created.
+That script starts the image on `127.0.0.1:8787` with a read-only root and `tmpfs` on `/tmp`. It checks:
+
+- health, templates, the syntax reference, and a JSON write
+- uid 1001, mode `0600` on a token file, and the absence of a git binary
+- that a diagram is still there after `docker stop` and `docker start`
+- that a root-owned bind mount stays up, reports a degraded data folder, and refuses a save, and `nerdgram doctor` exits 2
+- that a bind mount owned by `1001:1001` accepts a write
+
+The script removes only the containers, volume, and temp directories it created.
 
 Workflow permissions, Dependabot, and the npm trusted publisher are in [Repository supply chain](security.md#repository-supply-chain).
 
 ## Technology stack
 
-NerdGram stays on the stack it already uses. Adding a language, a runtime, a framework, or a package needs the maintainer's written OK in the issue before the pull request is opened. A new dev-only tool needs the same, unless it replaces a listed tool in the same role. Prefer a Node built-in, a browser API, or a small function of our own. A new package has to be maintained, have no install script, and need no native build. Version updates of a listed package through Dependabot follow the normal pull request flow.
+NerdGram stays on the stack it already uses. Adding a language, a runtime, a framework, or a package needs the maintainer's written OK in the issue before the pull request is opened. A new dev-only tool needs the same, unless it replaces a listed tool in the same role. Version updates of a listed package through Dependabot follow the normal pull request flow.
+
+Prefer a Node built-in, a browser API, or a small function of our own. A new package has to be maintained, have no install script, and need no native build.
 
 **Languages.** TypeScript for the server, the client, and the tests. JavaScript modules (`.mjs`) for the CLI build and the repo scripts. HTML and plain CSS in the client, with no CSS framework. Bash for the smoke scripts. Python only in `scripts/make-social-preview.py`, which is maintainer tooling and is not shipped. Mermaid is the diagram language. JSON, YAML, and Markdown are for data, front matter, and docs.
 
 **Runtime and packaging.** Node.js 22 or later and npm 10 or later, the same range as the CLI `engines` field. CI tests Node 22 and Node 24. The root, client, server, and `e2e/` each keep a `package-lock.json`. The Docker image is built on the pinned `node:24-bookworm-slim` digest and published to GHCR. The npm package `nerdgram1337` is published from CI with OIDC trusted publishing. GitHub Actions run CI and release, and every Action is pinned to a commit SHA.
 
-**Server.** `express`, `cors`, and `express-rate-limit` for HTTP. `express-rate-limit` is declared directly because the page fallback imports it; it was already installed through the MCP SDK. `mermaid` 13 for parsing and rendering in Node, with `@mermaid-js/layout-elk` for the ELK layouts, `@mermaid-js/layout-grid` and `@mermaid-js/layout-tidy-tree` for the grid and tidy-tree layouts, `@mermaid-js/plugin-hand-drawn` for the hand-drawn look, and `@mermaid-js/plugin-math` for `$$…$$` math. `puppeteer` for PNG and lens renders. `isomorphic-git` for Git sync, with no git binary. `@modelcontextprotocol/sdk` for the MCP server. `zod` for validation. `yaml` for front matter. `htmlparser2` and `dom-serializer` to read and write SVG when it is cleaned, and pages in the syntax reference sync. `css-select` and `turndown` for that sync only. The CLI does not depend on the SVG packages: `scripts/build-cli-package.mjs` bundles them. The packages it may bundle are listed in `BUNDLED_PACKAGES`.
+**Server.**
 
-**Client.** `react`, `react-dom`, and `react-router-dom`. CodeMirror 6 (`@codemirror/*`, `@uiw/react-codemirror`, `codemirror-lang-mermaid`). `mermaid` 13 with the same five plugins: `@mermaid-js/layout-elk`, `@mermaid-js/layout-grid`, `@mermaid-js/layout-tidy-tree`, `@mermaid-js/plugin-hand-drawn`, and `@mermaid-js/plugin-math`. The math chunk loads only when a diagram has math. `@markmap/core`, `@markmap/render`, and `@markmap/view` 1.x for the Config explorer and the cable map Hierarchy view, bundled locally and loaded only where a map is shown. The three are pinned to one exact version. The app builds each map's tree itself, so no Markdown parser is bundled. `react-markdown`. `jspdf` and `svg2pdf.js` for PDF export. `three` for the CDP and LLDP topology view, loaded only on that route. Fraunces, IBM Plex Sans, and IBM Plex Mono are files under `client/public/fonts`. The page does not request Google Fonts.
+- **HTTP:** `express`, `cors`, and `express-rate-limit`. `express-rate-limit` is declared directly because the page fallback imports it; it was already installed through the MCP SDK.
+- **Diagrams:** `mermaid` 13 for parsing and rendering in Node, with `@mermaid-js/layout-elk` for the ELK layouts, `@mermaid-js/layout-grid` and `@mermaid-js/layout-tidy-tree` for the grid and tidy-tree layouts, `@mermaid-js/plugin-hand-drawn` for the hand-drawn look, and `@mermaid-js/plugin-math` for `$$…$$` math. `puppeteer` for PNG and lens renders.
+- **Git sync:** `isomorphic-git`, with no git binary.
+- **MCP server:** `@modelcontextprotocol/sdk`.
+- **Validation and front matter:** `zod` and `yaml`.
+- **SVG and HTML:** `htmlparser2` and `dom-serializer` to read and write SVG when it is cleaned, and pages in the syntax reference sync. `css-select` and `turndown` for that sync only.
+
+The CLI does not depend on the SVG packages: `scripts/build-cli-package.mjs` bundles them. The packages it may bundle are listed in `BUNDLED_PACKAGES`.
+
+**Client.**
+
+- **UI:** `react`, `react-dom`, `react-router-dom`, and `react-markdown`.
+- **Code pane:** CodeMirror 6 (`@codemirror/*`, `@uiw/react-codemirror`, `codemirror-lang-mermaid`).
+- **Diagrams:** `mermaid` 13 with the same five plugins: `@mermaid-js/layout-elk`, `@mermaid-js/layout-grid`, `@mermaid-js/layout-tidy-tree`, `@mermaid-js/plugin-hand-drawn`, and `@mermaid-js/plugin-math`. The math chunk loads only when a diagram has math.
+- **Maps:** `@markmap/core`, `@markmap/render`, and `@markmap/view` 1.x for the Config explorer and the cable map Hierarchy view, bundled locally, pinned to one exact version, and loaded only where a map is shown. The app builds each map's tree itself, so no Markdown parser is bundled for them.
+- **PDF export:** `jspdf` and `svg2pdf.js`.
+- **Topology view:** `three`, for CDP and LLDP diagrams, loaded only on that route.
+- **Fonts:** Fraunces, IBM Plex Sans, and IBM Plex Mono are files under `client/public/fonts`. The page does not request Google Fonts.
 
 **CLI.** A subset of the server packages: `@mermaid-js/layout-elk`, `@mermaid-js/layout-grid`, `@mermaid-js/layout-tidy-tree`, `@mermaid-js/plugin-hand-drawn`, `@mermaid-js/plugin-math`, `@modelcontextprotocol/sdk`, `mermaid`, `puppeteer`, `yaml`, and `zod`.
 

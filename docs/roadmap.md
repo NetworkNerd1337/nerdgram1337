@@ -89,7 +89,9 @@ Released as v2.6.0.
 
 **Link awareness** (#401). **Links** lists **Links to** and **Linked from**, including when Diagram info is closed. Diagram health names a missing target and how to fix it. Renaming or moving asks first, lists the files that would change, and skips a diagram that is open in an editor.
 
-**Generate from data split** (#398). An optional diagram column puts each device in a child diagram. The same name is one file. The overview links to every child, and a link that crosses files becomes a click to the other diagram. The plan lists the files, the links, and any problem with the exact fix. Nothing is written until you confirm. Without the column, a device with 50 or more neighbors only proposes a split. A sample CSV is on the generate page and in [docs/samples/split/campus-split.csv](samples/split/campus-split.csv).
+**Generate from data split** (#398). An optional diagram column puts each device in a child diagram. The same name is one file. The overview links to every child, and a link that crosses files becomes a click to the other diagram. Without the column, a device with 50 or more neighbors only proposes a split.
+
+The plan lists the files, the links, and any problem with the exact fix. Nothing is written until you confirm. A sample CSV is on the generate page and in [docs/samples/split/campus-split.csv](samples/split/campus-split.csv).
 
 ## 2.6.5 Quadrant
 
@@ -101,7 +103,9 @@ In Mode B, several instances share one library, and a read-only view lists who i
 
 ### 3-D and 2-D topology visualizer
 
-A diagram generated from CDP or LLDP data can open a 3-D or a 2-D topology view built on Three.js (#455). **3-D view** and **2-D view** are in **Diagram tools**, and only for those diagrams. The feature is opt-in per diagram: nothing is generated until the person picks one. The view opens in its own browser tab and never changes the Mermaid diagram. Once it exists it is kept beside the diagram, like the data file, and **Refresh from data** refreshes it too. It uses the app's own themes and colours. Three.js is bundled, so it works offline, and a browser without WebGL gets the 2-D view.
+A diagram generated from CDP or LLDP data can open a 3-D or a 2-D topology view built on Three.js (#455). **3-D view** and **2-D view** are in **Diagram tools**, and only for those diagrams. The feature is opt-in per diagram: nothing is generated until the person picks one.
+
+The view opens in its own browser tab, uses the app's own themes and colours, and never changes the Mermaid diagram. Once it exists it is kept beside the diagram, like the data file, and **Refresh from data** refreshes it too. Three.js is bundled, so it works offline, and a browser without WebGL gets the 2-D view.
 
 ## 2.7.0 Octant
 
@@ -125,7 +129,11 @@ Released as v2.7.5. This is what the Octant line had become by the time cable ma
 
 Fraunces, IBM Plex Sans, and IBM Plex Mono are bundled, so a page does not request Google Fonts. The sidebar is Workspace, then Tools, then Folders. Config explorer reads Arista EOS as well as Cisco IOS, IOS-XE, NX-OS, and Junos. Auto-detect uses EOS-only commands and the `! device:` header, and **Platform** can override that. Secrets are masked before they are drawn, copied, or exported. The paste stays in the browser.
 
-Cable maps are a standalone tool beside standard diagrams. **Tools → Cable map** opens From data, a blank schedule, the cable map templates in the gallery, or a saved map. A map is a `.cablemap.json` file. It does not change `.mmd` files. From data reads cable labels, CDP or LLDP with interface descriptions, a NetBox cable export, or a cable schedule CSV. The schedule grid is the source of truth. Connection, trace, rack and panel, and hierarchy views follow the theme. CSV is the primary export, with JSON, a new Mermaid file, SVG, PNG, PDF, print, and label CSV beside it. See [Cable maps](features.md#cable-maps).
+Cable maps are a standalone tool beside standard diagrams. **Tools → Cable map** opens From data, a blank schedule, the cable map templates in the gallery, or a saved map. A map is a `.cablemap.json` file. It does not change `.mmd` files. See [Cable maps](features.md#cable-maps).
+
+- **From data** reads cable labels, CDP or LLDP with interface descriptions, a NetBox cable export, or a cable schedule CSV.
+- **Views.** The schedule grid is the source of truth. Connection, trace, rack and panel, and hierarchy views follow the theme.
+- **Export.** CSV is the primary export, with JSON, a new Mermaid file, SVG, PNG, PDF, print, and label CSV beside it.
 
 ## 3.0.0 Horizon
 
@@ -133,15 +141,30 @@ Released as v3.0.0. This is what is available on the Horizon line, including the
 
 Unknown flags and extra arguments are usage errors. `--json` reports `ok` only when the exit code is 0. A missing folder or diagram is not an empty success. `/api` errors are JSON with `error` and `code`. `X-API-Version` is `1`. A newer `schemaVersion` stays untouched.
 
-By Horizon, Config explorer also hides the remaining SNMP, NTP, RADIUS, TACACS, WLAN, HSRP, OSPFv3, and Junos secrets, and masks a password by its position. Public keys and a bare key-chain id stay visible. The guides ship with a git clone and the Docker image, and Docs opens that copy. Cable maps match the diagram editor for the dashboard, Present, templates, and history, write the file when the name is confirmed, and autosave. A narrow editor header keeps the file name readable. Recent and Bookmarks open roomy dialogs. The template gallery links a category to its section. Settings uses Expand all and Collapse all. The server requires Node.js 22 or newer, typechecks with TypeScript 7, renders with Puppeteer 26, and runs Express 5. A translator reads a saved iTop or TeemIP export. Dialogs, toolbars, and theme colors follow light and dark mode. Settings, the Template gallery, and Syntax reference keep the library sidebar. The topology header matches the other pages, and Config explorer keeps the map beside a scrolling configuration. History names the summary Change Summary and can copy it. Cable map history includes a Merged comparison.
+Also available by Horizon:
+
+- **Config explorer** hides the remaining SNMP, NTP, RADIUS, TACACS, WLAN, HSRP, OSPFv3, and Junos secrets, and masks a password by its position. Public keys and a bare key-chain id stay visible. The map stays beside a scrolling configuration.
+- **Cable maps** match the diagram editor for the dashboard, Present, templates, and history, write the file when the name is confirmed, and autosave. Their history includes a Merged comparison.
+- **History** names the summary Change Summary and can copy it.
+- **Docs.** The guides ship with a git clone and the Docker image, and Docs opens that copy.
+- **Layout.** A narrow editor header keeps the file name readable. Recent and Bookmarks open roomy dialogs. The template gallery links a category to its section. Settings uses Expand all and Collapse all. Settings, the Template gallery, and Syntax reference keep the library sidebar. The topology header matches the other pages. Dialogs, toolbars, and theme colors follow light and dark mode.
+- **Translators.** One reads a saved iTop or TeemIP export.
+- **Server.** It requires Node.js 22 or newer, typechecks with TypeScript 7, renders with Puppeteer 26, and runs Express 5.
 
 ### 3.0.x maintenance
 
-Later 3.0 patches stay on Horizon. 3.0.5 was the last 3.0 patch. The cable map start screen matches the dashboard for auto-refresh, tag filters, and the gallery, and From data names the file types each source accepts. The cable editor header returns to the cable maps screen. An empty Diagrams section links to templates. `/mcp` is rate limited. The iTop and TeemIP translator reads interface speed, management IP, and OS family. The cable map screen stays its own page and matches the dashboard for loading, errors, undo, rename, search, and diagram health. A card can be dropped on a folder, a refused drop shows the red banner, and the tag field stays a compact width with Add beside it.
+Later 3.0 patches stay on Horizon. 3.0.5 was the last 3.0 patch.
+
+- **Cable map start screen.** It stays its own page and matches the dashboard for auto-refresh, tag filters, the gallery, loading, errors, undo, rename, search, and diagram health. A card can be dropped on a folder, a refused drop shows the red banner, and the tag field stays a compact width with Add beside it. From data names the file types each source accepts.
+- **Cable editor.** The header returns to the cable maps screen.
+- **Dashboard.** An empty Diagrams section links to templates.
+- **Server.** `/mcp` is rate limited. The iTop and TeemIP translator reads interface speed, management IP, and OS family.
 
 ## 3.1.0 Latitude
 
-Released in v3.2.5. It was not published on its own. [Circuit inventories](features.md#circuit-inventories) describes it, and the 3.1.0 section of the changelog lists the changes. A companion tool, like Cable maps: its own screen under Tools in the shared left pane. You create many circuit inventory documents. Each one opens in its own editor. They are stored in the existing library, next to diagrams and cable maps, and they use the same dashboard items, drag and drop, folders, rename, move, delete, search, and export. There is no separate store and no login.
+Released in v3.2.5. It was not published on its own. [Circuit inventories](features.md#circuit-inventories) describes it, and the 3.1.0 section of the changelog lists the changes.
+
+It is a companion tool, like Cable maps, with its own screen under Tools. Each circuit inventory opens in its own editor and is stored in the existing library, next to diagrams and cable maps. The documents use the same dashboard items, drag and drop, folders, rename, move, delete, search, and export. There is no separate store and no login.
 
 ### Circuits
 
@@ -153,7 +176,9 @@ A document exports with the standard export function and its types and targets.
 
 ## 3.1.5 Longitude
 
-Released in v3.2.5. It was not published on its own. [Change runbooks](features.md#change-runbooks) describes it, and the 3.1.5 section of the changelog lists the changes. A companion tool, like Cable maps: its own screen under Tools in the shared left pane. You create many change runbook documents. Each one opens in its own editor. They are stored in the existing library, next to diagrams and cable maps, and they use the same dashboard items, drag and drop, folders, rename, move, delete, search, and export. There is no separate store and no login.
+Released in v3.2.5. It was not published on its own. [Change runbooks](features.md#change-runbooks) describes it, and the 3.1.5 section of the changelog lists the changes.
+
+It is a companion tool, like Cable maps, with its own screen under Tools. Each change runbook opens in its own editor and is stored in the existing library, next to diagrams and cable maps. The documents use the same dashboard items, drag and drop, folders, rename, move, delete, search, and export. There is no separate store and no login.
 
 ### Change runbooks
 
@@ -165,7 +190,9 @@ A document exports with the standard export function and its types and targets.
 
 ## 3.2.0 Equator
 
-Released in v3.2.5. It was not published on its own. [Rack elevations](features.md#rack-elevations) describes it, and the 3.2.0 section of the changelog lists the changes. A companion tool, like Cable maps: its own screen under Tools in the shared left pane. You create many rack elevation documents. Each one opens in its own editor. They are stored in the existing library, next to diagrams and cable maps, and they use the same dashboard items, drag and drop, folders, rename, move, delete, search, and export. There is no separate store and no login. Cable maps already draw a Rack and panel view of a schedule. This tool is the official elevation record.
+Released in v3.2.5. It was not published on its own. [Rack elevations](features.md#rack-elevations) describes it, and the 3.2.0 section of the changelog lists the changes.
+
+It is a companion tool, like Cable maps, with its own screen under Tools. Each rack elevation opens in its own editor and is stored in the existing library, next to diagrams and cable maps. The documents use the same dashboard items, drag and drop, folders, rename, move, delete, search, and export. There is no separate store and no login. Cable maps already draw a Rack and panel view of a schedule. This tool is the official elevation record.
 
 ### Elevations
 
