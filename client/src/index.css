@@ -15928,6 +15928,10 @@ button.ipplan-map-cell:focus-visible {
   background: var(--bg-elevated);
   color: var(--ink);
 }
+.storage-task-controls select:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
 .storage-result:empty {
   display: none;
 }

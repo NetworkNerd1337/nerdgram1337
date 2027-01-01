@@ -1320,7 +1320,7 @@ None of these changes a document, and each one says what it frees and asks first
 
 - **Empty trash** deletes everything in Trash for good.
 - **Clear previews** deletes the cached card pictures. NerdGram draws each one again when its card is shown.
-- **Thin out** deletes earlier saves from version history, beyond the newest 50, 25, 10, or 5 of each document. Named versions always stay. A document that is open in any window is left alone. Without this, NerdGram keeps the newest 100.
+- **Thin out** deletes earlier saves from version history, beyond the newest 50, 25, 10, or 5 of each document. The number to keep is shown when there are earlier saves. Named versions always stay. A document that is open in any window is left alone. Without this, NerdGram keeps the newest 100.
 
 They are off when NerdGram cannot write to the library folder. They still work when the disk is full.
 
