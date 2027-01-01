@@ -32,7 +32,14 @@ On Node.js, revoke a token on that same page. In Docker, revoke it with `docker 
 
 ## Scopes
 
-A token is `read` or `read-write`. Read can list, search, fetch source, export, lint, render, preview link repairs, list translators, and convert an export. Read-write can also create, update, rename, move, duplicate, trash, generate, refresh, apply link repairs, and upsert a converted document. The same scopes apply to cable maps, circuit inventories, change runbooks, rack elevations, and IP and VLAN plans: a read token can list, read, check, export CSV, and list templates, and a read-write token can also create, replace, import, trash, and retag. A read token that tries to write gets **403**. A missing, wrong, or revoked token gets **401**.
+A token is `read` or `read-write`.
+
+- **Read** can list, search, fetch source, export, lint, render, preview link repairs, list translators, and convert an export.
+- **Read-write** can also create, update, rename, move, duplicate, trash, generate, refresh, apply link repairs, and upsert a converted document.
+
+The same scopes apply to cable maps, circuit inventories, change runbooks, rack elevations, and IP and VLAN plans. A read token can list, read, check, export CSV, and list templates. A read-write token can also create, replace, import, trash, and retag.
+
+A read token that tries to write gets **403**. A missing, wrong, or revoked token gets **401**.
 
 ## MCP
 
@@ -48,7 +55,11 @@ The OpenAPI document is `GET /api/v1/openapi.json`. The network JSON Schema is `
 
 The repository files keep `$id` `http://127.0.0.1:8787/api/v1/schema/network.json` and `http://127.0.0.1:8787/api/v1/schema/graph.json`. The server rewrites `$id` to the host and port on the request, so a server on port 8816 answers with `http://127.0.0.1:8816/api/v1/schema/network.json` when that is the Host header. On the default port, with Host `127.0.0.1:8787`, the served bytes match the repository file.
 
-Host checks still apply to all three. A Host that is not allowed is still **403** and does not receive a schema. Host and Origin checks still apply, including on token routes. A foreign `Host` is **403**. Every `POST`, `PUT`, and `PATCH` needs `Content-Type: application/json`. `DELETE /api/v1/diagrams?path=`, `DELETE /api/v1/diagrams/links?path=&document=`, and the tool document deletes, such as `DELETE /api/v1/runbooks?path=`, do not. A mutation with the wrong type is **415** and `{"error":"Content-Type must be application/json","code":"unsupported_media"}`. A foreign `Origin` is **403**. A token does not turn those checks off.
+Host and Origin checks still apply, to all three and to token routes. A token does not turn them off.
+
+- A `Host` that is not allowed, or a foreign `Origin`, is **403**, and does not receive a schema.
+- Every `POST`, `PUT`, and `PATCH` needs `Content-Type: application/json`. A mutation with the wrong type is **415** and `{"error":"Content-Type must be application/json","code":"unsupported_media"}`.
+- `DELETE /api/v1/diagrams?path=`, `DELETE /api/v1/diagrams/links?path=&document=`, and the tool document deletes, such as `DELETE /api/v1/runbooks?path=`, do not need that header.
 
 The same header is required on the browser routes under `/api`. See [Security model](security.md#security-model). Full request schemas are in `GET /api/v1/openapi.json`.
 
@@ -56,9 +67,27 @@ The same header is required on the browser routes under `/api`. See [Security mo
 
 `/api/v1` is contract 1. `X-API-Version: 1` is on every `/api/v1` response. OpenAPI `info.version` stays the app version. `info.x-contract-version` is `1`. `Accept-Version` other than `1` or `v1` is **400** `unsupported_version`. Browser routes under `/api` are unversioned and are not this contract. A breaking change to `/api/v1` waits for a new major and is announced in the changelog. Contract 1 stays for the 3.x line.
 
-`GET /api/search` and `GET /api/v1/search` share one pager. Optional `limit` and `cursor` use the same rules: `limit` is a whole number from 1 to 500, and `cursor` is the previous `nextCursor` and requires `limit`. A bad `limit` or `cursor` is **400** `invalid`. With `limit`, the response pages every match, in a stable order, and adds `nextCursor` (`null` only on the last page) and `total`. `total` is the full match count, not the page length and not the old 40-hit cap. `truncated` is false, because every match is reachable by following `nextCursor`. Omit both `limit` and `cursor` and the body is unchanged: at most 40 hits, `truncated` when more matches exist, and no `nextCursor` or `total` fields. `nerdgram search` and `nerdgram_search` use that same route. `nerdgram search --all` follows `nextCursor` until the last page.
+`GET /api/search` and `GET /api/v1/search` share one pager. The `limit` and `cursor` rules in the list below this one apply to both.
 
-A **400** is a malformed request or content that fails validation. Generate and preview routes return **200** with an `errors` array when the document is well formed enough to answer and still has field errors. **409** is a conflict with existing data. **422** is not used. **404** `not_found` is a missing path. **415** `unsupported_media` is a bad content type. Unknown `/api` paths are JSON **404**. `limit` and `cursor` are optional on `GET /api/v1/diagrams`, `GET /api/v1/folders`, `GET /api/v1/search`, `GET /api/v1/history`, `GET /api/v1/translators`, and `GET /api/v1/exporters`. Omit both and the response is the full list, in the same shape as before. `limit` is a whole number from 1 to 500. The paged response adds `nextCursor` (`null` on the last page) and `total`. `cursor` is the previous `nextCursor` and requires `limit`. A bad `limit` or `cursor` is **400** `invalid`. Contract 1 stays valid.
+- **With `limit`**, the response pages every match, in a stable order, and adds `nextCursor` and `total`. `total` is the full match count, not the page length. `truncated` is false, because following `nextCursor` reaches every match.
+- **With neither `limit` nor `cursor`**, the body has at most 40 hits, `truncated` when more matches exist, and no `nextCursor` or `total` fields.
+
+`nerdgram search` and `nerdgram_search` use that same route. `nerdgram search --all` follows `nextCursor` until the last page.
+
+`limit` and `cursor` are optional on `GET /api/v1/diagrams`, `GET /api/v1/folders`, `GET /api/v1/search`, `GET /api/v1/history`, `GET /api/v1/translators`, and `GET /api/v1/exporters`, and follow the same rules on each:
+
+- `limit` is a whole number from 1 to 500. The paged response adds `nextCursor` (`null` only on the last page) and `total`.
+- `cursor` is the previous `nextCursor`, and requires `limit`.
+- A bad `limit` or `cursor` is **400** `invalid`.
+- Omit both and, except for search, the response is the full list, in the same shape as before. Contract 1 stays valid.
+
+These statuses mean the same thing on every route:
+
+- **400** is a malformed request or content that fails validation. Generate and preview routes return **200** with an `errors` array when the document is well formed enough to answer and still has field errors.
+- **404** `not_found` is a missing path. Unknown `/api` paths are JSON **404**.
+- **409** is a conflict with existing data.
+- **415** `unsupported_media` is a bad content type.
+- **422** is not used.
 
 ## Status codes
 
@@ -66,19 +95,33 @@ A **400** is a malformed request or content that fails validation. Generate and 
 
 **409** is a conflict: the path already exists, a sibling data file needs `copyData` or `deleteData`, `expectedHash` or `expectedMtimeMs` does not match, or a link-repair choice is not in the preview. **415** is a mutation without `Content-Type: application/json`. **423** is an editor lock on a write that changes the diagram or tool document: save, rename, move, trash, and restore. Creating, renaming, and removing a baseline are not locked, and they do not change the `.mmd` file or the tool document.
 
-The JSON `lock` object includes `instanceName`, `hostname`, `acquiredAt`, `heartbeatAt`, and `sameInstance`. `acquiredAt` and `heartbeatAt` are ISO timestamps. When another instance holds the diagram, `error` names that instance and does not include a clock time. `nerdgram` prints that same sentence. The editor formats `acquiredAt` with [Date and time format](features.md#date-and-time-format). A lock on this computer still says the diagram is open in another window. **429** is the render limit, with `Retry-After`. **400** is a rejected body or query. The table below is every route. The purpose is the success response.
+The JSON `lock` object includes `instanceName`, `hostname`, `acquiredAt`, `heartbeatAt`, and `sameInstance`. `acquiredAt` and `heartbeatAt` are ISO timestamps, and the editor formats `acquiredAt` with [Date and time format](features.md#date-and-time-format). When another instance holds the diagram, `error` names that instance and does not include a clock time, and `nerdgram` prints that same sentence. A lock on this computer still says the diagram is open in another window.
+
+**429** is the render limit, with `Retry-After`. **400** is a rejected body or query. The table below is every route. The purpose is the success response.
 
 The fields are the main query parameters or JSON body.
 
 ## Endpoints
 
-The browser editor uses the routes in this paragraph and the two after it. Scripts use the token routes in [Tool documents](#tool-documents). `GET /api/cablemaps` lists `.cablemap.json` files. `GET /api/cablemaps/file` reads one (`path`). `PUT /api/cablemaps/file` writes one (`path`, `document`, optional `expectedHash`, optional `force`). The body is compact JSON. This route accepts up to 8 MB. A larger map is **413** `too_large`. Other JSON routes stay at 5 MB. A new name that already exists is **409** `exists` with `suggestedPath`, and that call does not replace the file. `force` moves the previous file to the trash, then writes. A stale `expectedHash` is **409** `conflict`.
+The browser editor uses these `/api/cablemaps` routes, and the trash and lock routes after them. Scripts use the token routes in [Tool documents](#tool-documents).
+
+- `GET /api/cablemaps` lists `.cablemap.json` files.
+- `GET /api/cablemaps/file` reads one (`path`).
+- `PUT /api/cablemaps/file` writes one (`path`, `document`, optional `expectedHash`, optional `force`). The body is compact JSON.
+
+The `PUT` route accepts up to 8 MB, and a larger map is **413** `too_large`. Other JSON routes stay at 5 MB. A new name that already exists is **409** `exists` with `suggestedPath`, and that call does not replace the file. `force` moves the previous file to the trash, then writes. A stale `expectedHash` is **409** `conflict`.
 
 `GET /api/trash` returns `{ items }`. Each item has `id`, `originalPath`, `name`, `type` (`file` or `folder`), `deletedAt`, and `favorites`. A cable map also has `kind: "cablemap"`. A folder may include `itemCount`, the number of `.mmd` and `.cablemap.json` files inside it. Files omit `itemCount`. Older clients can ignore the field. `POST /api/trash/restore` with `{ id }` puts the item back at `originalPath`, creating any missing parent folders. `DELETE /api/trash/item?id=` deletes one item permanently. `POST /api/trash/empty` deletes every item.
 
 `DELETE /api/cablemaps/file` moves one map to the trash. `POST /api/cablemaps/diagram` writes the connection view as a new `.mmd` file and does not replace an existing diagram. These routes do not read or write a `.mmd` file except that last export, which only creates a new one. The same lock routes used by diagrams accept a `.cablemap.json` path, and Who's editing includes those locks.
 
-Settings routes used by the settings page, not by `nerdgram`, are `GET` and `POST /api/host` (the listen address, stored in the instance config and not in the diagram folder), `GET` and `POST /api/data-dir` (sets `NERDGRAM_DATA_DIR`; the JSON field is `path`), and `GET` and `POST /api/instance` (the instance name, at most 32 characters; blank clears it and the hostname stays the fallback). A token name is 1 to 40 characters. A style preset name you create or rename is at most 40 characters. A stored or imported name longer than that still loads.
+These routes are used by the settings page, not by `nerdgram`:
+
+- `GET` and `POST /api/host`: the listen address, stored in the instance config and not in the diagram folder.
+- `GET` and `POST /api/data-dir`: sets `NERDGRAM_DATA_DIR`. The JSON field is `path`.
+- `GET` and `POST /api/instance`: the instance name, at most 32 characters. Blank clears it and the hostname stays the fallback.
+
+A token name is 1 to 40 characters. A style preset name you create or rename is at most 40 characters. A stored or imported name longer than that still loads.
 
 The Storage page uses browser routes too: `GET /api/storage` (add `?fresh=1` to measure again), `GET /api/storage/remote` (the size GitHub reports, or null), `POST /api/storage/previews/clear`, and `POST /api/storage/history/preview` and `/thin` with `keep`, a whole number from 1 to 99.
 
@@ -86,11 +129,21 @@ Style presets are also browser routes, not `/api/v1`: `GET` and `POST /api/style
 
 `POST /api/data-dir` answers **400** when the path is not absolute, is not a writable folder, or cannot be created, and **409** when Docker, an external `NERDGRAM_DATA_DIR`, or Git sync makes the field read-only. A relative diagram folder, such as `relative/path`, answers **400** with `An absolute path is required.`
 
-`GET /api/host` and `POST /api/host` use these fields. `saved` is the Host setting for the next start. A missing file is shown as `127.0.0.1`. `savedHosts` is the bind that setting will use on the next start. A saved `127.0.0.1`, or a missing save, is `127.0.0.1` and `::1`. `effectiveHosts` is the bind of the process that is running now. It does not change when you save a new Host. Compare `savedHosts` with `effectiveHosts` to see whether a restart is still waiting. `port` has the same for the port: `saved`, `running`, `envPort` when `PORT` is set, and `restartNotice`. `POST` takes `host`, `port`, or both, and keeps the saved value of the one you leave out. A port that another program uses answers **409** with code `port_in_use`, unless you also send `allowTaken: true`. In Docker, `POST` answers **409** with code `read_only`.
+`GET /api/host` and `POST /api/host` use these fields:
+
+- `saved` is the Host setting for the next start. A missing file is shown as `127.0.0.1`.
+- `savedHosts` is the bind that setting will use on the next start. A saved `127.0.0.1`, or a missing save, is `127.0.0.1` and `::1`.
+- `effectiveHosts` is the bind of the process that is running now. It does not change when you save a new Host. Compare it with `savedHosts` to see whether a restart is still waiting.
+- `port` has the same for the port: `saved`, `running`, `envPort` when `PORT` is set, and `restartNotice`.
+
+`POST` takes `host`, `port`, or both, and keeps the saved value of the one you leave out. A port that another program uses answers **409** with code `port_in_use`, unless you also send `allowTaken: true`. In Docker, `POST` answers **409** with code `read_only`.
 
 `source` is how that bind is chosen, and it follows the saved value immediately: `env` when `HOST` is set, `saved` when the saved address is not `127.0.0.1`, and `default` when `HOST` is unset and the saved Host is missing or `127.0.0.1`. Saving `127.0.0.1` reports `source: "default"` because that value is the loopback pair, not a custom address. `running` is the Host value this process started with, and the restart note compares it with `saved`.
 
-A workspace name cannot be only spaces, and it cannot include a drive letter or `:`, `\`, `*`, `?`, `"`, `<`, `>`, or `|`. `  .mmd` and `C:\evil.mmd` are **400**. `POST /api/v1/folders` answers **409** with code `exists` when that folder is already there, and **201** when it is created. `POST /api/v1/diagrams/move` into the folder the item is already in answers **409** with code `same` and `That item is already in this folder.` Renaming or moving a generated diagram updates `nerdgram.description` when that text is still the automatic `Generated from <path>` line. A description you wrote stays as it is.
+- **Names.** A workspace name cannot be only spaces, and it cannot include a drive letter or `:`, `\`, `*`, `?`, `"`, `<`, `>`, or `|`. `  .mmd` and `C:\evil.mmd` are **400**.
+- **New folder.** `POST /api/v1/folders` answers **201** when the folder is created, and **409** with code `exists` when it is already there.
+- **Move.** `POST /api/v1/diagrams/move` into the folder the item is already in answers **409** with code `same` and `That item is already in this folder.`
+- **Generated description.** Renaming or moving a generated diagram updates `nerdgram.description` when that text is still the automatic `Generated from <path>` line. A description you wrote stays as it is.
 
 <!-- v1-route-table -->
 | Method | Path | Scope | Purpose | Fields |
@@ -217,7 +270,11 @@ A workspace name cannot be only spaces, and it cannot include a drive letter or 
 
 `nerdgram` calls these routes as listed in [docs/cli.md](cli.md#command-to-route-map). Routes with no command are API-only: create (as opposed to overwrite), folders, lint of unsaved source, GET render, generate preview, history list, baseline rename or delete, the translator list, convert, and every [tool document](#tool-documents) route. `nerdgram convert` does the same mapping on this computer and does not call the API.
 
-`POST /api/convert/<source>` is the same conversion with no token, for the page on this machine. It does not upsert. `POST /api/v1/convert/<source>` reads a saved export and returns `{ "source", "document", "warnings" }`. `document` is network JSON, `schemaVersion` 1. The body is that export. To upsert it onto a diagram, send `{ "input": <export>, "path": "Campus-L3.mmd", "view": "l3" }`, or pass `path` and `view` as query parameters and post the export as the body. A read token can convert. Upsert needs a read-write token. The body can be at most 4 MiB. A later upsert still has to fit the 4 MiB generate limit.
+`POST /api/v1/convert/<source>` reads a saved export and returns `{ "source", "document", "warnings" }`. `document` is network JSON, `schemaVersion` 1. The body is that export, at most 4 MiB. A read token can convert.
+
+To upsert it onto a diagram, send `{ "input": <export>, "path": "Campus-L3.mmd", "view": "l3" }`, or pass `path` and `view` as query parameters and post the export as the body. Upsert needs a read-write token, and still has to fit the 4 MiB generate limit.
+
+`POST /api/convert/<source>` is the same conversion with no token, for the page on this machine. It does not upsert.
 
 The call does not store a token for the source tool and it does not call that tool. `GET /api/translators` is the same list with no token, for the browser. The field tables are in [Translators](translators.md).
 
@@ -250,7 +307,11 @@ A PNG is drawn on the diagram theme's own page color, the same color an editor e
 
 ### Render a lens or view
 
-`lens` and `view` on `GET` and `POST /api/v1/render` draw one [lens](features.md#lenses-and-the-layer-picker) of a flowchart with layers on, the way **Use current lens** exports it from the editor. The nodes and links outside the view keep their place and get `opacity="0.22"`, link labels included. A lens draws only its own labels. The SVG starts with a `<desc>` caption such as `Switching lens. Parts outside it are dimmed.`, and the `X-NerdGram-View` response header carries the view's name, URL-encoded. A PNG is drawn from that SVG. The file is not changed.
+`lens` and `view` on `GET` and `POST /api/v1/render` draw one [lens](features.md#lenses-and-the-layer-picker) of a flowchart with layers on, the way **Use current lens** exports it from the editor. The file is not changed.
+
+- The nodes and links outside the view keep their place and get `opacity="0.22"`, link labels included. A lens draws only its own labels.
+- The SVG starts with a `<desc>` caption such as `Switching lens. Parts outside it are dimmed.` A PNG is drawn from that SVG.
+- The `X-NerdGram-View` response header carries the view's name, URL-encoded.
 
 | Parameter | Values | What it draws |
 | --- | --- | --- |
@@ -275,9 +336,13 @@ curl -fsS -X POST "http://127.0.0.1:8787/api/v1/render" \
   -o Campus-vlan10.png
 ```
 
-Rename and move update `click` links the same way the editor does after you confirm. Pass `"updateLinks": false` to refuse the change when another diagram links there (**409**, with the file list). A CSV, JSON, network JSON, CDP, LLDP, routing table (`.route`), or ARP and MAC (`.arpmac`) file in the same folder moves with the diagram, and the response `dataFiles` list is the old path and the new path. `nerdgram.source` is updated. Duplicate is `POST /api/v1/diagrams/duplicate`. Optional `to` is the workspace path of the copy. Omit it and the name is `Name (copy)`, then `Name (copy 2)`. A `to` that already exists is **409** with code `collision`, and nothing is written.
+**Rename and move** update `click` links the same way the editor does after you confirm. Pass `"updateLinks": false` to refuse the change when another diagram links there (**409**, with the file list). A CSV, JSON, network JSON, CDP, LLDP, routing table (`.route`), or ARP and MAC (`.arpmac`) file in the same folder moves with the diagram. `nerdgram.source` is updated, and the response `dataFiles` list is the old path and the new path.
 
-When a sibling data file exists, omit `copyData` and the call returns **409** with `files`. `"copyData": true` copies the file and points the duplicate at the copy. `"copyData": false` shares the original file and does not change it. Delete is `DELETE /api/v1/diagrams`. It answers **200** with `path` and `trashed`. The path can be a query parameter or a JSON field. A call with only `?path=` needs no body and no `Content-Type`. A JSON body, for `confirmLinks` or `deleteData`, needs `Content-Type: application/json`. When a sibling data file exists, omit `deleteData` and the call returns **409** with `files`. `"deleteData": true` moves that file to the trash with the diagram.
+**Duplicate** is `POST /api/v1/diagrams/duplicate`. Optional `to` is the workspace path of the copy. Omit it and the name is `Name (copy)`, then `Name (copy 2)`. A `to` that already exists is **409** with code `collision`, and nothing is written.
+
+When a sibling data file exists, omit `copyData` and the call returns **409** with `files`. `"copyData": true` copies the file and points the duplicate at the copy. `"copyData": false` shares the original file and does not change it.
+
+**Delete** is `DELETE /api/v1/diagrams`. It answers **200** with `path` and `trashed`. The path can be a query parameter or a JSON field. A call with only `?path=` needs no body and no `Content-Type`. A JSON body, for `confirmLinks` or `deleteData`, needs `Content-Type: application/json`. When a sibling data file exists, omit `deleteData` and the call returns **409** with `files`. `"deleteData": true` moves that file to the trash with the diagram.
 
 If another diagram still records the same file, the file stays and the **200** body includes `message` and `dataKept`. `message` names that diagram. `dataKept` lists the file and the diagrams. `"deleteData": false` leaves the file in the workspace. `nerdgram rename`, `nerdgram move`, `nerdgram duplicate` (`--copy-data` or `--share-data`), and `nerdgram delete` (`--with-data` or `--keep-data`) call those routes. An editor lock returns **423**. Paths stay inside the data directory.
 
@@ -288,7 +353,9 @@ curl -fsS -X DELETE "http://127.0.0.1:8787/api/v1/diagrams" \
   -d '{"path":"Notes.mmd"}'
 ```
 
-`GET /api/v1/link-repairs` previews repairs after a diagram was renamed or moved outside the app, including by a sync pull. Nothing is written. `POST /api/v1/link-repairs` writes only when the body is `{"dryRun":false,"confirm":true}`. Leave `dryRun` out, or set it true, and the response is the same preview. `choices` is the list of `from` and `to` paths you already previewed. Omit it to apply every suggestion that has one target. A suggestion with more than one target is never applied. A pair that is not in the current preview is **409**.
+`GET /api/v1/link-repairs` previews repairs after a diagram was renamed or moved outside the app, including by a sync pull. Nothing is written.
+
+`POST /api/v1/link-repairs` writes only when the body is `{"dryRun":false,"confirm":true}`. Leave `dryRun` out, or set it true, and the response is the same preview. `choices` is the list of `from` and `to` paths you already previewed. Omit it to apply every suggestion that has one target. A suggestion with more than one target is never applied. A pair that is not in the current preview is **409**.
 
 Lint reuses the same checks as the editor:
 
@@ -317,9 +384,19 @@ Site packages (`.site.json`) have the first seven of these routes, with `sites` 
 
 Seventeen routes belong to one of the five tools: `GET /api/v1/cablemaps/trace`, `GET /api/v1/cablemaps/usage`, `POST /api/v1/cablemaps/check-neighbors`, `POST /api/v1/cablemaps/retag`, `GET /api/v1/circuits/usage`, `POST /api/v1/circuits/retag`, `GET /api/v1/racks/elevation`, `GET /api/v1/racks/ports`, `GET /api/v1/racks/free-ports`, `GET /api/v1/racks/space`, `GET /api/v1/racks/usage`, `POST /api/v1/racks/rename-devices`, `GET /api/v1/ipplans/usage`, `GET /api/v1/ipplans/next-free`, `GET /api/v1/ipplans/config`, `POST /api/v1/ipplans/check-config`, and `POST /api/v1/ipplans/retag`.
 
-These routes use the same stores as the editors. A save keeps the previous file as a revision, respects an edit lock (**423**), and is refused over 8 MB (**413**). The JSON body limit on these writes is 9 MB, the same as the cable map editor. A document is normalized on save: unknown fields are dropped and missing fields get their defaults. An IP and VLAN plan with a subnet overlap that has no approval is **400** `overlap`, and the body lists `overlaps`. A plan document also carries `hosts`, the [host rows](features.md#hosts), and `rackElevations`, the linked `.racks.json` paths. A plan with neither is written without those keys, as older versions wrote it. A change runbook's `actualStart` and `actualEnd` fields, and each step's `started` and `finished`, are `YYYY-MM-DD HH:MM` text on the runbook's `timeZone`, as the [Run tab](features.md#run-a-change) writes them. A cable map document carries `rackElevations` too when it links rack elevations, and `GET /api/v1/cablemaps/check` adds the rack and RU warnings from them. Saving identical bytes is a no-op, even with a stale `expectedHash`.
+These routes use the same stores as the editors. A save keeps the previous file as a revision, respects an edit lock (**423**), and is refused over 8 MB (**413**). The JSON body limit on these writes is 9 MB, the same as the cable map editor. A document is normalized on save: unknown fields are dropped and missing fields get their defaults. Saving identical bytes is a no-op, even with a stale `expectedHash`.
 
-Rename, move, duplicate, trash, and history already take any library file. `POST /api/v1/diagrams/rename`, `POST /api/v1/diagrams/move`, `POST /api/v1/diagrams/duplicate`, `DELETE /api/v1/diagrams`, `GET /api/v1/history`, `GET /api/v1/history/diff`, and the baseline routes accept a tool document path. Renaming or moving an IP and VLAN plan updates the diagrams that link it. Renaming or moving a rack elevation, or a folder that holds one, updates the plans and cable maps that link it in `rackElevations`, after the same `409` `links` answer and `updateLinks`. `GET /api/v1/diagrams`, `GET /api/v1/search`, and `GET /api/v1/export` still list diagrams only. Contract 1 does not change their responses. `GET /api/v1/find` reads every document kind. It finds one value, such as `10.20.30.7`, `VLAN 30`, a circuit ID, or a serial number, and says where each match is.
+Some kinds carry extra fields:
+
+- **IP and VLAN plan.** `hosts` holds the [host rows](features.md#hosts), and `rackElevations` the linked `.racks.json` paths. A plan with neither is written without those keys, as older versions wrote it. A subnet overlap that has no approval is **400** `overlap`, and the body lists `overlaps`.
+- **Change runbook.** `actualStart` and `actualEnd`, and each step's `started` and `finished`, are `YYYY-MM-DD HH:MM` text on the runbook's `timeZone`, as the [Run tab](features.md#run-a-change) writes them.
+- **Cable map.** `rackElevations` holds the rack elevations it links. `GET /api/v1/cablemaps/check` then adds the rack and RU warnings from them.
+
+**Shared routes.** Rename, move, duplicate, trash, and history already take any library file. `POST /api/v1/diagrams/rename`, `POST /api/v1/diagrams/move`, `POST /api/v1/diagrams/duplicate`, `DELETE /api/v1/diagrams`, `GET /api/v1/history`, `GET /api/v1/history/diff`, and the baseline routes accept a tool document path. Renaming or moving an IP and VLAN plan updates the diagrams that link it. Renaming or moving a rack elevation, or a folder that holds one, updates the plans and cable maps that link it in `rackElevations`, after the same `409` `links` answer and `updateLinks`.
+
+**Diagram-only routes.** `GET /api/v1/diagrams`, `GET /api/v1/search`, and `GET /api/v1/export` still list diagrams only. Contract 1 does not change their responses.
+
+**Find.** `GET /api/v1/find` reads every document kind. It finds one value, such as `10.20.30.7`, `VLAN 30`, a circuit ID, or a serial number, and says where each match is.
 
 To change one field, read the document, edit it, and send the whole document back with the hash you read:
 
@@ -360,7 +437,22 @@ jq -Rs '{path: "WAN/Carriers.circuits.json", text: .}' carriers.csv |
   --data-binary @- http://127.0.0.1:8787/api/v1/circuits/import
 ```
 
-Cable map import reads a cable schedule (`format` `csv`, the default) or a NetBox cable export (`format` `netbox`). IP and VLAN plan import refuses overlapping subnets unless `overlapNote` is set. That note approves each overlap in the imported table, the way the editor's approval does. `GET /api/v1/ipplans/usage` before a VLAN or prefix change shows which diagrams tag it. `POST /api/v1/ipplans/retag` then rewrites those tags, with `changes` such as `[{"kind":"vlan","from":10,"to":110}]`. `GET /api/v1/cablemaps/usage` and `GET /api/v1/circuits/usage` do the same for Cable IDs and circuit IDs, and `POST /api/v1/cablemaps/retag` and `POST /api/v1/circuits/retag` take `changes` such as `[{"from":"B1-01","to":"B2-01"}]`. Without `paths`, a retag changes linked diagrams and nothing else. The circuit and IP plan usage routes list in `documents` the cable maps and rack elevations that hold an ID as text, and `suggested` is `false`, with a `reason`, when the ID could be another document's. To change one, name it in `paths`, with every diagram you want changed too: `[{"from":"WAN-1","to":"WAN-2","paths":["Sites/HQ.cablemap.json","WAN.mmd"]}]`. A call with `paths` also returns `skippedInvalid`. `GET /api/v1/racks/usage` lists where each rack device is used, and `POST /api/v1/racks/rename-devices` renames it there and in the rack elevation, with `changes` such as `[{"from":"core-sw1","to":"core-sw9","rack":"A1"}]`. Without `paths`, a change covers the rack elevation and every document the usage route marks `suggested`. With `paths`, it covers only those, so include the rack elevation's own path to rename the device row too. The usage routes change nothing. A deleted row is not a rename: the [linked-data checks](features.md#linked-data-checks) report its tags.
+**Import.** Cable map import reads a cable schedule (`format` `csv`, the default) or a NetBox cable export (`format` `netbox`). IP and VLAN plan import refuses overlapping subnets unless `overlapNote` is set. That note approves each overlap in the imported table, the way the editor's approval does.
+
+**Find what uses an ID, then change it.** The usage routes change nothing. Call one before a change, then the retag route rewrites the tags:
+
+| Kind | Usage | Change | `changes` example |
+| --- | --- | --- | --- |
+| VLAN or prefix | `GET /api/v1/ipplans/usage` | `POST /api/v1/ipplans/retag` | `[{"kind":"vlan","from":10,"to":110}]` |
+| Cable ID | `GET /api/v1/cablemaps/usage` | `POST /api/v1/cablemaps/retag` | `[{"from":"B1-01","to":"B2-01"}]` |
+| Circuit ID | `GET /api/v1/circuits/usage` | `POST /api/v1/circuits/retag` | `[{"from":"WAN-1","to":"WAN-2"}]` |
+| Rack device | `GET /api/v1/racks/usage` | `POST /api/v1/racks/rename-devices` | `[{"from":"core-sw1","to":"core-sw9","rack":"A1"}]` |
+
+**Retag and `paths`.** Without `paths`, a retag changes linked diagrams and nothing else. The circuit and IP plan usage routes list in `documents` the cable maps and rack elevations that hold an ID as text. `suggested` is `false`, with a `reason`, when the ID could be another document's. To change one, name it in `paths`, with every diagram you want changed too: `[{"from":"WAN-1","to":"WAN-2","paths":["Sites/HQ.cablemap.json","WAN.mmd"]}]`. A call with `paths` also returns `skippedInvalid`.
+
+**Device renames and `paths`.** Without `paths`, a change covers the rack elevation and every document the usage route marks `suggested`. With `paths`, it covers only those, so include the rack elevation's own path to rename the device row too.
+
+A deleted row is not a rename: the [linked-data checks](features.md#linked-data-checks) report its tags.
 
 The MCP tools for these documents are in [MCP server](mcp.md#tool-documents).
 
@@ -447,15 +539,28 @@ curl -s -X POST -H "Authorization: Bearer $NERDGRAM_TOKEN" -H "Content-Type: app
 
 ## One call builds the whole diagram
 
-`generate` and `refresh` are not a way to add one device per call. Each call builds the **complete** generated diagram from the data in that call. A later call on the same diagram replaces that generated block. It does not append. `POST /api/v1/generate/refresh` rewrites only the lines between `%% nerdgram:generated` and `%% nerdgram:generated end`. A device or link left out of the new data drops off the diagram. Notes, styling, and hand-added nodes outside those markers stay. The workspace path, such as `Network/Core.mmd`, is the id a later refresh uses. Put every device's CDP or LLDP output in **one** `text` value, pasted one after another. The previous diagram is saved as a revision before the refresh is written, so history, baselines, and `diff` can compare old against new.
+`generate` and `refresh` are not a way to add one device per call. Each call builds the **complete** generated diagram from the data in that call, and a later call on the same diagram replaces that generated block. Put every device's CDP or LLDP output in **one** `text` value, pasted one after another.
 
-CSV and JSON still use the [Generate from data](generate-from-data.md#generate-from-data) pipeline. CDP and LLDP use the same routes: `format` is `cdp` or `lldp`, `groupBy` is `platform` (the default) or `capability`, and `localDevice` is the hostname when the paste has no CLI prompt. `lensTags: true` writes `l1`, `l2`, and `l3` tags from the reported capabilities and turns layers on, as in [Tag for lenses](generate-from-data.md#tag-for-lenses). Refresh writes those tags again. Network JSON uses the same routes with `format` `network` and `view` `l3`, `l2`, or `layered`. `layered` draws the Layer 2 links and the Layer 3 edges in one diagram and writes element tags. `includeDown`, `vlan`, and `groupBy` (`vrf` for Layer 3, and `site`, `role`, or `platform` for Layer 2) are the view options.
+`POST /api/v1/generate/refresh` rewrites only the lines between `%% nerdgram:generated` and `%% nerdgram:generated end`. A device or link left out of the new data drops off the diagram. Notes, styling, and hand-added nodes outside those markers stay. The workspace path, such as `Network/Core.mmd`, is the id a later refresh uses. The previous diagram is saved as a revision before the refresh is written, so history, baselines, and `diff` can compare old against new.
 
-`groupBy` `none`, or leaving it out, is accepted with `layered`. Any other `groupBy` and `vlan` are not. Refresh reads those from `nerdgram.source` and does not take them in the body. `POST /api/v1/generate/upsert` is the call to repeat. The first post creates the diagram. The next post of the same path updates the generated block and the sibling data file. Notes outside `%% nerdgram:generated` stay. `POST /api/v1/generate` stays create-only and returns **409** when `path` already exists. `nerdgram generate` calls upsert. `nerdgram generate --create-only` calls generate. `save: true` on refresh writes the diagram.
+Every format uses the same routes. CSV and JSON use the [Generate from data](generate-from-data.md#generate-from-data) pipeline.
+
+- **CDP and LLDP.** `format` is `cdp` or `lldp`, `groupBy` is `platform` (the default) or `capability`, and `localDevice` is the hostname when the paste has no CLI prompt. `lensTags: true` writes `l1`, `l2`, and `l3` tags from the reported capabilities and turns layers on, as in [Tag for lenses](generate-from-data.md#tag-for-lenses). Refresh writes those tags again.
+- **Network JSON.** `format` is `network` and `view` is `l3`, `l2`, or `layered`. `layered` draws the Layer 2 links and the Layer 3 edges in one diagram and writes element tags. `includeDown`, `vlan`, and `groupBy` (`vrf` for Layer 3, and `site`, `role`, or `platform` for Layer 2) are the view options. With `layered`, `vlan` is not accepted, and `groupBy` has to be `none` or left out. Refresh reads the view options from `nerdgram.source` and does not take them in the body.
+
+- `POST /api/v1/generate/upsert` is the call to repeat. The first post creates the diagram. The next post of the same path updates the generated block and the sibling data file. Notes outside `%% nerdgram:generated` stay. `nerdgram generate` calls it.
+- `POST /api/v1/generate` is create-only and returns **409** when `path` already exists. `nerdgram generate --create-only` calls it.
+- `save: true` on refresh writes the diagram.
 
 Without it, the response is the new source and the diff, and the file stays as it was. `writeData: true` stores the new `text` in the sibling data file.
 
-CSV and generic JSON take a few more fields. `shape` is `links`, `nodes`, `edges`, or `graph`, and `auto` (the default) reads the headers. `mapping` names the column for each field, and fields it leaves out are matched from the headers. A `graph` takes the edges table as a second file in `edgesText`, with its own `edgesFormat` and `edgesMapping`. `grouping` puts nodes in subgraphs by their group column and is on by default. `dataName` is the workspace path for the stored data file, and a taken name gets a number. The field names and examples are in [Generate from data](generate-from-data.md#generate-from-data).
+CSV and generic JSON take a few more fields. The field names and examples are in [Generate from data](generate-from-data.md#generate-from-data).
+
+- `shape` is `links`, `nodes`, `edges`, or `graph`. `auto` (the default) reads the headers.
+- `mapping` names the column for each field. Fields it leaves out are matched from the headers.
+- `edgesText` is the edges table of a `graph`, as a second file, with its own `edgesFormat` and `edgesMapping`.
+- `grouping` puts nodes in subgraphs by their group column and is on by default.
+- `dataName` is the workspace path for the stored data file. A taken name gets a number.
 
 `split: true` on `POST /api/v1/generate` writes the overview and one child diagram for each name in the data's diagram column, the same plan the browser shows. Without that column, a device with 50 or more neighbors only proposes a split. `acceptProposal: true` writes that proposal, and `childName` names the child diagram. Without it, one diagram is written. A problem in the plan is **400** with `errors`, and nothing is written. Upsert and refresh do not split.
 
@@ -508,11 +613,19 @@ curl -fsS -X POST "http://127.0.0.1:8787/api/v1/generate/upsert" \
   -d '{"path":"Campus.mmd","text":"Local Device,Remote Device\nCore,Atlanta\n"}'
 ```
 
-Render draws the SVG in the server process with Mermaid 13, which needs no browser. A headless browser starts only for `png` and for a request with a `lens`, where it rasterizes the image or dims the hidden part. A Node install and the linux/amd64 image use Puppeteer's chrome-headless-shell. The linux/arm64 image uses Debian's chromium, because Chrome for Testing does not publish a linux-arm64 headless shell, and the image sets `PUPPETEER_EXECUTABLE_PATH` to `/usr/lib/chromium/chromium`. `format` is `svg` or `png` on `POST /api/v1/render` and on `GET /api/v1/render`. `jpg`, `pdf`, and any other value are **400** with `{"error":"format must be svg or png","code":"invalid"}`. An SVG that is not well-formed XML, or that declares a DOCTYPE or an entity, is **500**. The renderer never hands such an SVG to an XML parser. A diagram with [IP labels](features.md#ip-labels), [cable labels](features.md#link-a-diagram-to-a-cable-map), or [circuit labels](features.md#link-a-diagram-to-a-circuit-inventory) on is drawn with them, from the plans, cable maps, and circuit inventories it links in this library. The labels are not written to the file. A linked document that cannot be read adds no names.
+**Format.** `format` is `svg` or `png` on `POST /api/v1/render` and on `GET /api/v1/render`. `jpg`, `pdf`, and any other value are **400** with `{"error":"format must be svg or png","code":"invalid"}`.
+
+**Browser.** Render draws the SVG in the server process with Mermaid 13, which needs no browser. A headless browser starts only for `png` and for a request with a `lens`, where it rasterizes the image or dims the hidden part. A Node install and the linux/amd64 image use Puppeteer's chrome-headless-shell. The linux/arm64 image uses Debian's chromium, because Chrome for Testing does not publish a linux-arm64 headless shell, and sets `PUPPETEER_EXECUTABLE_PATH` to `/usr/lib/chromium/chromium`.
+
+**Labels.** A diagram with [IP labels](features.md#ip-labels), [cable labels](features.md#link-a-diagram-to-a-cable-map), or [circuit labels](features.md#link-a-diagram-to-a-circuit-inventory) on is drawn with them, from the plans, cable maps, and circuit inventories it links in this library. The labels are not written to the file. A linked document that cannot be read adds no names.
+
+**Bad SVG.** An SVG that is not well-formed XML, or that declares a DOCTYPE or an entity, is **500**. The renderer never hands such an SVG to an XML parser.
 
 The shell adds about 260 MB unpacked on amd64, plus the shared libraries the image installs for it. The arm64 image installs the chromium package instead of that shell. That is the size cost of a correct picture. Render is limited to 30 calls a minute per token (**429**, `Retry-After`). Posted source is limited to 512 KB, and the SVG is sanitized the same way cached thumbnails are.
 
-The server binds to `127.0.0.1` and `::1` when `HOST` is unset and the saved Host setting is `127.0.0.1` or missing. To let another machine call this API, set Host to that machine's IP or to `0.0.0.0`, then start NerdGram again. The setting adds that address, or the machine's discovered interface addresses for `0.0.0.0` and `::`, to the allowed `Host` names. You do not set `NERDGRAM_ALLOWED_HOSTS` for those addresses on a Node install. A token does not protect the browser routes under `/api`. Those routes stay open on purpose, for the UI. Anyone who can reach the port can use them.
+The server binds to `127.0.0.1` and `::1` when `HOST` is unset and the saved Host setting is `127.0.0.1` or missing. To let another machine call this API, set Host to that machine's IP or to `0.0.0.0`, then start NerdGram again. The setting adds that address, or the machine's discovered interface addresses for `0.0.0.0` and `::`, to the allowed `Host` names, so a Node install does not need `NERDGRAM_ALLOWED_HOSTS` for them.
+
+A token does not protect the browser routes under `/api`. Those routes stay open on purpose, for the UI, and anyone who can reach the port can use them.
 
 Traffic is plain HTTP until you add a certificate. Then this API answers over HTTPS only, and a clear-text request is **403** with code `https_required`. Change `http://` to `https://` in the examples on this page, and add `--cacert ca.crt` to `curl` when your own CA signed the certificate, or `--cacert nerdgram.crt` with the [downloaded certificate](https.md#let-nerdgram-make-one) when NerdGram made it. See [Clients](https.md#clients).
 

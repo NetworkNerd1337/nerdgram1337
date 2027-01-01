@@ -40,6 +40,7 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 - **Fixed:** A link to a **Settings** card no longer hides the top edge of the card. (#1148)
 - **Fixed:** **Address and port** and the startup log list only the addresses NerdGram opened. **Bookmarks** and **Automation tokens** no longer show outdated texts. (#1149)
 - **Changed:** Tool pages use the same names for the same things, such as **IP and VLAN plan**, **Site package**, and **Back to cable map**. (#1150)
+- **Docs:** The guides are easier to read. Long paragraphs are now short ones, lists, or tables, and repeated wording is gone. The Features contents list shows the change runbook sections in their place. (#1159, #1160, #1161)
 
 ## 3.5.9 "Lodestar" - 2026-12-31
 

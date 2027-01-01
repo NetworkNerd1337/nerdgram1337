@@ -43,7 +43,13 @@ nerdgram generate --path Campus-L3.mmd --data campus.network.json --format netwo
 nerdgram generate --path Campus-L2.mmd --data campus.network.json --format network --view l2
 ```
 
-Omit the file, or pass `-`, to read stdin. Without `-o`, stdout is the document and nothing else. Warnings go to stderr. `-o` writes the document and prints the path. `--json` prints one object. With no `-o` that object has `source`, `document`, and `warnings`. With `-o` it has `source`, `output`, `warnings`, and `bytes`, and the file is still only the document. An unknown id, a file that is not JSON or YAML, and a file larger than 4 MiB exit 1. Warnings do not. The API body stays JSON. YAML is for a file passed to `nerdgram convert`, such as a pyATS testbed.
+Omit the file, or pass `-`, to read stdin. Warnings go to stderr. The output depends on the flags:
+
+- **Neither flag.** Stdout is the document and nothing else.
+- **`-o`** writes the document and prints the path.
+- **`--json`** prints one object with `source`, `document`, and `warnings`. With `-o` it has `source`, `output`, `warnings`, and `bytes`, and the file is still only the document.
+
+An unknown id, a file that is not JSON or YAML, and a file larger than 4 MiB exit 1. Warnings do not. The API body stays JSON. YAML is for a file passed to `nerdgram convert`, such as a pyATS testbed.
 
 The samples are under [docs/samples/translators](samples/translators). `campus.json` is the full export. `devices-only.json` has no links. Both still convert.
 
@@ -83,7 +89,9 @@ Id `netbox`. Display name NetBox. The input is a saved REST export, not a live c
 
 Interface `speed` is kilobits per second. The interface model labels it kbps. 10000000 becomes `10G`, 1000000 becomes `1G`, 100000 becomes `100M`, and 10000 becomes `10M`. The unit is the largest one that divides evenly.
 
-Current device payloads use `role`. Older exports use `device_role`. Both are accepted when the value is an object with `name`. Cables use `a_terminations` and `b_terminations`, each an array of `{object_type, object_id}` and often a nested `object`. Older cables use `termination_a` and `termination_b`. A cable becomes one link when each side is exactly one `dcim.interface`. Console, power, and circuit ends are ignored. A cable with more than one interface on a side is ignored, so a breakout is not drawn as a mesh. `primary_ip4.address`, or `primary_ip.address` when the first is empty, is a CIDR such as `192.0.2.1/32`. The host half is `managementIp`.
+- **Role.** Current device payloads use `role`. Older exports use `device_role`. Both are accepted when the value is an object with `name`.
+- **Cables.** Cables use `a_terminations` and `b_terminations`, each an array of `{object_type, object_id}` and often a nested `object`. Older cables use `termination_a` and `termination_b`. A cable becomes one link when each side is exactly one `dcim.interface`. Console, power, and circuit ends are ignored. A cable with more than one interface on a side is ignored, so a breakout is not drawn as a mesh.
+- **Management IP.** `primary_ip4.address`, or `primary_ip.address` when the first is empty, is a CIDR such as `192.0.2.1/32`. The host half is `managementIp`.
 
 | Canonical field | NetBox source |
 | --- | --- |
@@ -116,7 +124,9 @@ Samples: [campus.json](samples/translators/netbox/campus.json) and [devices-only
 
 Id `librenms`. Display name LibreNMS. The input is a saved `/api/v0/` export. Devices are `{ "status", "count", "devices": [] }`. Ports are `{ "status", "ports": [] }`. Links are `{ "status", "links": [] }`. A wrapper may use those keys, and each value may be the envelope or a raw array. Addresses are an `ips` or `addresses` section, or an `addresses` array on a port. A devices-only file is valid.
 
-The device name is `hostname`. `sysName` is used only when `hostname` is empty, and that choice is a warning. `display` is used only when both are empty. The official device list example truncates the object with `...`. The add-device display template documents `$ip` as the device address. When the saved device includes `ip` and that value is an IPv4 or IPv6 address, it becomes `managementIp`. A hostname in `ip` is left off, with a warning. `GET /api/v0/devices/:hostname/ip` is a list of port addresses. Put that list in `ips` if those addresses belong on interfaces. It is not copied into `managementIp`.
+- **Name.** The device name is `hostname`. `sysName` is used only when `hostname` is empty, and that choice is a warning. `display` is used only when both are empty.
+- **Management IP.** The official device list example truncates the object with `...`, and the add-device display template documents `$ip` as the device address. When the saved device includes `ip` and that value is an IPv4 or IPv6 address, it becomes `managementIp`. A hostname in `ip` is left off, with a warning.
+- **Port addresses.** `GET /api/v0/devices/:hostname/ip` is a list of port addresses. Put that list in `ips` if those addresses belong on interfaces. It is not copied into `managementIp`.
 
 `ifSpeed` is bits per second. The ports example uses `"10000000000"` for 10G and `"1000000000"` for 1G, next to `ifHighSpeed` in megabits per second. `ifHighSpeed` is used only when `ifSpeed` is missing or 0. `ifAdminStatus` and `ifOperStatus` are the strings `up` and `down` in that example. Numeric `1` is `up` and `2` is `down`, for an older row. Any other value is left empty and warned.
 
@@ -140,7 +150,10 @@ The device name is `hostname`. `sysName` is used only when `hostname` is empty, 
 | `interface.ipv4` / `ipv6` | `ipv4_address` and `ipv4_prefixlen`, or `ipv6_address` and `ipv6_prefixlen`. A CIDR in `address` is split the same way |
 | `links[]` | `local_device_id` and `local_port_id` on one side. The remote side uses the devices list when `remote_device_id` is in it, and `remote_port` or the resolved `remote_port_id` |
 
-A remote that is not in the devices list, but has `remote_hostname` and `remote_port`, becomes a device and an interface with those names. `remote_platform` is that device's `platform`. A row with no usable remote is skipped and warned. A row with `active` `0`, `"0"`, `false`, or `"false"` is skipped. A pair that appears from both ends becomes one link. `ifVrf` of `0` is the default VRF and is omitted. A numeric `ifVrf` is an id, not a name, so `vrf` is left empty and warned. `protocol` and `remote_version` are ignored, with a warning.
+- **Remotes.** A remote that is not in the devices list, but has `remote_hostname` and `remote_port`, becomes a device and an interface with those names. `remote_platform` is that device's `platform`. A row with no usable remote is skipped and warned.
+- **Skipped rows.** A row with `active` `0`, `"0"`, `false`, or `"false"` is skipped. A pair that appears from both ends becomes one link.
+- **VRF.** `ifVrf` of `0` is the default VRF and is omitted. Any other numeric `ifVrf` is an id, not a name, so `vrf` is left empty and warned.
+- **Ignored fields.** `protocol` and `remote_version` are ignored, with a warning.
 
 Samples: [campus.json](samples/translators/librenms/campus.json) and [devices-only.json](samples/translators/librenms/devices-only.json).
 
@@ -200,7 +213,15 @@ Samples: [campus.json](samples/translators/observium/campus.json) and [devices-o
 
 ## Netdisco
 
-Id `netdisco`. Display name Netdisco. The input is a saved JSON bundle of devices, ports, and neighbors from `/api/v1/`. The wiki documents `GET /api/v1/object/device/{ip}` and `GET /api/v1/object/device/{ip}/nodes`. Neighbors are `GET /api/v1/object/device/{ip}/neighbors`, and ports are `GET /api/v1/object/device/{ip}/ports`. The public demo swagger did not load while this mapper was written, so the field names are the device and device_port columns the neighbor worker stores: `ip`, `dns`, `model`, `vendor`, `os`, `location`, `port`, `descr`, `speed`, `vlan`, `remote_ip`, `remote_port`, `remote_name`. A `nodes` section is a MAC or ARP table and is not turned into links.
+Id `netdisco`. Display name Netdisco. The input is a saved JSON bundle of devices, ports, and neighbors from `/api/v1/`:
+
+- **Devices:** `GET /api/v1/object/device/{ip}`
+- **Ports:** `GET /api/v1/object/device/{ip}/ports`
+- **Neighbors:** `GET /api/v1/object/device/{ip}/neighbors`
+
+The wiki documents the device route and `GET /api/v1/object/device/{ip}/nodes`. A `nodes` section is a MAC or ARP table and is not turned into links.
+
+The public demo swagger did not load while this mapper was written, so the field names are the device and device_port columns the neighbor worker stores: `ip`, `dns`, `model`, `vendor`, `os`, `location`, `port`, `descr`, `speed`, `vlan`, `remote_ip`, `remote_port`, `remote_name`.
 
 `device.name` is `dns`, then `name`, then the device IP. `device.managementIp` is `ip`. A neighbor that names a remote device that is not in the device list becomes a placeholder. A pair seen from both ends is one link. NerdGram does not call Netdisco.
 
@@ -224,7 +245,10 @@ Id `catalyst-center`. Display name Cisco Catalyst Center. The input is a saved t
 
 `device.name` is `label`. Interfaces are the port names on the links. `linkStatus` is the link `label` when it is set.
 
-A bundled `sites` list (`name`, and `id` when present) fills `device.site` when a node has `siteId`. The topology guide sample does not show `siteId`. It is used only when the saved node has it. A bundled `network-device` list can fill `managementIpAddress`, `platformId` (model), `softwareType` (platform), and `role`, joined on `id` or `hostname`. Those inventory names are the network-device fields operators export beside the topology. The topology guide itself does not define them. A node property that is not in this list is warned and dropped.
+- A bundled `sites` list (`name`, and `id` when present) fills `device.site` when a node has `siteId`. The topology guide sample does not show `siteId`, so it is used only when the saved node has it.
+- A bundled `network-device` list can fill `managementIpAddress`, `platformId` (model), `softwareType` (platform), and `role`, joined on `id` or `hostname`. Those are the network-device fields operators export beside the topology. The topology guide itself does not define them.
+
+A node property that is not in this list is warned and dropped.
 
 Samples: [campus.json](samples/translators/catalyst-center/campus.json) and [nodes-only.json](samples/translators/catalyst-center/nodes-only.json).
 
@@ -285,7 +309,9 @@ Accepted shapes for a question are a records array (pandas `to_json(orient="reco
 
 `interfaceProperties` fills interfaces. `Admin_Up` and `Active` are status. `All_Prefixes` and `Primary_Address` are addresses. `Bandwidth` is formatted as bits per second when the number is at least 1000000, and as kilobits per second otherwise. The notebooks show the column and not a single unit, and one saved row uses `100000` on a tunnel, which matches the IOS kilobit bandwidth. `layer3Edges` become links. `switchedVlanProperties` fills `vlans` from `VLAN_ID` and `Name` when that column is present.
 
-`layer1_topology` is the official `layer1_topology.json` object: `{ "edges": [ { "node1": { "hostname", "interfaceName" }, "node2": { "hostname", "interfaceName" } } ] }`. Put that file in the snapshot at `<snapshot>/batfish/layer1_topology.json` before you export the questions. NerdGram does not create it. A layer 3 edge with no matching layer 1 edge is `inferred: true`. The generator draws that as a dashed edge. A neighbor named on an edge and missing from the interface inventory is a placeholder device. A link that is not in the file is not created.
+`layer1_topology` is the official `layer1_topology.json` object: `{ "edges": [ { "node1": { "hostname", "interfaceName" }, "node2": { "hostname", "interfaceName" } } ] }`. Put that file in the snapshot at `<snapshot>/batfish/layer1_topology.json` before you export the questions. NerdGram does not create it.
+
+A layer 3 edge with no matching layer 1 edge is `inferred: true`, and the generator draws that as a dashed edge. A neighbor named on an edge and missing from the interface inventory is a placeholder device. A link that is not in the file is not created.
 
 To build `layer1_topology.json` upstream, export CDP or LLDP neighbors, write one edge per neighbor with `hostname` and `interfaceName` on `node1` and `node2`, and save that object under the name and folder above. Then init the snapshot and export `interfaceProperties`, `layer3Edges`, and `switchedVlanProperties`.
 
@@ -319,7 +345,9 @@ Run these operations and save each response. `output_fields` of `*+` returns eve
 
 The recommended file is a wrapper. `devices` is required. `interfaces`, `connections`, `vlans`, `addresses`, and `speeds` are optional. Each value is one raw response, `{ "objects", "code", "message" }`. A devices-only file is valid. A single bare response is also accepted and is classified by the `class` of its first object. A response whose `code` is not 0 is refused. `objects: null` is an empty section.
 
-Every object in `devices` becomes a device, whatever its class. `role` is that class. Links exist only between a network device and another connectable CI, because that is what `lnkConnectableCIToNetworkDevice` stores. A pair written from both ends is one link. `network_port` is the port on the network device, and `device_port` is the port on the other CI. A port name that is not in the interface list becomes a placeholder interface. IPAM objects such as subnets and address ranges are not drawn. A bare iTop `speed` is left empty because iTop does not document the unit. TeemIP `interfacespeed_name` is read when it is a number plus a unit, such as `1 Gbps`, `100 Mbps`, or `10G`. When `speeds` is included, `interfacespeed_id` is resolved to that `InterfaceSpeed` object's `raw` bits per second, and `raw` wins over the name. `osfamily_name` is copied to `platform`. `brand_name` and `iosversion_name` are not.
+- **Devices.** Every object in `devices` becomes a device, whatever its class. `role` is that class. `osfamily_name` is copied to `platform`. `brand_name` and `iosversion_name` are not. IPAM objects such as subnets and address ranges are not drawn.
+- **Links.** Links exist only between a network device and another connectable CI, because that is what `lnkConnectableCIToNetworkDevice` stores. A pair written from both ends is one link. `network_port` is the port on the network device, and `device_port` is the port on the other CI. A port name that is not in the interface list becomes a placeholder interface.
+- **Speed.** A bare iTop `speed` is left empty because iTop does not document the unit. TeemIP `interfacespeed_name` is read when it is a number plus a unit, such as `1 Gbps`, `100 Mbps`, or `10G`. When `speeds` is included, `interfacespeed_id` is resolved to that `InterfaceSpeed` object's `raw` bits per second, and `raw` wins over the name.
 
 | Canonical field | iTop source |
 | --- | --- |
@@ -391,7 +419,12 @@ Samples: [campus.json](samples/translators/itop/campus.json), [devices-only.json
 
 **From data** (`/generate`) lists the installed translators from `GET /api/translators`. That route needs no token. Adding or deleting a module file changes the list. The page does not keep its own copy of the ids. Paste and upload call `POST /api/convert/<source>`, the tokenless twin of `POST /api/v1/convert/<source>`, then the existing preview. Mapper warnings are on that preview before the diagram is saved. CSV, JSON, network JSON, CDP, and LLDP stay on the same screen. There is no new sidebar entry.
 
-A device `diagram` value that is a plain name, such as `Core`, puts that device in a child diagram when you generate. The same name is one file. A value that ends in `.mmd` and is already in this library is a click from that device, which stays in its own diagram. A `.mmd` path that is not in the library is named in the plan, and Confirm stays off until you add the file, fix the path, or use a plain name. The plan is shown before anything is written. [Generate from data](generate-from-data.md#split-into-linked-diagrams) shows the before and the after.
+A device `diagram` value puts that device in a child diagram, or links to one, when you generate:
+
+- **A plain name**, such as `Core`, puts that device in a child diagram. The same name is one file.
+- **A value that ends in `.mmd`** and is already in this library is a click from that device, which stays in its own diagram. A `.mmd` path that is not in the library is named in the plan, and Confirm stays off until you add the file, fix the path, or use a plain name.
+
+The plan is shown before anything is written. [Generate from data](generate-from-data.md#split-into-linked-diagrams) shows the before and the after.
 
 Every **Source** choice, including each translator, shows a note above the input that says the diagram reflects that data. **Don't show again** stores that choice for that source in this browser and nothing else. **Translator tips** opens this page at that translator's section. Built-in sources use **Source tips** and open [Generate from data](generate-from-data.md). The note follows Light, Dark, and Match system.
 
@@ -418,7 +451,11 @@ const example: TranslatorModule = {
 export default example;
 ```
 
-`name`, `formatHint`, and `placeholder` are what a picker shows. Optional `acceptedExtensions`, such as `[".json"]`, is what **Upload a file** lists for that source. Leave it out and the upload box lists `.txt`. The client does not learn the export shape. Put a fixture in `docs/samples/translators/<id>/` and a test next to `server/test/translators/`. `server/test/translatorHarness.ts` checks the document against the published schema and builds the Layer 3 and Layer 2 views. Shared helpers cover warnings, CIDR splits, speed text, and link dedupe. The module must not call the network and must not read a credential. The published `nerdgram` package picks up the file the next time the CLI bundle is built. That bundle scans the directory. It does not keep a hand-written import list.
+`name`, `formatHint`, and `placeholder` are what a picker shows. Optional `acceptedExtensions`, such as `[".json"]`, is what **Upload a file** lists for that source. Leave it out and the upload box lists `.txt`. The client does not learn the export shape. The module must not call the network and must not read a credential.
+
+Put a fixture in `docs/samples/translators/<id>/` and a test next to `server/test/translators/`. `server/test/translatorHarness.ts` checks the document against the published schema and builds the Layer 3 and Layer 2 views. Shared helpers cover warnings, CIDR splits, speed text, and link dedupe.
+
+The published `nerdgram` package picks up the file the next time the CLI bundle is built. That bundle scans the directory. It does not keep a hand-written import list.
 
 Deleting the file removes the id from `nerdgram convert`, from `POST /api/v1/convert/<id>`, and from both translator lists.
 

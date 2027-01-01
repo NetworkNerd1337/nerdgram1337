@@ -172,13 +172,18 @@ Why mixed releases are not supported:
 - An older release can draw the same diagram differently, for example a Mermaid 12 install and a Mermaid 13 install.
 - An older release does not change a settings file that a newer release wrote. It shows a warning and does not let you edit that file until it is upgraded.
 
-3.5.0 and later warn about mixed releases. Each running install writes a small file under `.meta/instances/` with its release and its **Instance name**, and refreshes it every minute. The data folder banner, **Settings > Data folder**, and `nerdgram doctor` name each install on the folder that runs another release and say which install to upgrade. The banner checks again when you come back to the tab or open another page. **Who's editing** shows the release of each install that has a file open. 3.2.10 and earlier do not record their release and cannot show this warning. A newer install names them as an older release instead, from the instance lock or the editor locks they hold.
+3.5.0 and later warn about mixed releases. Each running install writes a small file under `.meta/instances/` with its release and its **Instance name**, and refreshes it every minute. The data folder banner, **Settings > Data folder**, and `nerdgram doctor` name each install on the folder that runs another release and say which install to upgrade. The banner checks again when you come back to the tab or open another page. **Who's editing** shows the release of each install that has a file open.
+
+3.2.10 and earlier do not record their release and cannot show this warning. A newer install names them as an older release instead, from the instance lock or the editor locks they hold.
 
 ## Upgrading to Mermaid 13
 
 3.5.0 Lodestar bundles Mermaid 13 in place of Mermaid 12. Diagrams stay where they are and nothing in a `.mmd` file is rewritten. A few files draw differently. The checks warn about `look: neo`, `themeCSS`, and a layout Mermaid 13 does not know. They do not warn about `theme: default` or `theme: dark`, because those names are still valid and now mean the new designs. See **Themes** below. Mermaid's own notes are [the v13 migration guide](https://mermaid.js.org/config/migration.html).
 
-- **Themes.** Mermaid 13 renamed its themes. Its `default` and `dark` are new designs, and the Mermaid 12 themes are now `classic` and `classic-dark`. A file with no theme keeps the old look, because NerdGram's default is now `classic-dark`. A file that sets `theme: default` or `theme: dark` draws with the new design. Set `theme: classic` or `theme: classic-dark` to keep the Mermaid 12 picture. Dark now has a navy page, `#13141f`. A file that sets `dark` in a `%%{init}%%` directive also gets the navy page and the new design.
+- **Themes.** Mermaid 13 renamed its themes. Its `default` and `dark` are new designs, and the Mermaid 12 themes are now `classic` and `classic-dark`.
+  - A file with no theme keeps the old look, because NerdGram's default is now `classic-dark`.
+  - A file that sets `theme: default` or `theme: dark` draws with the new design. Set `theme: classic` or `theme: classic-dark` to keep the Mermaid 12 picture.
+  - Dark now has a navy page, `#13141f`. A file that sets `dark` in a `%%{init}%%` directive also gets the navy page and the new design.
 - **Templates.** The shipped templates that set `default` or `dark` now set `classic` or `classic-dark`, so a new diagram from the gallery looks the way it did on Mermaid 12. The two rack templates start with `block` in place of `block-beta`. Mermaid 13 accepts both names. A diagram you already made from one of those templates is your file and is not changed. It draws with the new design until you set `theme: classic` or `theme: classic-dark` in it.
 - **Look.** The `neo` look is gone. A file that sets `look: neo` and no theme is drawn with the `neo-dark` theme, and the checks suggest `theme: neo-dark`. A style preset saved with `look: neo` applies as that theme. A file with `look: neo` and a theme draws with that theme. `handDrawn` still works.
 - **Theme CSS.** Mermaid 13 ignores `themeCSS`, `htmlLabels`, and `dompurifyConfig`. NerdGram no longer passes them to Mermaid, and Diagram info and style presets no longer have a Theme CSS box. A file that sets `themeCSS` gets a warning. Move the styling into `themeVariables`, `classDef`, or `style` lines. Applying a style preset removes an old `themeCSS` value.
@@ -254,7 +259,13 @@ Inside a running container:
 docker exec nerdgram1337 nerdgram doctor
 ```
 
-Exit 0 means the folder is fine. Exit 1 is a warning. Exit 2 means the folder is not writable or the check is degraded. Running doctor while the app is up does not by itself report a second instance. `--repair` and `--restore` refuse until that server stops. `--json` prints the report. The in-app update dialog and the Docker upgrade steps list the same blockers before the commands: the folder is not writable, free space is low, two copies of the same install share the folder, another install is using a shared folder, or one of NerdGram's own settings or history files was written by a newer NerdGram.
+Exit 0 means the folder is fine. Exit 1 is a warning. Exit 2 means the folder is not writable or the check is degraded. `--json` prints the report. Running doctor while the app is up does not by itself report a second instance. `--repair` and `--restore` refuse until that server stops.
+
+The in-app update dialog and the Docker upgrade steps list the same blockers before the commands:
+
+- the folder is not writable, or free space is low
+- two copies of the same install share the folder, or another install is using a shared folder
+- one of NerdGram's own settings or history files was written by a newer NerdGram
 
 Fix a blocker before you upgrade. `nerdgram doctor --repair` quarantines bad settings and history files, restores fresh copies, removes old temp files, and runs migrations. It copies those files to `.meta/backups` first. It does not modify, move, or delete `*.mmd` files. `nerdgram doctor --restore <ts>` puts one quarantine set back. A file whose `schemaVersion` is newer than this build is left unchanged.
 
@@ -282,7 +293,10 @@ image: ghcr.io/networknerd1337/nerdgram1337:v2.6.5
 
 ## Update a Docker install
 
-The in-app **Show upgrade steps** dialog reads what this container can see without the Docker socket. It does not run a host command. `NERDGRAM_INSTALL_HINT` is `compose`, `run`, or `podman`. `compose.yaml` sets `compose`. `NERDGRAM_IMAGE_TAG` can be `latest` or a stable `vX.Y.Z`. Compose and `docker run` both use the container id as the hostname unless `hostname:` is set, so the dialog does not guess from the hostname. The data directory, the listen port, and a named volume on that directory are filled in when they are visible. The hinted way is open. The other ways are collapsed.
+The in-app **Show upgrade steps** dialog reads what this container can see without the Docker socket. It does not run a host command. The data directory, the listen port, and a named volume on that directory are filled in when they are visible.
+
+- `NERDGRAM_INSTALL_HINT` is `compose`, `run`, or `podman`. `compose.yaml` sets `compose`. The hinted way is open, and the other ways are collapsed. Compose and `docker run` both use the container id as the hostname unless `hostname:` is set, so the dialog does not guess from the hostname.
+- `NERDGRAM_IMAGE_TAG` can be `latest` or a stable `vX.Y.Z`.
 
 A pinned `NERDGRAM_IMAGE_TAG` stays open even when the hint is unset. Each command has **Copy**. Without the hint, the dialog says **We couldn't tell how this container was started** and shows both the `docker run` steps and the Compose steps. Those use the release tag, the container name `nerdgram1337`, the volume `nerdgram-data`, and `127.0.0.1:8787:8787`. The examples below use `:latest`. A cached `:latest` moves when you pull. To stay on one release, see [Pin a version](#pin-a-version).
 
@@ -373,21 +387,40 @@ npm run build
 
 ## In-app updates
 
-The running version is the **About** button in the top-right header, and **About NerdGram1337** in the command palette. Both show the version and its code name, for example `v3.5.9 Lodestar`. The header button puts that string in its tooltip. The dialog also shows how this copy was installed, the Mermaid engine version when the build recorded one, the commit when one is known, and links to the author, the issues page, this README, and the license. `GET /api/version` returns `name`, `version`, `codename`, `commit`, and `installKind`.
+The running version is the **About** button in the top-right header, and **About NerdGram1337** in the command palette. Both show the version and its code name, for example `v3.5.9 Lodestar`. The header button puts that string in its tooltip. The dialog also shows how this copy was installed, the Mermaid engine version when the build recorded one, the commit when one is known, and links to the author, the issues page, the README, and the license.
 
-`GET /api/health` returns those fields plus `"ok": true` and `dataDir`. `installKind` is `git`, `docker`, `zip`, or `unknown`. `commit` is a SHA when the build or the git checkout has one, and null otherwise. Docker never shells out to git to discover a commit. Set `NERDGRAM_COMMIT` at image build time when you want one. When a newer release is available, the side pane shows **New release available!** with that version, and the banner and the release dialog show that release's code name. The side pane notice opens About. It stays hidden when this install matches or is ahead of the latest release, and when the check fails.
+`GET /api/version` returns `name`, `version`, `codename`, `commit`, and `installKind`.
+
+`GET /api/health` returns those fields plus `"ok": true` and `dataDir`. `installKind` is `git`, `docker`, `zip`, or `unknown`. `commit` is a SHA when the build or the git checkout has one, and null otherwise. Docker never shells out to git to discover a commit. Set `NERDGRAM_COMMIT` at image build time when you want one.
+
+When a newer release is available, the side pane shows **New release available!** with that version, and the banner and the release dialog show that release's code name. The side pane notice opens About. It stays hidden when this install matches or is ahead of the latest release, and when the check fails.
 
 The version still comes from the tag. The code name comes from the milestone key for that tag. 1.5.y is Compass. Later minors use the name in the `codenames` map.
 
-The server asks GitHub, with no token, whether `NetworkNerd1337/NerdGram1337` has a newer full release. That request uses the public Releases API for the latest stable release. It does not offer a prerelease. It does not use the Git sync token or `NERDGRAM_GITHUB_TOKEN`, and it does not send telemetry. The server asks when it starts, and then about once an hour. It calls GitHub when the saved answer is older than about 12 hours, or when that answer was saved by a different version. A normal check sends the saved ETag, so GitHub can answer that nothing changed. The answer is stored in `<data>/.meta/updates.json`.
+The server asks GitHub, with no token, whether `NetworkNerd1337/NerdGram1337` has a newer full release.
 
-A cache that names a release older than the version that is running is not reused. The page reads that answer. It does not start the check, and neither does dashboard auto-refresh. If GitHub is offline, rate-limits the check, or has not published a release yet, the automatic check stays quiet. **Check for updates** says which of those it was: GitHub could not be reached, GitHub rate-limited the check, or a proxy or TLS inspection on this network is likely intercepting HTTPS. The TLS message links to [Corporate TLS inspection](troubleshooting.md#corporate-tls-inspection). **Check for updates** has no keyboard shortcut.
+- **Request.** It uses the public Releases API for the latest stable release, and does not offer a prerelease. It does not use the Git sync token or `NERDGRAM_GITHUB_TOKEN`, and it does not send telemetry.
+- **Timing.** The server checks when it starts, and then about once an hour. It calls GitHub only when the saved answer is older than about 12 hours, or was saved by a different version. A normal check sends the saved ETag, so GitHub can answer that nothing changed.
+- **Storage.** The answer is stored in `<data>/.meta/updates.json`.
+
+A saved answer that names a release older than the running version is not reused. The page reads the saved answer. It does not start the check, and neither does dashboard auto-refresh.
+
+If GitHub is offline, rate-limits the check, or has not published a release yet, the automatic check stays quiet. **Check for updates** says what happened, such as that GitHub could not be reached, that GitHub rate-limited the check, or that a proxy or TLS inspection on this network is likely intercepting HTTPS. The TLS message links to [Corporate TLS inspection](troubleshooting.md#corporate-tls-inspection). **Check for updates** has no keyboard shortcut.
 
 Every click shows that it is checking, then the result or the error, including when the error is the same as the last one. How a checkout of `main` differs from a checkout of a release tag is under [Pin a version or move to another](releases.md#pin-a-version-or-move-to-another).
 
 `NERDGRAM_UPDATE_CHECK=false` (also `0`, `off`, or `no`) turns checks off, including **Check for updates** and **Update now**. Clearing **Check for updates automatically** in About stops only the automatic check. The checkbox is stored in `updates.json`. **Include prereleases** in About opts in to prereleases. `NERDGRAM_UPDATE_INCLUDE_PRERELEASE=true` (also `1`, `yes`, or `on`) opts in from the environment even when the checkbox is clear.
 
-**Git clone.** On a clean checkout of this repository whose `origin` is `https://github.com/NetworkNerd1337/NerdGram1337` (or the matching `git@github.com:` / `ssh://git@github.com/` URL), on `main` or a detached release tag, **Update now** fetches the tag, fast-forwards only, runs `npm ci` in the root, `client/`, and `server/`, then `npm run build`, and tells you to restart. It stops if the tree is dirty, if `origin` is some other repository, if the branch is not `main` and not detached, or if the release is not a fast-forward. It does not force, reset away uncommitted work, or modify `NERDGRAM_DATA_DIR`. Extra diagrams under the data folder are ignored by git and are not a reason to stop when the rest of the tree is clean.
+**Git clone.** **Update now** works on a clean checkout of this repository whose `origin` is `https://github.com/NetworkNerd1337/NerdGram1337` (or the matching `git@github.com:` / `ssh://git@github.com/` URL), on `main` or a detached release tag. It fetches the tag, fast-forwards only, runs `npm ci` in the root, `client/`, and `server/`, then `npm run build`, and tells you to restart.
+
+It stops if:
+
+- the tree is dirty
+- `origin` is some other repository
+- the branch is not `main` and not detached
+- the release is not a fast-forward
+
+It does not force, reset away uncommitted work, or modify `NERDGRAM_DATA_DIR`. Extra diagrams under the data folder are ignored by git and are not a reason to stop when the rest of the tree is clean.
 
 `npm ci` replaces `node_modules` under the process that is running the update. If install or build fails, NerdGram tries to return to the previous commit with `git reset --keep` (or a detached checkout of that commit). That reset refuses to discard uncommitted work. If the process dies in the middle, automatic rollback may not run. The error names the previous commit. From the project root, when the working tree is still clean:
 

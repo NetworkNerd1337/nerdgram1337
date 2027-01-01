@@ -8,7 +8,9 @@ Support covers the life of a major.minor line. The supported line is 3.5. Every 
 
 Within the line, only the newest release is published. That release is 3.5.9. Security fixes land there. 3.5.9 is published to npm, Docker and GHCR, and the GitHub Release. 3.5.8 is the previous release. Pull `ghcr.io/networknerd1337/nerdgram1337:latest` for this release.
 
-When a milestone release is published, the previous release is deprecated immediately and loses support that same day. `npm deprecate` marks it with an "upgrade to latest" message. Its npm version and GHCR version tag stay published for 30 days, so pinned installs and lockfiles keep working while people upgrade. After 30 days, that version can be unpublished from npm where npm allows it, and its GHCR version tag can be removed. The maintainer decides when, and nothing is removed automatically. Only the previous release gets that grace period.
+When a milestone release is published, the previous release is deprecated immediately and loses support that same day. `npm deprecate` marks it with an "upgrade to latest" message. Its npm version and GHCR version tag stay published for 30 days, so pinned installs and lockfiles keep working while people upgrade. Only the previous release gets that grace period.
+
+After 30 days, that version can be unpublished from npm where npm allows it, and its GHCR version tag can be removed. The maintainer decides when, and nothing is removed automatically.
 
 npm versions older than 2.1.21 are deprecated and are not supported. No GHCR release tag has been removed so far, so older image tags can still be pulled, but they are not supported and can be removed at any time. Pinning an older version is not supported long term. Git tags stay for history. The full versioning story is [Versioning and releases](docs/releases.md). How Actions and npm publishing are pinned is in [Repository supply chain](docs/security.md#repository-supply-chain).
 
@@ -57,7 +59,7 @@ npm versions older than 2.1.21 are deprecated and are not supported. No GHCR rel
 | 2.6.4 | 2026-12-03 | 2027-01-02 | Astrolabe. |
 | 2.1.22, 2.1.23, and 2.1.24 | | | Docker and GHCR only. Never published to npm. Azimuth. |
 
-2.1.0 through 2.1.4 are Zenith. 2.1.5 and later 2.1 patches are Azimuth. 2.5.0 through 2.5.4 are Crossstaff. 2.5.5 and later 2.5 patches are Theodolite. 2.6.0 through 2.6.4 are Astrolabe. 2.6.5 through 2.6.9 are Quadrant. 2.7.0 and 2.7.1 are Octant. 2.7.5, 2.7.6, 2.7.7, 2.7.8, 2.7.9, 2.7.10, 2.7.11, 2.7.12, and 2.7.13, 2.7.14, 2.7.15, 2.7.16, 2.7.17, 2.7.18, and 2.7.19 are Chronometer. 3.0.0, 3.0.1, 3.0.2, 3.0.3, 3.0.4, and 3.0.5 are Horizon. 3.1.0 through 3.1.4 are Latitude. 3.1.5 and later 3.1 patches are Longitude. 3.2.0 through 3.2.4 are Equator. 3.2.5 and later 3.2 patches are Sextant. 3.5.0 and later 3.5 patches are Lodestar.
+The code name of every version is in [Version numbers and code names](docs/releases.md#version-numbers-and-code-names).
 
 | Version | Supported |
 | --- | --- |

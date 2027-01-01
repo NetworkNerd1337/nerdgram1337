@@ -135,11 +135,19 @@ Every tool name starts with `nerdgram_`. A path is a workspace path such as `Sit
 
 Lint with `nerdgram_lint` before `nerdgram_create` or `nerdgram_put`. `content` is Mermaid source. `nerdgram_create` fails when the path exists. `nerdgram_put` overwrites. Pass `expectedHash` from `nerdgram_get`. A hash that does not match is a conflict and the file is left as it was. Omitting `expectedHash` overwrites the current file. The previous text is a revision.
 
-`nerdgram_generate`, `nerdgram_upsert`, and `nerdgram_refresh` take raw data in `data`. That is CSV, JSON, Cisco CDP, LLDP, routing table, ARP and MAC, or network JSON text, not a path on the client's disk. `format` is `csv`, `json`, `cdp`, `lldp`, `route`, `arpmac`, or `network`. `route` is Cisco `show ip route` text. `arpmac` is `show ip arp` or `show arp` plus `show mac address-table`. `hosts` is `ports`, `port-counts`, or `vlan-counts` for `route` and `arpmac`. `view` is `l3`, `l2`, or `layered` and is required for `network`. `layered` draws both layers and writes element tags. `groupBy` `none` is accepted with `layered`.
+`nerdgram_generate`, `nerdgram_upsert`, and `nerdgram_refresh` take raw data in `data`: the text itself, not a path on the client's disk.
+
+- `format` is `csv`, `json`, `cdp`, `lldp`, `route`, `arpmac`, or `network`. `cdp` is Cisco CDP. `route` is Cisco `show ip route` text. `arpmac` is `show ip arp` or `show arp` plus `show mac address-table`.
+- `hosts` is `ports`, `port-counts`, or `vlan-counts` for `route` and `arpmac`.
+- `view` is `l3`, `l2`, or `layered` and is required for `network`. `layered` draws both layers and writes element tags. `groupBy` `none` is accepted with `layered`.
 
 Any other `groupBy` and `vlan` are not. Generate fails when the path exists. Upsert creates the diagram or updates the generated block and the data file beside it. Notes outside the generated markers stay. Refresh uses the format and view already stored in the diagram. It does not take a new view.
 
-`nerdgram_render` returns JSON in `content` and the same object as `structuredContent`. `format` `svg` is `{format, svg}`. `format` `png` is `{format, path, uri}` plus a resource link. It does not return a base64 image. A PNG is drawn on the diagram theme's own page color, the same as [`/api/v1/render`](api.md#png-page-color), unless `background` sets one. On `/mcp` the file is on the machine running NerdGram. With `nerdgram mcp` the file is on the machine running the command. Render is limited to 30 calls a minute for each token, the same limit as `POST /api/v1/render`. A diagram with [IP labels](features.md#ip-labels), [cable labels](features.md#link-a-diagram-to-a-cable-map), or [circuit labels](features.md#link-a-diagram-to-a-circuit-inventory) on is drawn with them, from the documents it links in the library.
+`nerdgram_render` returns JSON in `content` and the same object as `structuredContent`. It is limited to 30 calls a minute for each token, the same limit as `POST /api/v1/render`.
+
+- `format` `svg` is `{format, svg}`.
+- `format` `png` is `{format, path, uri}` plus a resource link, not a base64 image. On `/mcp` the file is on the machine running NerdGram. With `nerdgram mcp` it is on the machine running the command. A PNG is drawn on the diagram theme's own page color, the same as [`/api/v1/render`](api.md#png-page-color), unless `background` sets one.
+- A diagram with [IP labels](features.md#ip-labels), [cable labels](features.md#link-a-diagram-to-a-cable-map), or [circuit labels](features.md#link-a-diagram-to-a-circuit-inventory) on is drawn with them, from the documents it links in the library.
 
 `lens` and `view` on `nerdgram_render` draw one lens or view of a flowchart with layers on, the same as `lens` and `view` on [`/api/v1/render`](api.md#render-a-lens-or-view): the nodes and links outside it are dimmed, a lens draws only its own labels, and the SVG `<desc>` names the view. A lens or view the diagram has nothing tagged for is an error that lists the ones it has. `nerdgram_tags` shows the tags that views come from.
 
@@ -149,7 +157,12 @@ Any other `groupBy` and `vlan` are not. Generate fails when the path exists. Ups
 
 `nerdgram_find_value` looks for one value in every document kind: an address, a prefix, a VLAN, a circuit ID, a serial number, or a device name. An address matches the subnets that hold it, and a prefix matches the subnets and hosts inside it. Each match says where it is and which field holds it, and its `target` names the diagram line, the cable map part, or the tab, row, and field ids. It reads the library on each call and keeps no index.
 
-`nerdgram_list`, `nerdgram_search`, and `nerdgram_history` accept optional `limit` and `cursor`. Omit both and list and history return the full list. Omit both and search returns the same capped list as before, at most 40 hits. Pass `limit` to page every search match. `total` is then the full match count, and `nextCursor` is null on the last page. `limit` is a whole number from 1 to 500. `cursor` is the previous `nextCursor` and requires `limit`. `nerdgram_history` lists revisions. Each one includes `instanceName`, the configured instance name that saved it, or null when none was set. A diagram keeps the last 100 unnamed revisions, and up to 100 named baselines.
+`nerdgram_list`, `nerdgram_search`, and `nerdgram_history` accept optional `limit` and `cursor`. Omit both and list and history return the full list, and search returns at most 40 hits.
+
+- `limit` is a whole number from 1 to 500. Pass it to page every search match. `total` is then the full match count, and `nextCursor` is null on the last page.
+- `cursor` is the previous `nextCursor` and requires `limit`.
+
+`nerdgram_history` lists revisions. Each one includes `instanceName`, the configured instance name that saved it, or null when none was set. A diagram keeps the last 100 unnamed revisions, and up to 100 named baselines.
 
 | Tool | Token | Annotation |
 | --- | --- | --- |
@@ -245,7 +258,17 @@ There is no undo tool for a replace. Send the `operationId` from `nerdgram_repla
 
 ## Tool documents
 
-Cable maps, circuit inventories, change runbooks, rack elevations, and IP and VLAN plans have their own tools. The extension sets the kind: `.cablemap.json`, `.circuits.json`, `.runbook.json`, `.racks.json`, or `.ipplan.json`. The `nerdgram_document_*` tools work out the kind from `path`, so one tool covers all five, and [site packages](features.md#site-packages) (`.site.json`) too. `nerdgram_documents` and `nerdgram_document_templates` take `kind` instead: `cablemaps`, `circuits`, `runbooks`, `racks`, or `ipplans`. `nerdgram_documents` also takes `sites`. Site packages have no templates and no import. A `.mmd` path is refused. Use the diagram tools for those. An IP and VLAN plan `document` includes its `hosts` and its linked `rackElevations`, and `nerdgram_document_check` on a plan runs the host checks against those rack elevations. A cable map `document` can carry `rackElevations` the same way, and `nerdgram_document_check` on it adds the rack and RU warnings. On a circuit inventory, `nerdgram_document_check` also checks the A and Z ends against rack elevations and cable maps. On a rack elevation, `nerdgram_document_check` also checks device management addresses and port VLANs against the plans that link it, and device ports against the cable maps and circuits that name them. See [Hosts](features.md#hosts).
+Cable maps, circuit inventories, change runbooks, rack elevations, and IP and VLAN plans have their own tools.
+
+- The `nerdgram_document_*` tools work out the kind from the extension of `path`: `.cablemap.json`, `.circuits.json`, `.runbook.json`, `.racks.json`, or `.ipplan.json`. One tool covers all five, and [site packages](features.md#site-packages) (`.site.json`) too. A `.mmd` path is refused. Use the diagram tools for those.
+- `nerdgram_documents` and `nerdgram_document_templates` take `kind` instead: `cablemaps`, `circuits`, `runbooks`, `racks`, or `ipplans`. `nerdgram_documents` also takes `sites`. Site packages have no templates and no import.
+
+An IP and VLAN plan `document` includes its `hosts` and its linked `rackElevations`. A cable map `document` can carry `rackElevations` the same way. `nerdgram_document_check` uses those links:
+
+- **On a plan**, it runs the host checks against the linked rack elevations. See [Hosts](features.md#hosts).
+- **On a cable map**, it adds the rack and RU warnings.
+- **On a circuit inventory**, it also checks the A and Z ends against rack elevations and cable maps.
+- **On a rack elevation**, it also checks device management addresses and port VLANs against the plans that link it, and device ports against the cable maps and circuits that name them.
 
 | Tool | Arguments | Result |
 | --- | --- | --- |
@@ -311,7 +334,10 @@ These tools read and edit a diagram's `%% nerdgram:tag` lines and the documents 
 | `nerdgram_link_document` | `path`, `document`, optional `expectedHash` | `document`, `source` (the front matter list), `linked`, `hash`, or `unchanged: true` |
 | `nerdgram_unlink_document` | `path`, `document`, optional `expectedHash` | `document`, `source`, `linked`, `hash`, or `unchanged: true` |
 
-A node `ref` is its Mermaid id. A link `ref` is `from>to#n`, where `n` counts links between that pair from 0, and `from>to` means `#0`. Read refs from `nerdgram_tags` first. Each change is `{"ref":"core>idf1","add":["cable:B1-07"],"remove":["l2"]}`, and `remove` runs before `add`. A tag has no spaces. A ref the diagram does not draw or tag is refused. `document` ends in `.ipplan.json`, `.cablemap.json`, `.circuits.json`, or `.racks.json`, and linking turns layers on. Unlinking keeps the tags. A write to a diagram open in an editor is refused as locked, and a stale `expectedHash` is a conflict. In both cases nothing is written.
+- **Refs.** A node `ref` is its Mermaid id. A link `ref` is `from>to#n`, where `n` counts links between that pair from 0, and `from>to` means `#0`. Read refs from `nerdgram_tags` first. A ref the diagram does not draw or tag is refused.
+- **Changes.** Each change is `{"ref":"core>idf1","add":["cable:B1-07"],"remove":["l2"]}`, and `remove` runs before `add`. A tag has no spaces.
+- **Documents.** `document` ends in `.ipplan.json`, `.cablemap.json`, `.circuits.json`, or `.racks.json`. Linking turns layers on, and unlinking keeps the tags.
+- **Conflicts.** A write to a diagram open in an editor is refused as locked, and a stale `expectedHash` is a conflict. In both cases nothing is written.
 
 The same routes for scripts are in [Diagram tags and linked documents](api.md#diagram-tags-and-linked-documents).
 
@@ -519,7 +545,9 @@ That command follows `PORT`. From the host, `http://127.0.0.1:8790/mcp`. From an
 
 ## What does not work
 
-Token management and GitHub sign-in accept only a TCP connection from the machine that runs NerdGram. The check is the socket address. A `Host: 127.0.0.1` header from another machine does not pass, and a different case or a trailing slash does not skip the route. In Docker, both a browser on the host and a browser on the LAN arrive from the bridge, so Settings cannot create a token or start the device flow. Use `docker exec nerdgram1337 nerdgram token create`. Sign in with `docker exec nerdgram1337 nerdgram sync login --client-id <id>`.
+Token management and GitHub sign-in accept only a TCP connection from the machine that runs NerdGram. The check is the socket address, so a `Host: 127.0.0.1` header from another machine does not pass, and a different case or a trailing slash does not skip the route.
+
+In Docker, both a browser on the host and a browser on the LAN arrive from the bridge, so Settings cannot create a token or start the device flow. Use `docker exec nerdgram1337 nerdgram token create`. Sign in with `docker exec nerdgram1337 nerdgram sync login --client-id <id>`.
 
 Creating the repository does not take or return a token, so **Create repository and sync** works in that browser after sign-in. `nerdgram sync connect --name <repo>` is the same call from the terminal. Disconnect deletes the saved token, so that stays on `docker exec nerdgram1337 nerdgram sync disconnect`. The steps are also in [Git sync](github-sync.md).
 
