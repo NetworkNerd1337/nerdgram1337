@@ -62,6 +62,8 @@ describe("file system names", () => {
       mountPoint: "/Volumes/Maps (1)",
     });
     expect(await identifyFileSystem("/Users/ann/library", mac)).toMatchObject({ name: "APFS", place: "local" });
+    const dataVolume = tools("darwin", "/dev/disk3s1s1 on / (apfs, sealed, local, read-only, journaled)\n/dev/disk3s5 on /System/Volumes/Data (apfs, local, journaled, nobrowse, protect, root data)\n");
+    expect(await identifyFileSystem("/Users/ann/library", dataVolume)).toMatchObject({ name: "APFS", source: "/dev/disk3s5", mountPoint: "/System/Volumes/Data" });
     expect(parseMacMounts("")).toEqual([]);
   });
 
