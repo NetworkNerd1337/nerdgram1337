@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import { X509Certificate } from "node:crypto";
 import fs from "node:fs";
 import http from "node:http";
 import https from "node:https";
@@ -443,6 +444,7 @@ describe("HTTPS server", () => {
       const value = { schemaVersion: 1, certificate: made.certificate!.toString("base64"), key: made.key!.toString("base64"), generatedKeySize: 2048, autoRenew };
       fs.mkdirSync(path.dirname(saved()), { recursive: true });
       fs.writeFileSync(saved(), JSON.stringify(value));
+      return new X509Certificate(made.certificate!).fingerprint256;
     };
     /** Trusts the self-signed certificate in use, the way local commands do. */
     const ask = async (port: number, method: string, target: string, body?: unknown, headers: Record<string, string> = {}) => {
@@ -648,9 +650,9 @@ describe("HTTPS server", () => {
     });
 
     it("renews when it starts after the end, and does not undo a change made meanwhile", async () => {
-      await saveAging(-3, true);
+      // From the file, because the renewal can finish before `start` returns.
+      const old = await saveAging(-3, true);
       await start();
-      const old = mark();
       await vi.waitFor(() => expect(mark()).not.toBe(old), 20_000);
       await closeServers(servers);
 
