@@ -171,6 +171,26 @@ describe("Storage page and meter", () => {
     expect(card("cleanup")!.querySelector("[role=status]")!.textContent).toBe("12 old versions deleted.");
   });
 
+  it("offers a number of versions to keep only when there are earlier saves", async () => {
+    const value = report();
+    await open(value);
+    const select = card("cleanup")!.querySelector("select")!;
+    expect(select.disabled).toBe(false);
+    await act(async () => {
+      select.value = "5";
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    calls.previewThinHistory.mockResolvedValue({ revisions: 0, bytes: 0, documents: 0, skipped: 0 });
+    await act(async () => button("Thin out").click());
+    expect(calls.previewThinHistory).toHaveBeenCalledWith(5);
+
+    calls.storage.mockResolvedValue({ ...value, library: { ...value.library, kept: { ...value.library.kept, history: none } } });
+    await act(async () => loadStorage(true));
+    expect(card("cleanup")!.textContent).toContain("No earlier saves yet.");
+    expect(card("cleanup")!.querySelector("select")).toBeNull();
+    expect(button("Thin out").disabled).toBe(true);
+  });
+
   it("turns clean-up off when the folder cannot be written", async () => {
     await open(report({ canCleanUp: false }));
     expect(card("cleanup")!.textContent).toContain("clean-up is off");

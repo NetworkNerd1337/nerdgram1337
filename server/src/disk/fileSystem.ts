@@ -165,6 +165,8 @@ const tools: FileSystemTools = {
 const WINDOWS_QUERY =
   "Get-CimInstance Win32_LogicalDisk | Where-Object DeviceID -eq $env:NERDGRAM_DRIVE | Select-Object FileSystem, DriveType, ProviderName | ConvertTo-Json -Compress";
 
+const MAC_DATA = "/System/Volumes/Data";
+
 export async function identifyFileSystem(target: string, use: FileSystemTools = tools): Promise<FileSystemInfo> {
   if (use.platform === "win32") {
     const root = path.win32.parse(target).root;
@@ -175,7 +177,9 @@ export async function identifyFileSystem(target: string, use: FileSystemTools = 
   }
   const mounts =
     use.platform === "linux" ? parseMountInfo(await use.readMountInfo().catch(() => "")) : parseMacMounts(await use.run("/sbin/mount", []));
-  const mount = mountOf(target, mounts);
+  let mount = mountOf(target, mounts);
+  // macOS shows its data volume as part of `/`, which is a read-only volume that no library can be on.
+  if (use.platform === "darwin" && mount?.point === "/") mount = mounts.find((item) => item.point === MAC_DATA) ?? mount;
   return mount ? describe(mount.type, mount.source, mount.point) : describe(null, null, null);
 }
 

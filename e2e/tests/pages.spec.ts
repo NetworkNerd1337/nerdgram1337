@@ -1,4 +1,5 @@
 import { drawing, expect, networkAddress, test } from "./app.js";
+import type { Locator } from "@playwright/test";
 
 /** Every page of the app, and a heading or name it must show. */
 const PAGES: [string, string | RegExp][] = [
@@ -456,6 +457,9 @@ test("P24 the bar at the bottom of the sidebar opens Storage, which shows the di
   await expect(library.getByRole("row", { name: /^Cable maps 1 / })).toBeVisible();
   // Git sync is off, so its numbers are not there.
   await expect(page.getByRole("region", { name: "Git sync repository" })).toHaveCount(0);
+  // Backups fills the row that it shares with Git sync otherwise.
+  const width = async (region: Locator) => (await region.boundingBox())!.width;
+  expect(await width(page.getByRole("region", { name: "Backups" }))).toBe(await width(library));
   await page.getByRole("region", { name: "Largest documents" }).getByRole("link", { name: "Start" }).click();
   await expect(drawing(page)).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });

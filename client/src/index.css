@@ -15731,11 +15731,13 @@ button.ipplan-map-cell:focus-visible {
   border-radius: var(--radius);
   background: var(--bg-elevated);
 }
-.storage-card[data-testid="storage-disk"],
-.storage-card[data-testid="storage-library"],
-.storage-card[data-testid="storage-cleanup"],
-.storage-card[data-testid="storage-largest"] {
+.storage-card {
   grid-column: 1 / -1;
+}
+/* Git sync and the card after it, Backups, share a row. Without Git sync, Backups fills it. */
+.storage-card[data-testid="storage-sync"],
+.storage-card[data-testid="storage-sync"] + .storage-card {
+  grid-column: auto;
 }
 .storage-card-head {
   display: flex;
@@ -15927,6 +15929,10 @@ button.ipplan-map-cell:focus-visible {
   border-radius: 10px;
   background: var(--bg-elevated);
   color: var(--ink);
+}
+.storage-task-controls select:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 .storage-result:empty {
   display: none;

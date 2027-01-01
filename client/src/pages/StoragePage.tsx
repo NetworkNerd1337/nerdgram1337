@@ -416,16 +416,18 @@ function CleanUpSection({ report }: { report: StorageReport }) {
             </p>
           </div>
           <div className="storage-task-controls">
-            <label>
-              Keep the newest
-              <select value={keep} disabled={off || history.files === 0} onChange={(event) => setKeep(Number(event.target.value))}>
-                {KEEP_CHOICES.map((choice) => (
-                  <option key={choice} value={choice}>
-                    {choice}
-                  </option>
-                ))}
-              </select>
-            </label>
+            {history.files > 0 ? (
+              <label>
+                Keep the newest
+                <select value={keep} disabled={off} onChange={(event) => setKeep(Number(event.target.value))}>
+                  {KEEP_CHOICES.map((choice) => (
+                    <option key={choice} value={choice}>
+                      {choice}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : null}
             <button type="button" className="btn btn-danger" disabled={off || history.files === 0} onClick={() => void thinHistory()}>
               Thin out
             </button>
