@@ -3,7 +3,7 @@
   "version": "3.5.10",
   "description": "Command-line client for a local NerdGram1337 server",
   "type": "module",
-  "license": "SEE LICENSE IN LICENSE",
+  "license": "AGPL-3.0-only",
   "author": "Ryan Thomas Huff",
   "bin": {
     "nerdgram": "./bin/nerdgram.js"

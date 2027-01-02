@@ -1341,7 +1341,7 @@ The Syntax Reference Library opens in its own tab and has no back button. Diagra
 
 Under those rows, a sentence explains any state the badge does not cover: the newer release's name, a skipped release, an install newer than the latest release, a check that failed or could not reach GitHub, checks turned off, no check yet, or no stable release yet. When the badge reads **latest**, there is no sentence. The update checkboxes in About do not repeat the version line that **Settings** shows above them.
 
-The line under the name describes a local Mermaid tool for network engineers. The copyright line includes ryanthomashuff.com. Engine is the Mermaid.js version bundled in this copy. The value reads **Mermaid** and that version, for example **Mermaid 13.0.0**, and the version is a link to the matching mermaid-js release. The row is left out when the build did not record a version. You cannot change the engine from About.
+The line under the name describes a local Mermaid tool for network engineers. The copyright line includes ryanthomashuff.com. The line after it names the license, the GNU Affero General Public License v3.0, with a link to its text and a link to the source code. Engine is the Mermaid.js version bundled in this copy. The value reads **Mermaid** and that version, for example **Mermaid 13.0.0**, and the version is a link to the matching mermaid-js release. The row is left out when the build did not record a version. You cannot change the engine from About.
 
 ### Choosing a file name
 

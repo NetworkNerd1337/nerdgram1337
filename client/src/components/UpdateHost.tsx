@@ -779,11 +779,16 @@ export function AboutSummary({
           <ExternalLink href={DOCS_URL}>Documentation</ExternalLink>
         </p>
         <p>
-          <ExternalLink href={LICENSE_URL}>MIT + No Capture License (MITNC-1.1)</ExternalLink>
-          {" · © 2026 "}
+          {"© 2026 "}
           {AUTHOR_NAME}
           {" · "}
           <ExternalLink href={AUTHOR_SITE_URL}>ryanthomashuff.com</ExternalLink>
+        </p>
+        <p>
+          {"NerdGram1337 is free software. You can share and change it under the "}
+          <ExternalLink href={LICENSE_URL}>GNU Affero General Public License v3.0</ExternalLink>
+          {". It comes with no warranty. "}
+          <ExternalLink href={REPO_URL}>Source code</ExternalLink>
         </p>
       </div>
       {status.installKind === "docker" ? (

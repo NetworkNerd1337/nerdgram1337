@@ -62,4 +62,4 @@ The full command list is in the [command-line tool](https://github.com/NetworkNe
 
 ## License
 
-MIT + No Capture License (MITNC-1.1) © Ryan Thomas Huff. The full text is in the `LICENSE` file of this package.
+GNU Affero General Public License v3.0 (`AGPL-3.0-only`). Copyright © 2026 Ryan Thomas Huff. This is free software, and it comes with no warranty. The full text is in the `LICENSE` file of this package.
