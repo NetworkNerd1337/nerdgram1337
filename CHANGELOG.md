@@ -6,7 +6,7 @@ Release notes for GitHub Releases. The heading for a release is `## X.Y.Z "Code 
 
 ## Unreleased
 
-_No unreleased items._
+- **Changed:** NerdGram1337 is licensed under the [GNU Affero General Public License v3.0](LICENSE) (`AGPL-3.0-only`), an open source license. It replaces the MIT + No Capture License in the README, **About NerdGram1337**, the npm package, and the Docker image labels. **About** also says that you can share and change NerdGram, that it comes with no warranty, and where the source code is. Releases 3.5.8 to 3.5.10 were published under MIT + No Capture, and releases through 3.5.7 under MIT.
 
 ## 3.5.10 "Lodestar" - 2027-01-01
 
@@ -80,7 +80,7 @@ _No unreleased items._
 - **Fixed:** A browser on another machine cannot move Git sync to a repository of the same name under another owner, or start it with an existing public repository. (#1064)
 - **Docs:** [Team use](docs/team-use.md) recommends Git sync first, then a shared folder, then one instance on the LAN, and says why NerdGram has no accounts. (#1065)
 - **Changed:** The **Support** button is gone from the page header, and the Ko-fi panel is gone from **About NerdGram1337**. The README badge and donation section, and the **Sponsor** button on GitHub, are removed too. The **About** icon is now the same neutral color as the **Docs** icon. (#1067)
-- **Changed:** NerdGram1337 is licensed under the [MIT + No Capture License (MITNC-1.1)](LICENSE), a source-available license. It replaces MIT in the README, **About NerdGram1337**, the npm package, and the Docker image labels. Releases through 3.5.7 were published under MIT. (#1069)
+- **Changed:** NerdGram1337 is licensed under the [MIT + No Capture License (MITNC-1.1)](https://github.com/NetworkNerd1337/NerdGram1337/blob/v3.5.8/LICENSE), a source-available license. It replaces MIT in the README, **About NerdGram1337**, the npm package, and the Docker image labels. Releases through 3.5.7 were published under MIT. (#1069)
 - **Added:** **Pull automatically** for Git sync, in **Settings** under **Status**, or with `nerdgram sync auto-pull on`. It is off by default. With it on, changes from GitHub or another Git server come in about once a minute. It pauses while a file changed in both places, and starts again after the last conflict is settled. It waits for a changed file that is only open in an editor. In Docker, a browser can turn it on and off. See [Automatic pull](docs/github-sync.md#automatic-pull). (#1070)
 - **Added:** While Git sync is connected, the sidebar has a **Git sync** section under the folder tree, with the state, **Pull now**, and the automatic pull switch. While a conflict is open, the dashboard shows an alert that opens the conflicts in Settings. (#1071)
 - **Changed:** A Git sync conflict choice stays when the server gets a newer commit to other files, and **Use GitHub copy** is available as soon as the file is closed. (#1070)

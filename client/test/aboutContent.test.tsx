@@ -141,7 +141,9 @@ describe("About dialog content", () => {
     expect(text).toContain("NetworkNerd1337");
     expect(text).toContain("Report a bug or request a feature");
     expect(text).toContain("Documentation");
-    expect(text).toContain("MIT + No Capture License (MITNC-1.1)");
+    expect(text).toContain("You can share and change it under the GNU Affero General Public License v3.0");
+    expect(text).toContain("It comes with no warranty. Source code");
+    expect(text).not.toMatch(/\bMIT\b|No Capture/);
     expect(text).toContain("© 2026 Ryan Thomas Huff");
     expect(html).not.toMatch(/ko-?fi|support continued development/i);
 

@@ -117,7 +117,7 @@ The CLI does not depend on the SVG packages: `scripts/build-cli-package.mjs` bun
 
 **Build, lint, and test.** `typescript`, `tsx`, `esbuild`, `vite`, `@vitejs/plugin-react`, and `concurrently`. `vitest`, `supertest`, and `happy-dom`. `oxlint`. `@playwright/test` for the browser tests, in `e2e/` only. `@redocly/cli`, `ajv`, and `openapi-schema-validator` for the OpenAPI checks. `@types/*` for the libraries above.
 
-**Licenses.** MIT, ISC, BSD-2-Clause, BSD-3-Clause, Apache-2.0, 0BSD, or a similarly permissive license. No GPL, AGPL, LGPL, SSPL, or source-available license in shipped code.
+**Licenses.** NerdGram1337 itself is under the [GNU Affero General Public License v3.0](../LICENSE). These rules are for its dependencies. MIT, ISC, BSD-2-Clause, BSD-3-Clause, Apache-2.0, 0BSD, or a similarly permissive license. No GPL, AGPL, LGPL, SSPL, or source-available license in a shipped dependency.
 
 **Not without approval.** A database, including SQLite. Another server language or runtime, including Python, Go, Rust, Java, Deno, and Bun. A different UI framework or a CSS framework. A native add-on that needs a compiler. A cloud SDK or telemetry. Anything that calls home.
 

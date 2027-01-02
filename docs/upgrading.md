@@ -85,7 +85,7 @@ Nothing is migrated. A runbook from an older release opens as it was, with the t
 
 3.5.8 Lodestar shipped on 2026-12-30. It is a maintenance release on the 3.5 line, after 3.5.7. It adds optional [automatic pull](github-sync.md#automatic-pull) for Git sync, and sync with a repository that belongs to an organization or a teammate. Diagrams, cable maps, and the other tool files stay where they are, and nothing is migrated. From 3.5.6 or earlier, read [Upgrading to 3.5.7 Lodestar](#upgrading-to-357-lodestar) too.
 
-- **License.** From this release, NerdGram1337 is under the [MIT + No Capture License (MITNC-1.1)](../LICENSE), a source-available license. Releases through 3.5.7 were published under MIT. It excludes some parties, so read it before you upgrade.
+- **License.** From this release, NerdGram1337 is under the [MIT + No Capture License (MITNC-1.1)](https://github.com/NetworkNerd1337/NerdGram1337/blob/v3.5.8/LICENSE), a source-available license. Releases through 3.5.7 were published under MIT. It excludes some parties, so read it before you upgrade.
 - **Automatic pull is off.** Turn it on in **Settings**, or with `nerdgram sync auto-pull on`. Git sync works as before until you do.
 - **Commit author.** New Git sync commits on GitHub name the signed-in account and its no-reply address, also on an existing connection. Earlier commits are not changed. See [Who commits name](github-sync.md#who-commits-name).
 - **Shared data folder.** Upgrade every install on the folder together, as in [Upgrade a shared data folder](#upgrade-a-shared-data-folder).
